@@ -16,36 +16,41 @@ class CoordinatesTranslator {
   }) {
     if (imageSize.width <= 0 || imageSize.height <= 0) return Offset.zero;
 
-    // In portrait orientation on Android/iOS, raw sensor frames are landscape
-    final isPortraitRotated = rotation == InputImageRotation.rotation90deg ||
-        rotation == InputImageRotation.rotation270deg;
+    double mappedX;
+    double mappedY;
 
-    final double effectiveImageWidth;
-    final double effectiveImageHeight;
-
-    if (Platform.isIOS) {
-      effectiveImageWidth = imageSize.width;
-      effectiveImageHeight = imageSize.height;
-    } else {
-      // Android sensor frames swap width and height when rotated 90 or 270 deg
-      effectiveImageWidth = isPortraitRotated ? imageSize.height : imageSize.width;
-      effectiveImageHeight = isPortraitRotated ? imageSize.width : imageSize.height;
+    switch (rotation) {
+      case InputImageRotation.rotation90deg:
+        mappedX = x *
+            canvasSize.width /
+            (Platform.isIOS ? imageSize.width : imageSize.height);
+        mappedY = y *
+            canvasSize.height /
+            (Platform.isIOS ? imageSize.height : imageSize.width);
+        break;
+      case InputImageRotation.rotation270deg:
+        mappedX = canvasSize.width -
+            x *
+                canvasSize.width /
+                (Platform.isIOS ? imageSize.width : imageSize.height);
+        mappedY = y *
+            canvasSize.height /
+            (Platform.isIOS ? imageSize.height : imageSize.width);
+        break;
+      default:
+        mappedX = x * canvasSize.width / imageSize.width;
+        mappedY = y * canvasSize.height / imageSize.height;
+        break;
     }
 
-    if (effectiveImageWidth <= 0 || effectiveImageHeight <= 0) return Offset.zero;
-
-    // Scale from image pixel coordinates to Flutter canvas bounds
-    double nx = (x / effectiveImageWidth) * canvasSize.width;
-    double ny = (y / effectiveImageHeight) * canvasSize.height;
-
-    // Front camera mirror flip (CameraPreview renders front camera mirrored)
+    // Mirror horizontally for front-facing camera preview
     if (cameraLensDirection == CameraLensDirection.front) {
-      nx = canvasSize.width - nx;
+      mappedX = canvasSize.width - mappedX;
     }
 
     return Offset(
-      nx.clamp(0.0, canvasSize.width),
-      ny.clamp(0.0, canvasSize.height),
+      mappedX.clamp(0.0, canvasSize.width),
+      mappedY.clamp(0.0, canvasSize.height),
     );
   }
 }

@@ -25,7 +25,7 @@ class PoseAnalyzer {
 
   // ── Landmark reliability check (>= 50% confidence) ───────────────
   static bool _reliable(PoseLandmark? lm) =>
-      lm != null && lm.likelihood >= 0.50;
+      lm != null && lm.likelihood >= 0.35;
 
   /// Compute a penalty score given actual vs ideal angle.
   /// penalty increases quadratically from ideal — small deviations are OK.
@@ -218,15 +218,13 @@ class PoseAnalyzer {
     final rElbow = lm[PoseLandmarkType.rightElbow];
     final rWrist = lm[PoseLandmarkType.rightWrist];
 
-    final lConf = (lShoulder?.likelihood ?? 0) + (lElbow?.likelihood ?? 0) + (lWrist?.likelihood ?? 0);
-    final rConf = (rShoulder?.likelihood ?? 0) + (rElbow?.likelihood ?? 0) + (rWrist?.likelihood ?? 0);
-    final useRight = rConf > lConf;
+    // Check availability of both right and left arm chains
+    final hasRight = rShoulder != null && rElbow != null && rWrist != null &&
+        rShoulder.likelihood >= 0.28 && rElbow.likelihood >= 0.28 && rWrist.likelihood >= 0.28;
+    final hasLeft = lShoulder != null && lElbow != null && lWrist != null &&
+        lShoulder.likelihood >= 0.28 && lElbow.likelihood >= 0.28 && lWrist.likelihood >= 0.28;
 
-    final shoulder = useRight ? rShoulder : lShoulder;
-    final elbow = useRight ? rElbow : lElbow;
-    final wrist = useRight ? rWrist : lWrist;
-
-    if (!_reliable(shoulder) || !_reliable(elbow) || !_reliable(wrist)) {
+    if (!hasRight && !hasLeft) {
       return const PostureResult(
         isCorrect: false,
         feedback: 'Position arm in camera view to start curling',
@@ -234,50 +232,60 @@ class PoseAnalyzer {
       );
     }
 
-    final elbowAngle = angle(shoulder!, elbow!, wrist!);
+    final double? rAngle = hasRight ? angle(rShoulder, rElbow, rWrist) : null;
+    final double? lAngle = hasLeft ? angle(lShoulder, lElbow, lWrist) : null;
+
+    // Pick the actively curling arm (whichever arm is flexing / lower angle)
+    final bool useRight = (rAngle != null && lAngle != null)
+        ? (rAngle <= lAngle)
+        : (rAngle != null);
+
+    final shoulder = (useRight ? rShoulder : lShoulder)!;
+    final elbow = (useRight ? rElbow : lElbow)!;
+    final double elbowAngle = (useRight ? rAngle : lAngle)!;
+
     final joints = <JointFeedback>[];
     double score = 100.0;
 
-    // Elbow forward swing cheat check
+    // Elbow forward swing cheat check (excessive forward drift)
     final verticalUpperArm = (elbow.y - shoulder.y).abs();
     final horizontalDrift = (elbow.x - shoulder.x).abs();
-    if (verticalUpperArm > 40 && horizontalDrift > verticalUpperArm * 0.40) {
-      score -= 30;
+    if (verticalUpperArm > 50 && horizontalDrift > verticalUpperArm * 0.70) {
+      score -= 20;
       joints.add(JointFeedback(
         joint: 'Elbow',
-        issue: 'Swinging forward (cheating)',
+        issue: 'Swinging forward',
         angle: horizontalDrift,
         idealAngle: 0,
       ));
-      return PostureResult(
-        isCorrect: false,
-        feedback: 'Elbow moving forward — keep it pinned at your side',
-        severity: FormSeverity.medium,
-        tip: 'Lock your elbow beside your torso. Do not swing your upper arm.',
-        angle: elbowAngle,
-        formScore: score.clamp(0, 100),
-        jointBreakdown: joints,
-      );
     }
 
-    // Range of motion scoring
-    if (elbowAngle > 145) {
-      score -= _anglePenalty(elbowAngle, 155, maxPenalty: 5);
-      return PostureResult.good('Full extension ✓ Now curl up!',
-          angle: elbowAngle, formScore: score.clamp(0, 100), joints: joints);
+    // Range of motion scoring & coaching feedback
+    if (elbowAngle > 140) {
+      return PostureResult.good(
+        'Arm extended ✓ Now curl up!',
+        angle: elbowAngle,
+        formScore: score.clamp(0, 100),
+        joints: joints,
+      );
     }
-    if (elbowAngle < 65) {
-      score += 3; // Peak contraction bonus
-      return PostureResult.good('Peak curl squeeze ✓ Squeeze at top!',
-          angle: elbowAngle, formScore: score.clamp(0, 100), joints: joints);
+    if (elbowAngle < 80) {
+      score += 5; // Peak contraction bonus
+      return PostureResult.good(
+        'Peak curl squeeze ✓ Now lower slowly',
+        angle: elbowAngle,
+        formScore: score.clamp(0, 100),
+        joints: joints,
+      );
     }
 
     score -= _anglePenalty(elbowAngle, 90, maxPenalty: 8);
     return PostureResult.good(
-        'Good curl form ✓ (${elbowAngle.round()}°)',
-        angle: elbowAngle,
-        formScore: score.clamp(0, 100),
-        joints: joints);
+      'Curling... (${elbowAngle.round()}°)',
+      angle: elbowAngle,
+      formScore: score.clamp(0, 100),
+      joints: joints,
+    );
   }
 
   // ════════════════════════════════════════════════

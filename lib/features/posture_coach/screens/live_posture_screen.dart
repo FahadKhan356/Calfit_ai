@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'dart:math';
 import 'dart:ui';
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
@@ -73,11 +75,6 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
   bool _isFrontCamera = true;
   bool _showGuideBanner = true;
 
-  // Frame throttle: only analyze every N-th frame to reduce GPU pressure
-  // 30fps camera → analyze at ~15fps for balance of speed vs battery
-  int _frameSkip = 0;
-  static const int _analyzeEveryNthFrame = 2;
-
   @override
   void initState() {
     super.initState();
@@ -101,7 +98,9 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
         camera,
         ResolutionPreset.medium,
         enableAudio: false,
-        imageFormatGroup: ImageFormatGroup.nv21,
+        imageFormatGroup: Platform.isIOS
+            ? ImageFormatGroup.bgra8888
+            : ImageFormatGroup.nv21,
       );
 
       await _cameraCtrl!.initialize();
@@ -142,11 +141,6 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
 
   Future<void> _processCameraImage(CameraImage image) async {
     if (_isDetecting || !mounted) return;
-
-    // Frame throttle: skip every other frame to halve GPU/CPU load
-    _frameSkip++;
-    if (_frameSkip % _analyzeEveryNthFrame != 0) return;
-
     _isDetecting = true;
 
     try {
@@ -276,7 +270,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
         final knee = lm[PoseLandmarkType.leftKnee] ?? lm[PoseLandmarkType.rightKnee];
         final ankle = lm[PoseLandmarkType.leftAnkle] ?? lm[PoseLandmarkType.rightAnkle];
         if (hip == null || knee == null || ankle == null) break;
-        if (hip.likelihood < 0.45 || knee.likelihood < 0.45 || ankle.likelihood < 0.45) break;
+        if (hip.likelihood < 0.30 || knee.likelihood < 0.30 || ankle.likelihood < 0.30) break;
 
         final a = PoseAnalyzer.angle(hip, knee, ankle);
         // Squat down threshold (< 100°)
@@ -294,7 +288,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
         final el = lm[PoseLandmarkType.leftElbow] ?? lm[PoseLandmarkType.rightElbow];
         final wr = lm[PoseLandmarkType.leftWrist] ?? lm[PoseLandmarkType.rightWrist];
         if (sh == null || el == null || wr == null) break;
-        if (sh.likelihood < 0.45 || el.likelihood < 0.45 || wr.likelihood < 0.45) break;
+        if (sh.likelihood < 0.30 || el.likelihood < 0.30 || wr.likelihood < 0.30) break;
 
         final a = PoseAnalyzer.angle(sh, el, wr);
         // Push-up bottom (< 90°)
@@ -316,23 +310,27 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
         final rEl = lm[PoseLandmarkType.rightElbow];
         final rWr = lm[PoseLandmarkType.rightWrist];
 
-        final lConf = (lSh?.likelihood ?? 0) + (lEl?.likelihood ?? 0) + (lWr?.likelihood ?? 0);
-        final rConf = (rSh?.likelihood ?? 0) + (rEl?.likelihood ?? 0) + (rWr?.likelihood ?? 0);
+        final hasRight = rSh != null && rEl != null && rWr != null &&
+            rSh.likelihood > 0.28 && rEl.likelihood > 0.28 && rWr.likelihood > 0.28;
+        final hasLeft = lSh != null && lEl != null && lWr != null &&
+            lSh.likelihood > 0.28 && lEl.likelihood > 0.28 && lWr.likelihood > 0.28;
 
-        final sh = (rConf > lConf) ? (rSh ?? lSh) : (lSh ?? rSh);
-        final el = (rConf > lConf) ? (rEl ?? lEl) : (lEl ?? rEl);
-        final wr = (rConf > lConf) ? (rWr ?? lWr) : (lWr ?? rWr);
+        if (!hasRight && !hasLeft) break;
 
-        if (sh == null || el == null || wr == null) break;
-        if (sh.likelihood < 0.45 || el.likelihood < 0.45 || wr.likelihood < 0.45) break;
+        final double? rAngle = hasRight ? PoseAnalyzer.angle(rSh, rEl, rWr) : null;
+        final double? lAngle = hasLeft ? PoseAnalyzer.angle(lSh, lEl, lWr) : null;
 
-        final a = PoseAnalyzer.angle(sh, el, wr);
-        // Bicep peak curl contraction (< 65°)
-        if (a < 65 && !_isDown) {
+        // Active arm: whichever is flexing / smaller angle
+        final double a = (rAngle != null && lAngle != null)
+            ? min(rAngle, lAngle)
+            : (rAngle ?? lAngle!);
+
+        // Bicep peak curl contraction (< 80°)
+        if (a < 80 && !_isDown) {
           _isDown = true;
         }
-        // Full extension at bottom (> 135°)
-        if (a > 135 && _isDown) {
+        // Full extension at bottom (> 130°)
+        if (a > 130 && _isDown) {
           _onRepCompleted(result);
         }
         break;
@@ -343,7 +341,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
         final el = lm[PoseLandmarkType.leftElbow] ?? lm[PoseLandmarkType.rightElbow];
         final wr = lm[PoseLandmarkType.leftWrist] ?? lm[PoseLandmarkType.rightWrist];
         if (sh == null || el == null || wr == null) break;
-        if (sh.likelihood < 0.45 || el.likelihood < 0.45 || wr.likelihood < 0.45) break;
+        if (sh.likelihood < 0.30 || el.likelihood < 0.30 || wr.likelihood < 0.30) break;
 
         final a = PoseAnalyzer.angle(sh, el, wr);
         if (a < 75 && !_isDown) {
@@ -359,7 +357,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
         final hp = lm[PoseLandmarkType.leftHip] ?? lm[PoseLandmarkType.rightHip];
         final kn = lm[PoseLandmarkType.leftKnee] ?? lm[PoseLandmarkType.rightKnee];
         if (sh == null || hp == null || kn == null) break;
-        if (sh.likelihood < 0.45 || hp.likelihood < 0.45 || kn.likelihood < 0.45) break;
+        if (sh.likelihood < 0.30 || hp.likelihood < 0.30 || kn.likelihood < 0.30) break;
 
         final a = PoseAnalyzer.angle(sh, hp, kn);
         if (a < 80 && !_isDown) {
@@ -375,7 +373,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
         final hp = lm[PoseLandmarkType.leftHip] ?? lm[PoseLandmarkType.rightHip];
         final kn = lm[PoseLandmarkType.leftKnee] ?? lm[PoseLandmarkType.rightKnee];
         if (sh == null || hp == null || kn == null) break;
-        if (sh.likelihood < 0.45 || hp.likelihood < 0.45 || kn.likelihood < 0.45) break;
+        if (sh.likelihood < 0.30 || hp.likelihood < 0.30 || kn.likelihood < 0.30) break;
 
         final a = PoseAnalyzer.angle(sh, hp, kn);
         if (a < 120 && !_isDown) {
@@ -391,7 +389,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
         final el = lm[PoseLandmarkType.leftElbow] ?? lm[PoseLandmarkType.rightElbow];
         final wr = lm[PoseLandmarkType.leftWrist] ?? lm[PoseLandmarkType.rightWrist];
         if (sh == null || el == null || wr == null) break;
-        if (sh.likelihood < 0.45 || el.likelihood < 0.45 || wr.likelihood < 0.45) break;
+        if (sh.likelihood < 0.30 || el.likelihood < 0.30 || wr.likelihood < 0.30) break;
 
         final a = PoseAnalyzer.angle(sh, el, wr);
         if (a < 75 && !_isDown) {
@@ -417,28 +415,46 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
 
   InputImage? _buildInputImage(CameraImage image) {
     try {
-      final WriteBuffer allBytes = WriteBuffer();
-      for (final Plane plane in image.planes) {
-        allBytes.putUint8List(plane.bytes);
-      }
-      final bytes = allBytes.done().buffer.asUint8List();
-
-      final bytesPerRow = image.planes.isNotEmpty
-          ? image.planes[0].bytesPerRow
-          : image.width;
+      final camera = _cameraCtrl?.description;
+      final sensorOrientation = camera?.sensorOrientation ?? 90;
+      final rotation = InputImageRotationValue.fromRawValue(sensorOrientation)
+          ?? _imageRotation;
 
       final format = InputImageFormatValue.fromRawValue(image.format.raw)
-          ?? InputImageFormat.nv21;
+          ?? (Platform.isIOS ? InputImageFormat.bgra8888 : InputImageFormat.nv21);
 
-      return InputImage.fromBytes(
-        bytes: bytes,
-        metadata: InputImageMetadata(
-          size: Size(image.width.toDouble(), image.height.toDouble()),
-          rotation: _imageRotation,
-          format: format,
-          bytesPerRow: bytesPerRow,
-        ),
-      );
+      if (Platform.isIOS) {
+        if (image.planes.isEmpty) return null;
+        final plane = image.planes.first;
+        return InputImage.fromBytes(
+          bytes: plane.bytes,
+          metadata: InputImageMetadata(
+            size: Size(image.width.toDouble(), image.height.toDouble()),
+            rotation: rotation,
+            format: format,
+            bytesPerRow: plane.bytesPerRow,
+          ),
+        );
+      } else {
+        final WriteBuffer allBytes = WriteBuffer();
+        for (final Plane plane in image.planes) {
+          allBytes.putUint8List(plane.bytes);
+        }
+        final bytes = allBytes.done().buffer.asUint8List();
+        final bytesPerRow = image.planes.isNotEmpty
+            ? image.planes[0].bytesPerRow
+            : image.width;
+
+        return InputImage.fromBytes(
+          bytes: bytes,
+          metadata: InputImageMetadata(
+            size: Size(image.width.toDouble(), image.height.toDouble()),
+            rotation: rotation,
+            format: format,
+            bytesPerRow: bytesPerRow,
+          ),
+        );
+      }
     } catch (e) {
       debugPrint('_buildInputImage error: $e');
       return null;
@@ -886,7 +902,9 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
         next,
         ResolutionPreset.medium,
         enableAudio: false,
-        imageFormatGroup: ImageFormatGroup.nv21,
+        imageFormatGroup: Platform.isIOS
+            ? ImageFormatGroup.bgra8888
+            : ImageFormatGroup.nv21,
       );
 
       await _cameraCtrl!.initialize();

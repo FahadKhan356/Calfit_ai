@@ -31,7 +31,7 @@ class SkeletonPainter extends CustomPainter {
     this.postureResult,
   });
 
-  static const double _minLikelihood = 0.48;
+  static const double _minLikelihood = 0.30;
 
   @override
   void paint(Canvas canvas, Size canvasSize) {

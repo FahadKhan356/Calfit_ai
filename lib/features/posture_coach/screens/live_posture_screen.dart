@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 import 'dart:ui';
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
@@ -15,6 +14,7 @@ import '../services/calories_calculator.dart';
 import '../services/pose_analyzer.dart';
 import '../services/pose_smoother.dart';
 import '../services/posture_audio_service.dart';
+import '../widgets/ai_rep_breakdown_panel.dart';
 import '../widgets/feedback_banner.dart';
 import '../widgets/rep_counter_widget.dart';
 
@@ -37,7 +37,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
     ),
   );
 
-  // Trick 1: EMA Joint Smoother to eliminate jitter & false rep triggers
+  // Velocity-adaptive EMA Joint Smoother — outlier rejection + per-landmark alpha
   final _smoother = PoseSmoother();
 
   bool _isDetecting = false;
@@ -51,7 +51,17 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
   int _repCount = 0;
   int _setCount = 1;
   int _totalRepsCompleted = 0;
-  bool _isDown = false; // Rep deflection state tracker
+  bool _isDown = false;
+
+  // Per-rep tracking: store snapshot of each rep's form score
+  final List<RepSnapshot> _repHistory = [];
+  double? _lastRepScore;
+  String? _lastRepGrade;
+  // Running score accumulator during a rep (average multiple frames)
+  final List<double> _repScoreBuffer = [];
+
+  // AI Rep Breakdown Panel visibility
+  bool _showAiPanel = false;
 
   // Session timer
   int _seconds = 0;
@@ -62,6 +72,11 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
   InputImageRotation _imageRotation = InputImageRotation.rotation90deg;
   bool _isFrontCamera = true;
   bool _showGuideBanner = true;
+
+  // Frame throttle: only analyze every N-th frame to reduce GPU pressure
+  // 30fps camera → analyze at ~15fps for balance of speed vs battery
+  int _frameSkip = 0;
+  static const int _analyzeEveryNthFrame = 2;
 
   @override
   void initState() {
@@ -127,6 +142,11 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
 
   Future<void> _processCameraImage(CameraImage image) async {
     if (_isDetecting || !mounted) return;
+
+    // Frame throttle: skip every other frame to halve GPU/CPU load
+    _frameSkip++;
+    if (_frameSkip % _analyzeEveryNthFrame != 0) return;
+
     _isDetecting = true;
 
     try {
@@ -136,7 +156,6 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
         return;
       }
 
-      // Problem 2 Fix: Store exact frame dimensions for canvas scaling
       _imageSize = Size(image.width.toDouble(), image.height.toDouble());
 
       final poses = await _detector.processImage(inputImage);
@@ -147,6 +166,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
 
       if (poses.isEmpty) {
         _smoother.reset();
+        _repScoreBuffer.clear();
         if (_currentPose != null) {
           setState(() {
             _currentPose = null;
@@ -161,9 +181,14 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
         return;
       }
 
-      // Trick 1: Smooth raw landmarks with Exponential Moving Average
+      // Velocity-adaptive smoothed landmarks
       final smoothedPose = _smoother.smooth(poses.first);
       final result = PoseAnalyzer.analyze(widget.exercise.type, smoothedPose);
+
+      // Accumulate form scores into buffer during the rep
+      if (result.formScore != null && _isDown) {
+        _repScoreBuffer.add(result.formScore!);
+      }
 
       _countRep(smoothedPose, result);
 
@@ -186,6 +211,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
     }
   }
 
+
   Future<void> _triggerVibration() async {
     try {
       final hasVibrator = await Vibration.hasVibrator();
@@ -197,6 +223,46 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
     } catch (_) {
       HapticFeedback.heavyImpact();
     }
+  }
+
+  void _onRepCompleted(PostureResult result) {
+    _isDown = false;
+    _repCount++;
+    _totalRepsCompleted++;
+
+    final double score;
+    if (_repScoreBuffer.isNotEmpty) {
+      score = _repScoreBuffer.reduce((a, b) => a + b) / _repScoreBuffer.length;
+      _repScoreBuffer.clear();
+    } else {
+      score = result.formScore ?? 85.0;
+    }
+
+    final grade = score >= 90
+        ? 'A'
+        : score >= 80
+            ? 'B'
+            : score >= 70
+                ? 'C'
+                : 'D';
+
+    _lastRepScore = score;
+    _lastRepGrade = grade;
+
+    _repHistory.add(
+      RepSnapshot(
+        repNumber: _totalRepsCompleted,
+        formScore: score,
+        grade: grade,
+        joints: List<JointFeedback>.from(result.jointBreakdown),
+        severity: result.severity,
+        feedback: result.feedback,
+      ),
+    );
+
+    HapticFeedback.mediumImpact();
+    PostureAudioService.speakRep(_repCount);
+    _checkSetComplete();
   }
 
   // ── Joint Angle Transition Rep Counter ────────────────────────────────────
@@ -219,12 +285,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
         }
         // Stand back up threshold (> 155°)
         if (a > 155 && _isDown) {
-          _isDown = false;
-          _repCount++;
-          _totalRepsCompleted++;
-          HapticFeedback.mediumImpact();
-          PostureAudioService.speakRep(_repCount);
-          _checkSetComplete();
+          _onRepCompleted(result);
         }
         break;
 
@@ -242,12 +303,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
         }
         // Push-up top lockout (> 155°)
         if (a > 155 && _isDown) {
-          _isDown = false;
-          _repCount++;
-          _totalRepsCompleted++;
-          HapticFeedback.mediumImpact();
-          PostureAudioService.speakRep(_repCount);
-          _checkSetComplete();
+          _onRepCompleted(result);
         }
         break;
 
@@ -277,12 +333,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
         }
         // Full extension at bottom (> 135°)
         if (a > 135 && _isDown) {
-          _isDown = false;
-          _repCount++;
-          _totalRepsCompleted++;
-          HapticFeedback.mediumImpact();
-          PostureAudioService.speakRep(_repCount);
-          _checkSetComplete();
+          _onRepCompleted(result);
         }
         break;
 
@@ -299,12 +350,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
           _isDown = true;
         }
         if (a > 150 && _isDown) {
-          _isDown = false;
-          _repCount++;
-          _totalRepsCompleted++;
-          HapticFeedback.mediumImpact();
-          PostureAudioService.speakRep(_repCount);
-          _checkSetComplete();
+          _onRepCompleted(result);
         }
         break;
 
@@ -320,12 +366,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
           _isDown = true;
         }
         if (a > 130 && _isDown) {
-          _isDown = false;
-          _repCount++;
-          _totalRepsCompleted++;
-          HapticFeedback.mediumImpact();
-          PostureAudioService.speakRep(_repCount);
-          _checkSetComplete();
+          _onRepCompleted(result);
         }
         break;
 
@@ -341,12 +382,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
           _isDown = true;
         }
         if (a > 165 && _isDown) {
-          _isDown = false;
-          _repCount++;
-          _totalRepsCompleted++;
-          HapticFeedback.mediumImpact();
-          PostureAudioService.speakRep(_repCount);
-          _checkSetComplete();
+          _onRepCompleted(result);
         }
         break;
 
@@ -362,12 +398,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
           _isDown = true;
         }
         if (a > 150 && _isDown) {
-          _isDown = false;
-          _repCount++;
-          _totalRepsCompleted++;
-          HapticFeedback.mediumImpact();
-          PostureAudioService.speakRep(_repCount);
-          _checkSetComplete();
+          _onRepCompleted(result);
         }
         break;
 
@@ -643,10 +674,20 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
             Positioned(
               top: 105,
               right: 16,
-              child: RepCounterWidget(
-                repCount: _repCount,
-                setCount: _setCount,
-                targetSets: widget.exercise.targetSets,
+              child: GestureDetector(
+                onTap: () {
+                  if (_repHistory.isNotEmpty) {
+                    HapticFeedback.selectionClick();
+                    setState(() => _showAiPanel = !_showAiPanel);
+                  }
+                },
+                child: RepCounterWidget(
+                  repCount: _repCount,
+                  setCount: _setCount,
+                  targetSets: widget.exercise.targetSets,
+                  lastRepScore: _lastRepScore,
+                  lastRepGrade: _lastRepGrade,
+                ),
               ),
             ),
 
@@ -735,7 +776,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
             left: 0,
             right: 0,
             child: Container(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 34),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 34),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
@@ -760,7 +801,33 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                         _setCount = 1;
                         _seconds = 0;
                         _isDown = false;
+                        _repHistory.clear();
+                        _lastRepScore = null;
+                        _lastRepGrade = null;
                       });
+                    },
+                  ),
+
+                  // AI Rep Breakdown Toggle Button
+                  _BottomActionBtn(
+                    icon: Icons.auto_awesome_rounded,
+                    label: 'AI Reps',
+                    color: _repHistory.isNotEmpty
+                        ? const Color(0xFF6366F1)
+                        : Colors.white30,
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      if (_repHistory.isNotEmpty) {
+                        setState(() => _showAiPanel = true);
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Complete at least 1 rep to see AI Breakdown!'),
+                            duration: Duration(seconds: 2),
+                            backgroundColor: Color(0xFF1E1B4B),
+                          ),
+                        );
+                      }
                     },
                   ),
 
@@ -788,6 +855,13 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
               ),
             ),
           ),
+
+          // ── AI Rep Breakdown Sheet Overlay ────────────────────────
+          if (_showAiPanel)
+            AiRepBreakdownPanel(
+              repHistory: _repHistory,
+              onDismiss: () => setState(() => _showAiPanel = false),
+            ),
         ],
       ),
     );
@@ -910,13 +984,30 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
             ),
             const SizedBox(height: 24),
 
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                _SummaryStat('⏱', _timerDisplay, 'Duration'),
-                _SummaryStat('🔁', '$_totalRepsCompleted', 'Total Reps'),
-                _SummaryStat('💪', '$completedSets', 'Sets'),
-              ],
+            Builder(
+              builder: (context) {
+                final double avgFormScore = _repHistory.isNotEmpty
+                    ? (_repHistory.map((r) => r.formScore).reduce((a, b) => a + b) / _repHistory.length)
+                    : 90.0;
+                final String avgGrade = avgFormScore >= 90
+                    ? 'A'
+                    : avgFormScore >= 80
+                        ? 'B'
+                        : avgFormScore >= 70
+                            ? 'C'
+                            : 'D';
+
+                return Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    _SummaryStat('⏱', _timerDisplay, 'Duration'),
+                    _SummaryStat('🔁', '$_totalRepsCompleted', 'Total Reps'),
+                    _SummaryStat('💪', '$completedSets', 'Sets'),
+                    if (_repHistory.isNotEmpty)
+                      _SummaryStat('🎯', '${avgFormScore.round()}% ($avgGrade)', 'Avg Form'),
+                  ],
+                );
+              },
             ),
 
             const SizedBox(height: 16),
@@ -979,6 +1070,35 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
             ),
 
             const SizedBox(height: 16),
+
+            if (_repHistory.isNotEmpty) ...[
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    setState(() => _showAiPanel = true);
+                  },
+                  icon: const Icon(Icons.auto_awesome_rounded, color: Color(0xFF5B4EE8), size: 18),
+                  label: const Text(
+                    'Review AI Rep Breakdown',
+                    style: TextStyle(
+                      color: Color(0xFF5B4EE8),
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Color(0xFF5B4EE8), width: 1.5),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
 
             SizedBox(
               width: double.infinity,

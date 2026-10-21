@@ -180,6 +180,7 @@ class _MealTrackingScreenState extends State<MealTrackingScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (context) => MealEntryBottomSheet(
         onSearchFood: () {

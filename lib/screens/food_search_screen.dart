@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../core/services/local_notification_service.dart';
 import '../models/food_result.dart';
 import '../services/food_search_service.dart';
 
@@ -274,6 +275,13 @@ class _FoodResultCardState extends State<_FoodResultCard> {
           'serving_size': scaled.servingQuantity,
           'serving_unit': scaled.servingUnit,
         });
+
+        // Trigger real local notification
+        LocalNotificationService.instance.triggerMealLoggedNotification(
+          mealType: widget.mealType,
+          foodName: scaled.foodName,
+          calories: scaled.calories.round(),
+        );
       }
 
       if (widget.onFoodSelected != null) {

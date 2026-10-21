@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui';
 import 'package:camera/camera.dart';
+import '../../../core/services/local_notification_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1034,6 +1036,13 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
       durationSeconds: _seconds,
       userWeightKg: userWeight,
     );
+
+    unawaited(LocalNotificationService.instance.triggerWorkoutCompletedNotification(
+      exerciseName: widget.exercise.name,
+      reps: _totalRepsCompleted,
+      sets: completedSets > 0 ? completedSets : 1,
+      caloriesBurned: caloriesBurned,
+    ));
 
     return caloriesBurned;
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/services/home_data_refresh_notifier.dart';
+import '../../../../shared/theme/app_theme.dart';
 import '../services/calories_calculator.dart';
 
 class BurnedCaloriesCard extends StatefulWidget {
@@ -71,11 +72,16 @@ class _BurnedCaloriesCardState extends State<BurnedCaloriesCard> {
       );
     }
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isDark ? AppDarkColors.surface : Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE8E6F5)),
+        border: Border.all(
+          color: isDark ? AppDarkColors.border : const Color(0xFFE8E6F5),
+          width: 1.2,
+        ),
       ),
       child: Column(
         children: [
@@ -91,12 +97,12 @@ class _BurnedCaloriesCardState extends State<BurnedCaloriesCard> {
                     width: 42,
                     height: 42,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFFEDE6),
+                      color: isDark ? const Color(0xFF331A18) : const Color(0xFFFFEDE6),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.local_fire_department_rounded,
-                      color: Color(0xFFE53935),
+                      color: isDark ? const Color(0xFFFF6B6B) : const Color(0xFFE53935),
                       size: 22,
                     ),
                   ),
@@ -105,12 +111,14 @@ class _BurnedCaloriesCardState extends State<BurnedCaloriesCard> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'BURNED TODAY',
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF8A8A9A),
+                            color: isDark
+                                ? AppDarkColors.textTertiary
+                                : const Color(0xFF8A8A9A),
                             letterSpacing: 1.2,
                           ),
                         ),
@@ -120,18 +128,22 @@ class _BurnedCaloriesCardState extends State<BurnedCaloriesCard> {
                             children: [
                               TextSpan(
                                 text: '${_totalBurned.round()}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 24,
                                   fontWeight: FontWeight.w900,
-                                  color: Color(0xFF14142B),
+                                  color: isDark
+                                      ? AppDarkColors.textPrimary
+                                      : const Color(0xFF14142B),
                                   letterSpacing: -0.5,
                                 ),
                               ),
-                              const TextSpan(
+                              TextSpan(
                                 text: ' kcal',
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: Color(0xFF8A8A9A),
+                                  color: isDark
+                                      ? AppDarkColors.textSecondary
+                                      : const Color(0xFF8A8A9A),
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
@@ -147,7 +159,9 @@ class _BurnedCaloriesCardState extends State<BurnedCaloriesCard> {
                       _expanded
                           ? Icons.keyboard_arrow_up_rounded
                           : Icons.keyboard_arrow_down_rounded,
-                      color: const Color(0xFF8A8A9A),
+                      color: isDark
+                          ? AppDarkColors.textSecondary
+                          : const Color(0xFF8A8A9A),
                     ),
                 ],
               ),
@@ -156,7 +170,10 @@ class _BurnedCaloriesCardState extends State<BurnedCaloriesCard> {
 
           // Expanded: per-exercise breakdown
           if (_expanded && _sessions.isNotEmpty) ...[
-            const Divider(height: 1, color: Color(0xFFE8E6F5)),
+            Divider(
+              height: 1,
+              color: isDark ? AppDarkColors.border : const Color(0xFFE8E6F5),
+            ),
             ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -181,10 +198,12 @@ class _BurnedCaloriesCardState extends State<BurnedCaloriesCard> {
                         children: [
                           Text(
                             name,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF14142B),
+                              color: isDark
+                                  ? AppDarkColors.textPrimary
+                                  : const Color(0xFF14142B),
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -192,9 +211,11 @@ class _BurnedCaloriesCardState extends State<BurnedCaloriesCard> {
                             name == 'Plank'
                                 ? '${dur}s hold'
                                 : '$sets sets × $reps reps',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11.5,
-                              color: Color(0xFF8A8A9A),
+                              color: isDark
+                                  ? AppDarkColors.textSecondary
+                                  : const Color(0xFF8A8A9A),
                             ),
                           ),
                         ],
@@ -206,15 +227,19 @@ class _BurnedCaloriesCardState extends State<BurnedCaloriesCard> {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFFEDE6),
+                        color: isDark
+                            ? const Color(0xFF331A18)
+                            : const Color(0xFFFFEDE6),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
                         '$kcal kcal',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFFE53935),
+                          color: isDark
+                              ? const Color(0xFFFF6B6B)
+                              : const Color(0xFFE53935),
                         ),
                       ),
                     ),
@@ -233,15 +258,19 @@ class _BurnedCaloriesCardState extends State<BurnedCaloriesCard> {
                   Icon(
                     Icons.fitness_center_rounded,
                     size: 16,
-                    color: const Color(0xFF8A8A9A).withValues(alpha: 0.8),
+                    color: isDark
+                        ? AppDarkColors.textTertiary
+                        : const Color(0xFF8A8A9A).withValues(alpha: 0.8),
                   ),
                   const SizedBox(width: 8),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'No workouts today — start one in AI Posture Coach',
                       style: TextStyle(
                         fontSize: 12,
-                        color: Color(0xFF8A8A9A),
+                        color: isDark
+                            ? AppDarkColors.textSecondary
+                            : const Color(0xFF8A8A9A),
                       ),
                     ),
                   ),

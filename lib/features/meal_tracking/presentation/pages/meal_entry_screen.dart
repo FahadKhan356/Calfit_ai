@@ -164,6 +164,7 @@ class _MealEntryBottomSheetState extends State<MealEntryBottomSheet> {
     final didAdd = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (context) => FoodNutritionDetailSheet(
         food: food,
@@ -178,20 +179,37 @@ class _MealEntryBottomSheetState extends State<MealEntryBottomSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedPadding(
+  Widget build(BuildContext context) {
+    final topPadding = MediaQuery.of(context).padding.top;
+    return AnimatedPadding(
       duration: const Duration(milliseconds: 200),
-      padding:
-          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        top: topPadding > 0 ? topPadding + 10 : 20,
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: Container(
         decoration: BoxDecoration(
           color: _surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
         child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4.5,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: _isDark
+                        ? AppDarkColors.border
+                        : const Color(0xFFDDD8EC),
+                    borderRadius: BorderRadius.circular(2.5),
+                  ),
+                ),
+              ),
               Row(
                 children: [
                   Expanded(
@@ -206,8 +224,18 @@ class _MealEntryBottomSheetState extends State<MealEntryBottomSheet> {
                   ),
                   GestureDetector(
                     onTap: () => Navigator.pop(context),
-                    child:
-                        Icon(Icons.close_rounded, color: _textSecondary),
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: _isDark
+                            ? AppDarkColors.surfaceAlt
+                            : const Color(0xFFF2F0FA),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(Icons.close_rounded,
+                          size: 18, color: _textSecondary),
+                    ),
                   ),
                 ],
               ),
@@ -452,6 +480,7 @@ class _MealEntryBottomSheetState extends State<MealEntryBottomSheet> {
         ),
       ),
     );
+  }
 }
 
 class FoodNutritionDetailSheet extends StatefulWidget {
@@ -540,20 +569,37 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedPadding(
+  Widget build(BuildContext context) {
+    final topPadding = MediaQuery.of(context).padding.top;
+    return AnimatedPadding(
       duration: const Duration(milliseconds: 200),
-      padding:
-          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        top: topPadding > 0 ? topPadding + 10 : 20,
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: Container(
         decoration: BoxDecoration(
           color: _surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
         child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4.5,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: _isDark
+                        ? AppDarkColors.border
+                        : const Color(0xFFDDD8EC),
+                    borderRadius: BorderRadius.circular(2.5),
+                  ),
+                ),
+              ),
               Row(
                 children: [
                   Expanded(
@@ -568,8 +614,16 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                   ),
                   GestureDetector(
                     onTap: () => Navigator.pop(context),
-                    child:
-                        Icon(Icons.close_rounded, color: _textSecondary),
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: _surfaceAlt,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(Icons.close_rounded,
+                          size: 18, color: _textSecondary),
+                    ),
                   ),
                 ],
               ),
@@ -647,44 +701,46 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    SizedBox(
-                      width: 84,
-                      height: 84,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          CircularProgressIndicator(
-                            value: (calories / 650).clamp(0.0, 1.0),
-                            strokeWidth: 8,
-                            color: _purple,
-                            backgroundColor: _isDark
-                                ? AppDarkColors.surfaceHighlight
-                                : const Color(0xFFE9E6FD),
-                          ),
-                          Column(
-                            mainAxisSize: MainAxisSize.min,
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 66,
+                          height: 66,
+                          child: Stack(
+                            alignment: Alignment.center,
                             children: [
+                              CircularProgressIndicator(
+                                value: (calories / 650).clamp(0.0, 1.0),
+                                strokeWidth: 6,
+                                strokeCap: StrokeCap.round,
+                                color: _purple,
+                                backgroundColor: _isDark
+                                    ? AppDarkColors.surfaceHighlight
+                                    : const Color(0xFFE9E6FD),
+                              ),
                               Text(
                                 '${((calories / 650) * 100).clamp(0, 100).round()}%',
                                 style: TextStyle(
-                                  fontSize: 14,
+                                  fontSize: 15,
                                   fontWeight: FontWeight.w800,
                                   color: _textPrimary,
                                 ),
                               ),
-                              Text(
-                                'of 650 kcal',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                  color: _textSecondary,
-                                ),
-                              ),
                             ],
                           ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'of 650 kcal',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: _textSecondary,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -996,6 +1052,7 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
         ),
       ),
     );
+  }
 }
 
 class _MacroBadge extends StatelessWidget {

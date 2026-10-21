@@ -56,6 +56,10 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
   bool _isDown = false;
   double _liveBurnedKcal = 0.0;
   bool _sessionSaved = false;
+  double _userWeight = 70.0;
+  int get _completedSets => _totalRepsCompleted > 0
+      ? (_setCount > 1 ? _setCount - 1 : 1)
+      : (_seconds > 10 ? 1 : 0);
 
   // Per-rep tracking: store snapshot of each rep's form score
   final List<RepSnapshot> _repHistory = [];
@@ -1096,7 +1100,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                   children: [
                     _SummaryStat('⏱', _timerDisplay, 'Duration'),
                     _SummaryStat('🔁', '$_totalRepsCompleted', 'Total Reps'),
-                    _SummaryStat('💪', '$completedSets', 'Sets'),
+                    _SummaryStat('💪', '$_completedSets', 'Sets'),
                     if (_repHistory.isNotEmpty)
                       _SummaryStat('🎯', '${avgFormScore.round()}% ($avgGrade)', 'Avg Form'),
                   ],
@@ -1153,7 +1157,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                   const SizedBox(height: 4),
                   Text(
                     'MET ${kExerciseMET[widget.exercise.name]?.toStringAsFixed(1) ?? '4.0'} '
-                    '× ${userWeight.round()}kg × $_timerDisplay',
+                    '× ${_userWeight.round()}kg × $_timerDisplay',
                     style: const TextStyle(
                       color: Colors.white38,
                       fontSize: 11,

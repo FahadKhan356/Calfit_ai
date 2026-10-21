@@ -29,6 +29,7 @@ import '../../../../core/domain/repositories/meal_repository.dart';
 import '../../../meal_tracking/presentation/pages/food_nutrition_detail_sheet.dart';
 import '../../../meal_tracking/presentation/pages/meal_tracking_screen.dart' show MealLog;
 import '../../../posture_coach/screens/posture_coach_screen.dart';
+import '../../../posture_coach/services/calories_calculator.dart';
 import '../../../posture_coach/widgets/burned_calories_card.dart';
 
 // ─────────────────────────────────────────────
@@ -266,6 +267,7 @@ class _HomeContentState extends State<_HomeContent>
         CalorieGoalResolver.resolve(user.id),
         WaterGoalResolver.resolve(user.id),
         StreakService.compute(user.id),
+        CaloriesCalculator.fetchTodayBurned(),
       ]);
       if (generation != _loadGeneration) {
         return;
@@ -284,9 +286,10 @@ class _HomeContentState extends State<_HomeContent>
       // show an identical target (DB goal → weight-based fallback).
       final waterTarget = resolved[1] as int;
       final streakInfo = resolved[2] as StreakInfo;
+      final burnedToday = (resolved[3] as double).round();
 
       debugPrint(
-          'HomeScreen DB targets: dailyKcal=$dailyKcal (from DB: ${goals?.targetCalories}), protein=$proteinTarget, carbs=$carbsTarget, fat=$fatTarget, water=$waterTarget');
+          'HomeScreen DB targets: dailyKcal=$dailyKcal (from DB: ${goals?.targetCalories}), protein=$proteinTarget, carbs=$carbsTarget, fat=$fatTarget, water=$waterTarget, burnedToday=$burnedToday');
 
       // Macro totals from today's logged meals
       var protein = 0.0, carbs = 0.0, fat = 0.0;
@@ -304,6 +307,8 @@ class _HomeContentState extends State<_HomeContent>
           ? profile!.name!
           : (user.userMetadata?['name'] as String? ?? '');
 
+      _burnedKcal = burnedToday;
+
       // Persist to cache so next launch or tab switch is 0ms instant
       // `save` updates the in-memory cache before its first await. Do not
       // make the UI wait for SharedPreferences disk I/O before rendering the
@@ -314,7 +319,7 @@ class _HomeContentState extends State<_HomeContent>
           name: resolvedName,
           targetCalories: dailyKcal,
           consumedCalories: consumedCalories,
-          burnedCalories: _burnedKcal,
+          burnedCalories: burnedToday,
           targetProtein: proteinTarget,
           consumedProtein: protein,
           targetCarbs: carbsTarget,
@@ -333,6 +338,7 @@ class _HomeContentState extends State<_HomeContent>
           _avatarUrl = profile?.avatarUrl;
           _dailyGoalKcal = dailyKcal;
           _consumedKcal = consumedCalories;
+          _burnedKcal = burnedToday;
           _proteinTarget = proteinTarget;
           _carbsTarget = carbsTarget;
           _fatTarget = fatTarget;

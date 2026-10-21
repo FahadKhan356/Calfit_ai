@@ -54,6 +54,8 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
   int _setCount = 1;
   int _totalRepsCompleted = 0;
   bool _isDown = false;
+  double _liveBurnedKcal = 0.0;
+  bool _sessionSaved = false;
 
   // Per-rep tracking: store snapshot of each rep's form score
   final List<RepSnapshot> _repHistory = [];
@@ -123,12 +125,25 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
     }
   }
 
+  void _recalculateLiveBurn() {
+    _liveBurnedKcal = CaloriesCalculator.calculate(
+      exerciseName: widget.exercise.name,
+      sets: _setCount,
+      reps: _totalRepsCompleted,
+      durationSeconds: _seconds,
+      userWeightKg: 70.0,
+    );
+  }
+
   void _startTimer() {
     _timerRunning = true;
     Future.doWhile(() async {
       await Future.delayed(const Duration(seconds: 1));
       if (!mounted || !_timerRunning) return false;
-      setState(() => _seconds++);
+      setState(() {
+        _seconds++;
+        _recalculateLiveBurn();
+      });
       return true;
     });
   }
@@ -223,6 +238,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
     _isDown = false;
     _repCount++;
     _totalRepsCompleted++;
+    _recalculateLiveBurn();
 
     final double score;
     if (_repScoreBuffer.isNotEmpty) {
@@ -587,7 +603,10 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                   children: [
                     // Back button
                     GestureDetector(
-                      onTap: () => Navigator.pop(context),
+                      onTap: () async {
+                        await _saveWorkoutSession();
+                        if (mounted) Navigator.pop(context);
+                      },
                       child: Container(
                         width: 42,
                         height: 42,
@@ -690,20 +709,63 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
             Positioned(
               top: 105,
               right: 16,
-              child: GestureDetector(
-                onTap: () {
-                  if (_repHistory.isNotEmpty) {
-                    HapticFeedback.selectionClick();
-                    setState(() => _showAiPanel = !_showAiPanel);
-                  }
-                },
-                child: RepCounterWidget(
-                  repCount: _repCount,
-                  setCount: _setCount,
-                  targetSets: widget.exercise.targetSets,
-                  lastRepScore: _lastRepScore,
-                  lastRepGrade: _lastRepGrade,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  GestureDetector(
+                    onTap: () {
+                      if (_repHistory.isNotEmpty) {
+                        HapticFeedback.selectionClick();
+                        setState(() => _showAiPanel = !_showAiPanel);
+                      }
+                    },
+                    child: RepCounterWidget(
+                      repCount: _repCount,
+                      setCount: _setCount,
+                      targetSets: widget.exercise.targetSets,
+                      lastRepScore: _lastRepScore,
+                      lastRepGrade: _lastRepGrade,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF161626).withValues(alpha: 0.90),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: const Color(0xFFEF4444).withValues(alpha: 0.50),
+                        width: 1,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFFEF4444).withValues(alpha: 0.25),
+                          blurRadius: 8,
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.local_fire_department_rounded,
+                          color: Color(0xFFEF4444),
+                          size: 14,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${_liveBurnedKcal.toStringAsFixed(1)} kcal',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.3,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
 
@@ -927,12 +989,11 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
     }
   }
 
-  void _showSummary() async {
-    _timerRunning = false;
-    try {
-      _cameraCtrl?.stopImageStream();
-    } catch (_) {}
-    PostureAudioService.stop();
+  Future<double> _saveWorkoutSession() async {
+    if (_sessionSaved) return _liveBurnedKcal;
+    if (_totalRepsCompleted == 0 && _seconds < 6) return 0.0;
+
+    _sessionSaved = true;
 
     // ── Get user weight from Supabase (or use default 70kg) ──────────
     double userWeight = 70.0;
@@ -948,24 +1009,39 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
       }
     } catch (_) {}
 
-    final completedSets = _setCount - 1 > 0 ? _setCount - 1 : 1;
+    final completedSets = _totalRepsCompleted > 0
+        ? (_setCount > 1 ? _setCount - 1 : 1)
+        : (_seconds > 10 ? 1 : 0);
 
-    // ── Calculate and save calories ───────────────────────────────────
     final caloriesBurned = CaloriesCalculator.calculate(
       exerciseName: widget.exercise.name,
-      sets: completedSets,
+      sets: completedSets > 0 ? completedSets : 1,
       reps: _totalRepsCompleted,
       durationSeconds: _seconds,
       userWeightKg: userWeight,
     );
+
+    _liveBurnedKcal = caloriesBurned;
 
     await CaloriesCalculator.saveSession(
       exerciseName: widget.exercise.name,
-      sets: completedSets,
+      sets: completedSets > 0 ? completedSets : 1,
       reps: _totalRepsCompleted,
       durationSeconds: _seconds,
       userWeightKg: userWeight,
     );
+
+    return caloriesBurned;
+  }
+
+  void _showSummary() async {
+    _timerRunning = false;
+    try {
+      _cameraCtrl?.stopImageStream();
+    } catch (_) {}
+    PostureAudioService.stop();
+
+    final caloriesBurned = await _saveWorkoutSession();
 
     // ── Show summary bottom sheet ─────────────────────────────────────
     if (!mounted) return;

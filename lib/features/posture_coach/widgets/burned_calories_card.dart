@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/services/home_data_refresh_notifier.dart';
 import '../services/calories_calculator.dart';
 
 class BurnedCaloriesCard extends StatefulWidget {
@@ -17,7 +18,14 @@ class _BurnedCaloriesCardState extends State<BurnedCaloriesCard> {
   @override
   void initState() {
     super.initState();
+    HomeDataRefreshNotifier.instance.addListener(_load);
     _load();
+  }
+
+  @override
+  void dispose() {
+    HomeDataRefreshNotifier.instance.removeListener(_load);
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -218,14 +226,26 @@ class _BurnedCaloriesCardState extends State<BurnedCaloriesCard> {
 
           // Empty state
           if (_sessions.isEmpty)
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: Text(
-                'No workouts today — start one in AI Posture Coach 💪',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Color(0xFF8A8A9A),
-                ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.fitness_center_rounded,
+                    size: 16,
+                    color: const Color(0xFF8A8A9A).withValues(alpha: 0.8),
+                  ),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'No workouts today — start one in AI Posture Coach',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF8A8A9A),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
         ],

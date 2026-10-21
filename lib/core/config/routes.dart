@@ -135,6 +135,10 @@ final goRouter = GoRouter(
       builder: (context, state) => const WaterTrackerScreen(),
     ),
     GoRoute(
+      path: '/water',
+      redirect: (context, state) => AppRoutes.waterTracker,
+    ),
+    GoRoute(
       path: AppRoutes.weightTracker,
       builder: (context, state) => const WeightTrackerScreen(),
     ),

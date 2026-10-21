@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -5,6 +6,7 @@ import '../../../../core/domain/entities/water_entry_entity.dart';
 import '../../../../core/domain/repositories/water_repository.dart';
 import '../../../../core/services/home_data_cache.dart';
 import '../../../../core/services/home_data_refresh_notifier.dart';
+import '../../../../core/services/local_notification_service.dart';
 
 // ── Events ──
 abstract class WaterTrackerEvent extends Equatable {
@@ -149,6 +151,11 @@ class WaterTrackerBloc extends Bloc<WaterTrackerEvent, WaterTrackerState> {
       final totalMl = entries.fold<int>(0, (sum, e) => sum + e.amountMl);
       emit(WaterDataLoaded(entries: entries, totalMl: totalMl, selectedDate: event.date));
       HomeDataCache.updateWater(event.userId, consumedWaterMl: totalMl);
+      unawaited(LocalNotificationService.instance.triggerWaterLoggedNotification(
+        loggedMl: event.amountMl,
+        currentTotalMl: totalMl,
+        targetMl: 2500,
+      ));
     } catch (e) {
       // Revert on error
       if (previousState is WaterDataLoaded) {

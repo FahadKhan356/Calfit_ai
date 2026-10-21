@@ -5,6 +5,7 @@ import 'app.dart';
 import 'core/constants/app_constants.dart';
 import 'core/di/service_locator.dart';
 import 'core/services/home_data_cache.dart';
+import 'core/services/local_notification_service.dart';
 import 'core/theme/theme_controller.dart';
 
 void main() async {
@@ -32,6 +33,9 @@ void main() async {
 
   // Pre-load theme mode preference
   await AppThemeController.instance.loadTheme();
+
+  // Initialize Local Notifications Service
+  await LocalNotificationService.instance.init();
   
   runApp(const FitFuelApp());
 }

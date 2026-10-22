@@ -175,11 +175,11 @@ class AppTheme {
           ),
         ),
         bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-          backgroundColor: Colors.white,
+          backgroundColor: Colors.transparent,
           selectedItemColor: Color(0xFF6366F1),
           unselectedItemColor: Color(0xFF64748B),
           type: BottomNavigationBarType.fixed,
-          elevation: 10,
+          elevation: 0,
         ),
       );
 
@@ -356,11 +356,11 @@ class AppTheme {
           ),
         ),
         bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-          backgroundColor: AppDarkColors.bottomNav,
+          backgroundColor: Colors.transparent,
           selectedItemColor: Color(0xFF818CF8),
           unselectedItemColor: AppDarkColors.textSecondary,
           type: BottomNavigationBarType.fixed,
-          elevation: 10,
+          elevation: 0,
         ),
       );
 }

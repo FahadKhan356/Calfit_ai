@@ -436,7 +436,7 @@ class _CameraScanScreenState extends State<CameraScanScreen>
               Positioned(
                 left: 20,
                 right: 20,
-                bottom: 28,
+                bottom: widget.embedded ? 88 : 28,
                 child: _buildBottomShutterDeck(),
               ),
           ],

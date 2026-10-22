@@ -16,10 +16,12 @@ import '../../shared/theme/app_theme.dart';
 /// Complete AI Coach screen matching Image A and user specifications.
 class CoachScreen extends StatefulWidget {
   final bool showBackButton;
+  final double bottomPadding;
 
   const CoachScreen({
     super.key,
     this.showBackButton = true,
+    this.bottomPadding = 0.0,
   });
 
   @override
@@ -184,7 +186,17 @@ class _CoachScreenState extends State<CoachScreen> {
                     },
                   ),
 
-                  const SizedBox(height: 8),
+                  Builder(
+                    builder: (ctx) {
+                      final keyboardOpen =
+                          MediaQuery.of(ctx).viewInsets.bottom > 0;
+                      return SizedBox(
+                        height: keyboardOpen
+                            ? 8.0
+                            : (8.0 + widget.bottomPadding),
+                      );
+                    },
+                  ),
                 ],
               ),
             ],

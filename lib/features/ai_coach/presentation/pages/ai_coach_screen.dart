@@ -8,6 +8,9 @@ class AiCoachScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const CoachScreen();
+    return const CoachScreen(
+      showBackButton: false,
+      bottomPadding: 84.0,
+    );
   }
 }

@@ -74,13 +74,17 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    final isKeyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
+    return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       extendBody: true,
-      bottomNavigationBar: _BottomNav(
-        currentIndex: _navIndex,
-        onTap: _switchTab,
-      ),
+      bottomNavigationBar: isKeyboardOpen
+          ? const SizedBox.shrink()
+          : _BottomNav(
+              currentIndex: _navIndex,
+              onTap: _switchTab,
+            ),
       body: IndexedStack(
         index: _navIndex,
         children: [
@@ -95,6 +99,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
     );
+  }
 }
 
 // ─────────────────────────────────────────────

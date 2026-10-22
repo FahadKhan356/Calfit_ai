@@ -68,6 +68,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (index == _navIndex) {
       return;
     }
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _navIndex = index;
       _isNavVisible = true;
@@ -80,7 +81,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isKeyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       extendBody: true,
@@ -99,101 +99,111 @@ class _HomeScreenState extends State<HomeScreen> {
               const ProfileScreen(),
             ],
           ),
-          if (!isKeyboardOpen) ...[
-            // ── Main Floating Nav Bar (Slides down off-screen) ──
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: IgnorePointer(
-                ignoring: !_isNavVisible,
-                child: AnimatedSlide(
-                  duration: const Duration(milliseconds: 320),
-                  curve: Curves.easeInOutCubic,
-                  offset: _isNavVisible ? Offset.zero : const Offset(0, 2.5),
-                  child: AnimatedOpacity(
-                    duration: const Duration(milliseconds: 200),
-                    opacity: _isNavVisible ? 1.0 : 0.0,
-                    child: _BottomNav(
-                      currentIndex: _navIndex,
-                      onTap: _switchTab,
-                      onToggleVisibility: _toggleNav,
-                    ),
-                  ),
-                ),
-              ),
-            ),
 
-            // ── Floating Mini Menu Pill (Floats at bottom when navbar is hidden) ──
-            Positioned(
-              bottom: 14 + MediaQuery.of(context).padding.bottom,
-              left: 0,
-              right: 0,
-              child: Center(
-                child: IgnorePointer(
-                  ignoring: _isNavVisible,
-                  child: AnimatedSlide(
-                    duration: const Duration(milliseconds: 320),
-                    curve: Curves.easeInOutCubic,
-                    offset: !_isNavVisible ? Offset.zero : const Offset(0, 2.0),
-                    child: AnimatedOpacity(
-                      duration: const Duration(milliseconds: 260),
-                      opacity: !_isNavVisible ? 1.0 : 0.0,
-                      child: GestureDetector(
-                        onTap: () {
-                          HapticFeedback.mediumImpact();
-                          _toggleNav();
-                        },
-                        behavior: HitTestBehavior.opaque,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 9,
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFF8F5BFF), Color(0xFF6366F1)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            borderRadius: BorderRadius.circular(22),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFF8F5BFF)
-                                    .withValues(alpha: 0.45),
-                                blurRadius: 16,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.keyboard_arrow_up_rounded,
-                                color: Colors.white,
-                                size: 18,
-                              ),
-                              SizedBox(width: 4),
-                              Text(
-                                'Menu',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.3,
+          // ── Bottom Navigation Overlay (Always present, smoothly transitions between Bar and Menu pill) ──
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 280),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              layoutBuilder: (currentChild, previousChildren) => Stack(
+                alignment: Alignment.bottomCenter,
+                children: [
+                  ...previousChildren,
+                  if (currentChild != null) currentChild,
+                ],
+              ),
+              transitionBuilder: (child, animation) {
+                return SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0.0, 1.2),
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: FadeTransition(
+                    opacity: animation,
+                    child: child,
+                  ),
+                );
+              },
+              child: _isNavVisible
+                  ? KeyedSubtree(
+                      key: const ValueKey('expanded_bottom_nav'),
+                      child: _BottomNav(
+                        currentIndex: _navIndex,
+                        onTap: _switchTab,
+                        onToggleVisibility: _toggleNav,
+                      ),
+                    )
+                  : KeyedSubtree(
+                      key: const ValueKey('collapsed_menu_pill'),
+                      child: SafeArea(
+                        top: false,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Align(
+                            alignment: Alignment.bottomCenter,
+                            heightFactor: 1.0,
+                            child: GestureDetector(
+                              onTap: () {
+                                HapticFeedback.mediumImpact();
+                                _toggleNav();
+                              },
+                              behavior: HitTestBehavior.opaque,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 9,
+                                ),
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [
+                                      Color(0xFF8F5BFF),
+                                      Color(0xFF6366F1),
+                                    ],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                                  borderRadius: BorderRadius.circular(22),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFF8F5BFF)
+                                          .withValues(alpha: 0.45),
+                                      blurRadius: 16,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.keyboard_arrow_up_rounded,
+                                      color: Colors.white,
+                                      size: 18,
+                                    ),
+                                    SizedBox(width: 4),
+                                    Text(
+                                      'Menu',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.3,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-              ),
             ),
-          ],
+          ),
         ],
       ),
     );

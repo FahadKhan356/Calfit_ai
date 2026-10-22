@@ -47,6 +47,8 @@ class FoodItem {
   final String category;
   final String servingLabel;
   final String source;
+
+  factory FoodItem.fromNutritionFood(NutritionFood n) => _fromNutritionFood(n);
 }
 
 /// Maps a real API food result onto the screen's local `FoodItem` model so the

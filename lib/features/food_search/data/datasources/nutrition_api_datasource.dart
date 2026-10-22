@@ -155,20 +155,33 @@ class NutritionApiDataSource {
 
   /// Looks up a single packaged product by barcode via OpenFoodFacts.
   Future<NutritionFood?> getProductByBarcode(String barcode) async {
-    if (barcode.trim().isEmpty) return null;
-    final uri =
-        Uri.parse('${AppConstants.openFoodFactsProductBase}/$barcode.json');
-    try {
-      final res =
-          await http.get(uri).timeout(const Duration(seconds: _timeout));
-      if (res.statusCode != 200) return null;
-      final json = jsonDecode(res.body) as Map<String, dynamic>;
-      final product = json['product'] as Map<String, dynamic>?;
-      if (product == null) return null;
-      return _fromOpenFoodFactsProduct(barcode, product);
-    } catch (_) {
-      return null;
+    final clean = barcode.trim();
+    if (clean.isEmpty) return null;
+
+    final endpoints = [
+      '${AppConstants.openFoodFactsProductBase}/$clean.json',
+      'https://world.openfoodfacts.org/api/v0/product/$clean.json',
+    ];
+
+    final headers = {
+      'User-Agent': 'FitFuelAI/1.0 (nutrition tracking; contact@fitfuelai.com)',
+    };
+
+    for (final url in endpoints) {
+      try {
+        final res = await http
+            .get(Uri.parse(url), headers: headers)
+            .timeout(const Duration(seconds: _timeout));
+        if (res.statusCode != 200) continue;
+        final json = jsonDecode(res.body) as Map<String, dynamic>;
+        final product = json['product'] as Map<String, dynamic>?;
+        if (product == null) continue;
+        return _fromOpenFoodFactsProduct(clean, product);
+      } catch (_) {
+        continue;
+      }
     }
+    return null;
   }
 // ---- 2. OpenFoodFacts (packaged foods + real images) ------------
 

@@ -7,7 +7,6 @@ import 'providers/coach_controller.dart';
 import 'providers/daily_summary_provider.dart';
 import 'widgets/ai_orb_background.dart';
 import 'widgets/ai_quota_exceeded_dialog.dart';
-import 'widgets/chat_input_bar.dart';
 import 'widgets/coach_message_card.dart';
 import 'widgets/quick_chips.dart';
 import 'widgets/snapshot_strip.dart';
@@ -175,27 +174,13 @@ class _CoachScreenState extends State<CoachScreen> {
                     },
                   ),
 
-                  // Input Bar
-                  ListenableBuilder(
-                    listenable: _controller,
-                    builder: (context, _) {
-                      return ChatInputBar(
-                        isBusy: _controller.isThinking,
-                        onSend: _sendQuery,
-                      );
-                    },
-                  ),
+                  // Smart Prompt Trigger Pill (Textfield appears on-demand!)
+                  _buildPromptTriggerPill(context, isDark),
 
-                  Builder(
-                    builder: (ctx) {
-                      final keyboardOpen =
-                          MediaQuery.of(ctx).viewInsets.bottom > 0;
-                      return SizedBox(
-                        height: keyboardOpen
-                            ? 8.0
-                            : (8.0 + widget.bottomPadding),
-                      );
-                    },
+                  SizedBox(
+                    height: widget.bottomPadding > 0
+                        ? widget.bottomPadding + 14
+                        : 16,
                   ),
                 ],
               ),
@@ -203,6 +188,374 @@ class _CoachScreenState extends State<CoachScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildPromptTriggerPill(BuildContext context, bool isDark) =>
+      GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          _openTypingSheet(context);
+        },
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1E1714) : Colors.white,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: isDark ? const Color(0xFF3D2F27) : const Color(0xFFECE8F8),
+              width: 1.2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: isDark
+                    ? Colors.black.withValues(alpha: 0.35)
+                    : const Color(0xFF6366F1).withValues(alpha: 0.08),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF8F5BFF), Color(0xFF6366F1)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: const Icon(
+                  Icons.auto_awesome_rounded,
+                  color: Colors.white,
+                  size: 15,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                'Ask anything about nutrition...',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF7A7699),
+                ),
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF29201B)
+                      : const Color(0xFFF3F0FF),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.edit_rounded,
+                      size: 12,
+                      color: isDark
+                          ? const Color(0xFFC084FC)
+                          : const Color(0xFF6366F1),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Type',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: isDark
+                            ? const Color(0xFFC084FC)
+                            : const Color(0xFF6366F1),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  void _openTypingSheet(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textController = TextEditingController();
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => AnimatedPadding(
+        duration: const Duration(milliseconds: 150),
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(ctx).viewInsets.bottom,
+        ),
+        child: Container(
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1E1714) : Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border.all(
+              color: isDark ? const Color(0xFF3D2F27) : const Color(0xFFECE8F8),
+              width: 1.2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.4),
+                blurRadius: 24,
+                offset: const Offset(0, -4),
+              ),
+            ],
+          ),
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Drag Handle
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4.5,
+                    margin: const EdgeInsets.only(bottom: 14),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF3D2F27)
+                          : const Color(0xFFDDD8EC),
+                      borderRadius: BorderRadius.circular(2.5),
+                    ),
+                  ),
+                ),
+
+                // Header
+                Row(
+                  children: [
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF8F5BFF), Color(0xFF6366F1)],
+                        ),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(
+                        Icons.auto_awesome_rounded,
+                        color: Colors.white,
+                        size: 15,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Ask AI Coach',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: isDark ? Colors.white : const Color(0xFF1E1B3A),
+                      ),
+                    ),
+                    const Spacer(),
+                    GestureDetector(
+                      onTap: () => Navigator.pop(ctx),
+                      child: Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? const Color(0xFF29201B)
+                              : const Color(0xFFF3F0FF),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 16,
+                          color: isDark ? Colors.white70 : Colors.black54,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 12),
+
+                // Suggested Prompt Chips
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  child: Row(
+                    children: [
+                      for (final prompt in [
+                        'Suggest a high-protein dinner',
+                        'How are my calories today?',
+                        'Best post-workout snack',
+                        'How much water should I drink?',
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: InkWell(
+                            onTap: () {
+                              textController.text = prompt;
+                              textController.selection =
+                                  TextSelection.fromPosition(
+                                TextPosition(offset: prompt.length),
+                              );
+                            },
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 7,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? const Color(0xFF29201B)
+                                    : const Color(0xFFF5F3FF),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: isDark
+                                      ? const Color(0xFF3D2F27)
+                                      : const Color(0xFFE4E0FA),
+                                ),
+                              ),
+                              child: Text(
+                                prompt,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark
+                                      ? const Color(0xFFC084FC)
+                                      : const Color(0xFF6366F1),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+
+                  const SizedBox(height: 14),
+
+                  // Input Box Row
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0xFF29201B)
+                                : const Color(0xFFF8F7FD),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: isDark
+                                  ? const Color(0xFF3D2F27)
+                                  : const Color(0xFFE0DCF5),
+                            ),
+                          ),
+                          child: TextField(
+                            controller: textController,
+                            autofocus: true,
+                            maxLines: 3,
+                            minLines: 1,
+                            textInputAction: TextInputAction.send,
+                            onSubmitted: (val) {
+                              final text = val.trim();
+                              if (text.isNotEmpty) {
+                                Navigator.pop(ctx);
+                                _sendQuery(text);
+                              }
+                            },
+                            style: TextStyle(
+                              fontSize: 14.5,
+                              color: isDark ? Colors.white : Colors.black87,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: 'Type your question...',
+                              hintStyle: TextStyle(
+                                fontSize: 13.5,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF7A7699),
+                              ),
+                              suffixIcon: IconButton(
+                                icon: Icon(
+                                  Icons.mic_none_rounded,
+                                  color: isDark
+                                      ? const Color(0xFFC084FC)
+                                      : const Color(0xFF6366F1),
+                                  size: 20,
+                                ),
+                                onPressed: () {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Listening... speak your question',
+                                      ),
+                                      duration: Duration(seconds: 2),
+                                    ),
+                                  );
+                                },
+                              ),
+                              border: InputBorder.none,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      // Send Button
+                      GestureDetector(
+                        onTap: () {
+                          final text = textController.text.trim();
+                          if (text.isNotEmpty) {
+                            Navigator.pop(ctx);
+                            _sendQuery(text);
+                          }
+                        },
+                        child: Container(
+                          width: 46,
+                          height: 46,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF8F5BFF), Color(0xFF6366F1)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF8F5BFF)
+                                    .withValues(alpha: 0.4),
+                                blurRadius: 10,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.send_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
     );
   }
 

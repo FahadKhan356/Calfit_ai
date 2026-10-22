@@ -63,13 +63,6 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _navIndex = 0;
 
-  void _openScan() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const CameraScanScreen()),
-    );
-  }
-
   void _switchTab(int index) {
     // IndexedStack keeps inactive tabs alive. Replacing their keys here used
     // to dispose and recreate every screen on each tap, causing a fresh DB
@@ -83,11 +76,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      // The Scan tab is already the scanner, and the Coach tab has its own chat input bar.
-      floatingActionButton: (_navIndex == 2 || _navIndex == 3)
-          ? null
-          : _CameraFAB(onTap: _openScan),
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+      extendBody: true,
       bottomNavigationBar: _BottomNav(
         currentIndex: _navIndex,
         onTap: _switchTab,
@@ -3099,52 +3088,13 @@ class _ShineSweepState extends State<_ShineSweep>
     );
 }
 
-// ─────────────────────────────────────────────
-//  Camera FAB
-// ─────────────────────────────────────────────
-class _CameraFAB extends StatelessWidget {
-  const _CameraFAB({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Container(
-      width: 58,
-      height: 58,
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF6366F1).withValues(alpha: 0.45),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(100),
-          onTap: onTap,
-          child: const Icon(
-            Icons.camera_alt_rounded,
-            color: kWhite,
-            size: 26,
-          ),
-        ),
-      ),
-    );
-}
 
 // ─────────────────────────────────────────────
 //  Bottom Navigation Bar
 // ─────────────────────────────────────────────
+//  Modern Fitness Floating Glassmorphic Nav Bar
+// ─────────────────────────────────────────────
 class _BottomNav extends StatelessWidget {
-
   const _BottomNav({required this.currentIndex, required this.onTap});
   final int currentIndex;
   final ValueChanged<int> onTap;
@@ -3152,89 +3102,247 @@ class _BottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final activeColor = isDark ? const Color(0xFF818CF8) : kPurple;
-    final inactiveColor = isDark ? AppDarkColors.textSecondary : kBody;
+    final activeColor =
+        isDark ? const Color(0xFFC084FC) : const Color(0xFF6366F1);
+    final inactiveColor =
+        isDark ? AppDarkColors.textTertiary : const Color(0xFF8E8EA0);
 
-    final items = [
-      const _NavItem(icon: Icons.home_rounded, label: 'Home'),
-      const _NavItem(icon: Icons.bar_chart_rounded, label: 'Stats'),
-      const _NavItem(icon: Icons.qr_code_scanner_rounded, label: 'Scan'),
-      const _NavItem(icon: Icons.smart_toy_outlined, label: 'Coach'),
-      const _NavItem(icon: Icons.person_outline_rounded, label: 'Profile'),
-    ];
-
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? AppDarkColors.bottomNav : kWhite,
-        border: Border(
-          top: BorderSide(
-            color: isDark ? AppDarkColors.borderSubtle : kBorder,
-            width: 1,
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(30),
+            boxShadow: [
+              BoxShadow(
+                color: isDark
+                    ? Colors.black.withValues(alpha: 0.55)
+                    : const Color(0xFF6366F1).withValues(alpha: 0.14),
+                blurRadius: 28,
+                offset: const Offset(0, 10),
+              ),
+              BoxShadow(
+                color: isDark
+                    ? const Color(0xFF8F5BFF).withValues(alpha: 0.06)
+                    : Colors.black.withValues(alpha: 0.03),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
           ),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.04),
-            blurRadius: 16,
-            offset: const Offset(0, -4),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: List.generate(items.length, (i) {
-              final active = i == currentIndex;
-              return GestureDetector(
-                onTap: () => onTap(i),
-                behavior: HitTestBehavior.opaque,
-                child: SizedBox(
-                  width: 56,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        items[i].icon,
-                        size: 24,
-                        color: active ? activeColor : inactiveColor,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        items[i].label,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight:
-                              active ? FontWeight.w700 : FontWeight.w400,
-                          color: active ? activeColor : inactiveColor,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 220),
-                        width: active ? 18 : 0,
-                        height: 3,
-                        decoration: BoxDecoration(
-                          color: activeColor,
-                          borderRadius: BorderRadius.circular(100),
-                        ),
-                      ),
-                    ],
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(30),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+              child: Container(
+                height: 68,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF1E1714).withValues(alpha: 0.88)
+                      : Colors.white.withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(30),
+                  border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF3D2F27).withValues(alpha: 0.85)
+                        : const Color(0xFFECE8F8),
+                    width: 1.2,
                   ),
                 ),
-              );
-            }),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    _buildNavItem(
+                      index: 0,
+                      activeIcon: Icons.home_rounded,
+                      inactiveIcon: Icons.home_outlined,
+                      label: 'Home',
+                      activeColor: activeColor,
+                      inactiveColor: inactiveColor,
+                      isDark: isDark,
+                    ),
+                    _buildNavItem(
+                      index: 1,
+                      activeIcon: Icons.insights_rounded,
+                      inactiveIcon: Icons.insights_outlined,
+                      label: 'Stats',
+                      activeColor: activeColor,
+                      inactiveColor: inactiveColor,
+                      isDark: isDark,
+                    ),
+                    _buildCenterHeroScanButton(
+                      active: currentIndex == 2,
+                      onTap: () => onTap(2),
+                      isDark: isDark,
+                    ),
+                    _buildNavItem(
+                      index: 3,
+                      activeIcon: Icons.auto_awesome_rounded,
+                      inactiveIcon: Icons.auto_awesome_outlined,
+                      label: 'Coach',
+                      activeColor: activeColor,
+                      inactiveColor: inactiveColor,
+                      isDark: isDark,
+                    ),
+                    _buildNavItem(
+                      index: 4,
+                      activeIcon: Icons.person_rounded,
+                      inactiveIcon: Icons.person_outline_rounded,
+                      label: 'Profile',
+                      activeColor: activeColor,
+                      inactiveColor: inactiveColor,
+                      isDark: isDark,
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),
     );
   }
-}
 
-class _NavItem {
-  const _NavItem({required this.icon, required this.label});
-  final IconData icon;
-  final String label;
+  Widget _buildCenterHeroScanButton({
+    required bool active,
+    required VoidCallback onTap,
+    required bool isDark,
+  }) =>
+      GestureDetector(
+        onTap: () {
+          HapticFeedback.mediumImpact();
+          onTap();
+        },
+        behavior: HitTestBehavior.opaque,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                width: active ? 46 : 42,
+                height: active ? 46 : 42,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [
+                      Color(0xFF8F5BFF),
+                      Color(0xFF6366F1),
+                      Color(0xFF4F46E5),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF8F5BFF)
+                          .withValues(alpha: active ? 0.65 : 0.35),
+                      blurRadius: active ? 16 : 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                  border: Border.all(
+                    color: active
+                        ? Colors.white
+                        : Colors.white.withValues(alpha: 0.35),
+                    width: active ? 2.0 : 1.2,
+                  ),
+                ),
+                child: const Icon(
+                  Icons.qr_code_scanner_rounded,
+                  color: Colors.white,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Scan',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                  letterSpacing: 0.2,
+                  color: active
+                      ? (isDark
+                          ? const Color(0xFFC084FC)
+                          : const Color(0xFF6366F1))
+                      : (isDark
+                          ? AppDarkColors.textTertiary
+                          : const Color(0xFF8E8EA0)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  Widget _buildNavItem({
+    required int index,
+    required IconData activeIcon,
+    required IconData inactiveIcon,
+    required String label,
+    required Color activeColor,
+    required Color inactiveColor,
+    required bool isDark,
+  }) {
+    final active = currentIndex == index;
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap(index);
+      },
+      behavior: HitTestBehavior.opaque,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: active
+              ? (isDark
+                  ? const Color(0xFF8F5BFF).withValues(alpha: 0.16)
+                  : const Color(0xFF8F5BFF).withValues(alpha: 0.10))
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedScale(
+              scale: active ? 1.08 : 1.0,
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              child: Icon(
+                active ? activeIcon : inactiveIcon,
+                size: 22,
+                color: active ? activeColor : inactiveColor,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                color: active ? activeColor : inactiveColor,
+              ),
+            ),
+            const SizedBox(height: 2),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: active ? 12 : 0,
+              height: 2.5,
+              decoration: BoxDecoration(
+                color: activeColor,
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

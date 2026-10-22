@@ -62,15 +62,20 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _navIndex = 0;
+  bool _isNavVisible = true;
 
   void _switchTab(int index) {
-    // IndexedStack keeps inactive tabs alive. Replacing their keys here used
-    // to dispose and recreate every screen on each tap, causing a fresh DB
-    // request and visible late-changing values after navigation.
     if (index == _navIndex) {
       return;
     }
-    setState(() => _navIndex = index);
+    setState(() {
+      _navIndex = index;
+      _isNavVisible = true;
+    });
+  }
+
+  void _toggleNav() {
+    setState(() => _isNavVisible = !_isNavVisible);
   }
 
   @override
@@ -84,6 +89,8 @@ class _HomeScreenState extends State<HomeScreen> {
           : _BottomNav(
               currentIndex: _navIndex,
               onTap: _switchTab,
+              isVisible: _isNavVisible,
+              onToggleVisibility: _toggleNav,
             ),
       body: IndexedStack(
         index: _navIndex,
@@ -94,7 +101,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const AnalyticsScreen(),
           const CameraScanScreen(embedded: true),
-          const AiCoachScreen(),
+          AiCoachScreen(bottomPadding: _isNavVisible ? 108.0 : 12.0),
           const ProfileScreen(),
         ],
       ),
@@ -3100,9 +3107,17 @@ class _ShineSweepState extends State<_ShineSweep>
 //  Modern Fitness Floating Glassmorphic Nav Bar
 // ─────────────────────────────────────────────
 class _BottomNav extends StatelessWidget {
-  const _BottomNav({required this.currentIndex, required this.onTap});
+  const _BottomNav({
+    required this.currentIndex,
+    required this.onTap,
+    required this.isVisible,
+    required this.onToggleVisibility,
+  });
+
   final int currentIndex;
   final ValueChanged<int> onTap;
+  final bool isVisible;
+  final VoidCallback onToggleVisibility;
 
   @override
   Widget build(BuildContext context) {
@@ -3116,94 +3131,243 @@ class _BottomNav extends StatelessWidget {
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(30),
-            boxShadow: [
-              BoxShadow(
-                color: isDark
-                    ? Colors.black.withValues(alpha: 0.55)
-                    : const Color(0xFF6366F1).withValues(alpha: 0.14),
-                blurRadius: 28,
-                offset: const Offset(0, 10),
-              ),
-              BoxShadow(
-                color: isDark
-                    ? const Color(0xFF8F5BFF).withValues(alpha: 0.06)
-                    : Colors.black.withValues(alpha: 0.03),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(30),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-              child: Container(
-                height: 68,
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF1E1714).withValues(alpha: 0.88)
-                      : Colors.white.withValues(alpha: 0.92),
-                  borderRadius: BorderRadius.circular(30),
-                  border: Border.all(
-                    color: isDark
-                        ? const Color(0xFF3D2F27).withValues(alpha: 0.85)
-                        : const Color(0xFFECE8F8),
-                    width: 1.2,
+        child: Stack(
+          alignment: Alignment.bottomCenter,
+          clipBehavior: Clip.none,
+          children: [
+            // ── Main Floating Bar (Smoothly slides down & fades out) ──
+            AnimatedSlide(
+              duration: const Duration(milliseconds: 320),
+              curve: Curves.easeInOutCubic,
+              offset: isVisible ? Offset.zero : const Offset(0, 1.4),
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 260),
+                opacity: isVisible ? 1.0 : 0.0,
+                child: IgnorePointer(
+                  ignoring: !isVisible,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Dropdown Toggle (Smoothly collapse / hide navbar)
+                      GestureDetector(
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          onToggleVisibility();
+                        },
+                        behavior: HitTestBehavior.opaque,
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 3.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0xFF1E1714).withValues(alpha: 0.95)
+                                : Colors.white.withValues(alpha: 0.95),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isDark
+                                  ? const Color(0xFF3D2F27)
+                                  : const Color(0xFFECE8F8),
+                              width: 1.1,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: isDark
+                                    ? Colors.black.withValues(alpha: 0.35)
+                                    : const Color(0xFF6366F1).withValues(alpha: 0.12),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                size: 16,
+                                color: isDark
+                                    ? const Color(0xFFC084FC)
+                                    : const Color(0xFF6366F1),
+                              ),
+                              const SizedBox(width: 3),
+                              Text(
+                                'Hide',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.2,
+                                  color: isDark
+                                      ? const Color(0xFFC084FC)
+                                      : const Color(0xFF6366F1),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      // Floating Glass Container
+                      Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(30),
+                          boxShadow: [
+                            BoxShadow(
+                              color: isDark
+                                  ? Colors.black.withValues(alpha: 0.55)
+                                  : const Color(0xFF6366F1).withValues(alpha: 0.14),
+                              blurRadius: 28,
+                              offset: const Offset(0, 10),
+                            ),
+                            BoxShadow(
+                              color: isDark
+                                  ? const Color(0xFF8F5BFF).withValues(alpha: 0.06)
+                                  : Colors.black.withValues(alpha: 0.03),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(30),
+                          child: BackdropFilter(
+                            filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                            child: Container(
+                              height: 68,
+                              padding: const EdgeInsets.symmetric(horizontal: 6),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? const Color(0xFF1E1714).withValues(alpha: 0.88)
+                                    : Colors.white.withValues(alpha: 0.92),
+                                borderRadius: BorderRadius.circular(30),
+                                border: Border.all(
+                                  color: isDark
+                                      ? const Color(0xFF3D2F27).withValues(alpha: 0.85)
+                                      : const Color(0xFFECE8F8),
+                                  width: 1.2,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                children: [
+                                  _buildNavItem(
+                                    index: 0,
+                                    activeIcon: Icons.home_rounded,
+                                    inactiveIcon: Icons.home_outlined,
+                                    label: 'Home',
+                                    activeColor: activeColor,
+                                    inactiveColor: inactiveColor,
+                                    isDark: isDark,
+                                  ),
+                                  _buildNavItem(
+                                    index: 1,
+                                    activeIcon: Icons.insights_rounded,
+                                    inactiveIcon: Icons.insights_outlined,
+                                    label: 'Stats',
+                                    activeColor: activeColor,
+                                    inactiveColor: inactiveColor,
+                                    isDark: isDark,
+                                  ),
+                                  _buildCenterHeroScanButton(
+                                    active: currentIndex == 2,
+                                    onTap: () => onTap(2),
+                                    isDark: isDark,
+                                  ),
+                                  _buildNavItem(
+                                    index: 3,
+                                    activeIcon: Icons.auto_awesome_rounded,
+                                    inactiveIcon: Icons.auto_awesome_outlined,
+                                    label: 'Coach',
+                                    activeColor: activeColor,
+                                    inactiveColor: inactiveColor,
+                                    isDark: isDark,
+                                  ),
+                                  _buildNavItem(
+                                    index: 4,
+                                    activeIcon: Icons.person_rounded,
+                                    inactiveIcon: Icons.person_outline_rounded,
+                                    label: 'Profile',
+                                    activeColor: activeColor,
+                                    inactiveColor: inactiveColor,
+                                    isDark: isDark,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    _buildNavItem(
-                      index: 0,
-                      activeIcon: Icons.home_rounded,
-                      inactiveIcon: Icons.home_outlined,
-                      label: 'Home',
-                      activeColor: activeColor,
-                      inactiveColor: inactiveColor,
-                      isDark: isDark,
-                    ),
-                    _buildNavItem(
-                      index: 1,
-                      activeIcon: Icons.insights_rounded,
-                      inactiveIcon: Icons.insights_outlined,
-                      label: 'Stats',
-                      activeColor: activeColor,
-                      inactiveColor: inactiveColor,
-                      isDark: isDark,
-                    ),
-                    _buildCenterHeroScanButton(
-                      active: currentIndex == 2,
-                      onTap: () => onTap(2),
-                      isDark: isDark,
-                    ),
-                    _buildNavItem(
-                      index: 3,
-                      activeIcon: Icons.auto_awesome_rounded,
-                      inactiveIcon: Icons.auto_awesome_outlined,
-                      label: 'Coach',
-                      activeColor: activeColor,
-                      inactiveColor: inactiveColor,
-                      isDark: isDark,
-                    ),
-                    _buildNavItem(
-                      index: 4,
-                      activeIcon: Icons.person_rounded,
-                      inactiveIcon: Icons.person_outline_rounded,
-                      label: 'Profile',
-                      activeColor: activeColor,
-                      inactiveColor: inactiveColor,
-                      isDark: isDark,
-                    ),
-                  ],
                 ),
               ),
             ),
-          ),
+
+            // ── Collapsed Mini Floating Tab (Tapping brings nav bar smoothly back UP) ──
+            AnimatedSlide(
+              duration: const Duration(milliseconds: 320),
+              curve: Curves.easeInOutCubic,
+              offset: !isVisible ? Offset.zero : const Offset(0, 1.4),
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 260),
+                opacity: !isVisible ? 1.0 : 0.0,
+                child: IgnorePointer(
+                  ignoring: isVisible,
+                  child: GestureDetector(
+                    onTap: () {
+                      HapticFeedback.mediumImpact();
+                      onToggleVisibility();
+                    },
+                    behavior: HitTestBehavior.opaque,
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF8F5BFF), Color(0xFF6366F1)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(22),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF8F5BFF).withValues(alpha: 0.45),
+                            blurRadius: 14,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.keyboard_arrow_up_rounded,
+                            color: Colors.white,
+                            size: 18,
+                          ),
+                          SizedBox(width: 4),
+                          Text(
+                            'Menu',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.3,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

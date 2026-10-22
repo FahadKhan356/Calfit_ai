@@ -110,9 +110,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: AnimatedSlide(
                   duration: const Duration(milliseconds: 320),
                   curve: Curves.easeInOutCubic,
-                  offset: _isNavVisible ? Offset.zero : const Offset(0, 1.4),
+                  offset: _isNavVisible ? Offset.zero : const Offset(0, 2.5),
                   child: AnimatedOpacity(
-                    duration: const Duration(milliseconds: 260),
+                    duration: const Duration(milliseconds: 200),
                     opacity: _isNavVisible ? 1.0 : 0.0,
                     child: _BottomNav(
                       currentIndex: _navIndex,

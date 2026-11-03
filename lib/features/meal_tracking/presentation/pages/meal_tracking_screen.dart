@@ -8,6 +8,7 @@ import '../../../../core/domain/repositories/meal_repository.dart';
 import '../../../../core/services/calorie_goal_resolver.dart';
 import '../../../../core/services/home_data_cache.dart';
 import '../../../../core/services/home_data_refresh_notifier.dart';
+import '../../../../models/food_result.dart';
 import '../../../../screens/camera_scan_screen.dart';
 import '../../../../screens/food_search_screen.dart';
 import '../../../../shared/theme/app_theme.dart';
@@ -132,7 +133,7 @@ class _MealTrackingScreenState extends State<MealTrackingScreen> {
             meals.add(MealLog(
               mealId: meal.id,
               itemId: item.id,
-              foodName: item.foodName,
+              foodName: FoodResult.cleanFoodName(item.foodName),
               calories: item.calories,
               protein: item.protein,
               carbs: item.carbs,
@@ -557,7 +558,7 @@ class _MealTrackingScreenState extends State<MealTrackingScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // ─── 3 Interactive Macro Indicators ───
+                    // ─── 3 Unified Professional Macro Indicators ───
                     Row(
                       children: [
                         Expanded(
@@ -565,28 +566,22 @@ class _MealTrackingScreenState extends State<MealTrackingScreen> {
                             title: 'Protein',
                             current: totalProtein,
                             target: targetProtein,
-                            color: const Color(0xFF6366F1),
-                            bg: _isDark ? const Color(0xFF1E1B38) : const Color(0xFFEEF2FF),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: _macroIndicator(
                             title: 'Carbs',
                             current: totalCarbs,
                             target: targetCarbs,
-                            color: const Color(0xFFF59E0B),
-                            bg: _isDark ? const Color(0xFF262016) : const Color(0xFFFFFBEB),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: _macroIndicator(
                             title: 'Fat',
                             current: totalFat,
                             target: targetFat,
-                            color: const Color(0xFF06B6D4),
-                            bg: _isDark ? const Color(0xFF15222E) : const Color(0xFFECFEFF),
                           ),
                         ),
                       ],
@@ -688,57 +683,47 @@ class _MealTrackingScreenState extends State<MealTrackingScreen> {
             Expanded(
               child: filteredMeals.isEmpty
                   ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 68,
-                            height: 68,
-                            decoration: BoxDecoration(
-                              color: _purple.withValues(alpha: 0.10),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.restaurant_menu_rounded,
-                              size: 32,
-                              color: _purple,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            _selectedFilter == 'all'
-                                ? 'No meals logged today yet'
-                                : 'No ${_selectedFilter} logged today',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: _textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Tap the button below or scan food to log',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: _textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          ElevatedButton.icon(
-                            onPressed: () => _showMealEntryDialog(_selectedFilter),
-                            icon: const Icon(Icons.add_rounded, size: 18),
-                            label: Text(
-                              '+ Add ${_selectedFilter == 'all' ? 'Meal' : _selectedFilter.toUpperCase()}',
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: _purple,
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 32),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 64,
+                              height: 64,
+                              decoration: BoxDecoration(
+                                color: _purple.withValues(alpha: 0.08),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.restaurant_menu_rounded,
+                                size: 28,
+                                color: _purple,
                               ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 14),
+                            Text(
+                              _selectedFilter == 'all'
+                                  ? 'No meals logged today yet'
+                                  : 'No $_selectedFilter logged today',
+                              style: TextStyle(
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w800,
+                                color: _textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Use Search Food, Scan Meal, or tap Log Meal below to record your nutrition.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                color: _textSecondary,
+                                height: 1.4,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     )
                   : ListView.builder(
@@ -773,15 +758,14 @@ class _MealTrackingScreenState extends State<MealTrackingScreen> {
     required String title,
     required double current,
     required double target,
-    required Color color,
-    required Color bg,
   }) {
     final ratio = target > 0 ? (current / target).clamp(0.0, 1.0) : 0.0;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(12),
+        color: _isDark ? AppDarkColors.surfaceAlt : const Color(0xFFF7F6FB),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -792,38 +776,38 @@ class _MealTrackingScreenState extends State<MealTrackingScreen> {
               Text(
                 title,
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w700,
-                  color: color,
+                  color: _textSecondary,
                 ),
               ),
               Text(
                 '${(ratio * 100).round()}%',
-                style: TextStyle(
-                  fontSize: 10,
+                style: const TextStyle(
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w800,
-                  color: color,
+                  color: _purple,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Text(
             '${current.round()} / ${target.round()}g',
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 14,
               fontWeight: FontWeight.w800,
               color: _textPrimary,
             ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 7),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(
               value: ratio,
-              minHeight: 4,
-              backgroundColor: color.withValues(alpha: 0.20),
-              valueColor: AlwaysStoppedAnimation<Color>(color),
+              minHeight: 5,
+              backgroundColor: _purple.withValues(alpha: 0.14),
+              valueColor: const AlwaysStoppedAnimation<Color>(_purple),
             ),
           ),
         ],
@@ -959,21 +943,6 @@ class _MealCard extends StatelessWidget {
     }
   }
 
-  Color _getMealColor(String mealType) {
-    switch (mealType.toLowerCase()) {
-      case 'breakfast':
-        return const Color(0xFFFFEDD5);
-      case 'lunch':
-        return const Color(0xFFE8F5E9);
-      case 'dinner':
-        return const Color(0xFFFCE4EC);
-      case 'snack':
-        return const Color(0xFFEDE7F6);
-      default:
-        return const Color(0xFFF5F5FA);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final dark = _isDark(context);
@@ -1005,7 +974,7 @@ class _MealCard extends StatelessWidget {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    color: dark ? AppDarkColors.surfaceAlt : _getMealColor(meal.mealType),
+                    color: dark ? AppDarkColors.surfaceAlt : const Color(0xFFF3F1FA),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Center(
@@ -1073,14 +1042,14 @@ class _MealCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 5),
 
-                      // Color-coded Macro Mini-Pills
+                      // Unified Professional Macro Mini-Pills
                       Row(
                         children: [
-                          _macroPill('P', '${meal.protein.round()}g', const Color(0xFF6366F1), dark),
+                          _macroPill('P', '${meal.protein.round()}g', dark),
                           const SizedBox(width: 6),
-                          _macroPill('C', '${meal.carbs.round()}g', const Color(0xFFF59E0B), dark),
+                          _macroPill('C', '${meal.carbs.round()}g', dark),
                           const SizedBox(width: 6),
-                          _macroPill('F', '${meal.fat.round()}g', const Color(0xFF06B6D4), dark),
+                          _macroPill('F', '${meal.fat.round()}g', dark),
                         ],
                       ),
                     ],
@@ -1129,19 +1098,19 @@ class _MealCard extends StatelessWidget {
     );
   }
 
-  Widget _macroPill(String label, String value, Color color, bool dark) {
+  Widget _macroPill(String label, String value, bool dark) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: dark ? 0.20 : 0.10),
+        color: dark ? AppDarkColors.surfaceAlt : const Color(0xFFF3F1FA),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
         '$label $value',
         style: TextStyle(
-          fontSize: 10.5,
+          fontSize: 11,
           fontWeight: FontWeight.w700,
-          color: color,
+          color: dark ? AppDarkColors.textPrimary : const Color(0xFF3A374E),
         ),
       ),
     );

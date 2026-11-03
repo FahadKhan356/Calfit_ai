@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../models/food_result.dart';
 import '../../../../shared/theme/app_theme.dart';
 import 'meal_tracking_screen.dart';
 
@@ -61,7 +62,7 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
   double _baseIronMg = 0.0;
   double _baseVitaminCMg = 0.0;
   double _baseSaturatedFatG = 0.0;
-  String _nutritionSource = 'AI Verified Profile';
+  String _nutritionSource = 'Verified Nutrition';
 
   static const Color _purple = Color(AppColors.authPurple);
 
@@ -249,7 +250,7 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
 
     return Container(
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.90,
+        maxHeight: MediaQuery.of(context).size.height * 0.94,
       ),
       decoration: BoxDecoration(
         color: bg,
@@ -303,9 +304,9 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        widget.meal.foodName,
+                        FoodResult.cleanFoodName(widget.meal.foodName),
                         style: TextStyle(
-                          fontSize: 18,
+                          fontSize: 20,
                           fontWeight: FontWeight.w800,
                           color: textPrimary,
                           letterSpacing: -0.3,
@@ -313,11 +314,11 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 4),
                       Row(
                         children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
                               color: _purple.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(6),
@@ -325,7 +326,7 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                             child: Text(
                               widget.meal.mealType.toUpperCase(),
                               style: const TextStyle(
-                                fontSize: 10,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: _purple,
                                 letterSpacing: 0.5,
@@ -336,9 +337,9 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                           Text(
                             _nutritionSource,
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 12.5,
                               color: textSecondary,
-                              fontWeight: FontWeight.w500,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
@@ -512,7 +513,7 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
     );
   }
 
-  /// Large hero calories card with macro ratio bar.
+  /// Large hero calories card with unified macro ratio bar.
   Widget _buildHeroCaloriesCard(
     bool isDark,
     Color textPrimary,
@@ -524,17 +525,11 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
     double fatRatio,
   ) {
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isDark
-              ? [const Color(0xFF241D3B), const Color(0xFF1B172B)]
-              : [const Color(0xFFF1EFFF), const Color(0xFFFAF9FF)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: isDark ? AppDarkColors.surfaceAlt : const Color(0xFFF6F5FA),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _purple.withValues(alpha: 0.25)),
+        border: Border.all(color: border),
       ),
       child: Column(
         children: [
@@ -548,13 +543,13 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                   Text(
                     'ENERGY & CALORIES',
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: _purple,
+                      color: textSecondary,
                       letterSpacing: 0.8,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 6),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.baseline,
                     textBaseline: TextBaseline.alphabetic,
@@ -562,17 +557,18 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                       Text(
                         currentCalories.round().toString(),
                         style: TextStyle(
-                          fontSize: 34,
+                          fontSize: 38,
                           fontWeight: FontWeight.w900,
                           color: textPrimary,
                           letterSpacing: -1,
+                          height: 1.0,
                         ),
                       ),
                       const SizedBox(width: 6),
                       Text(
                         'kcal',
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: 18,
                           fontWeight: FontWeight.w700,
                           color: textSecondary,
                         ),
@@ -582,20 +578,20 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                 ],
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                 decoration: BoxDecoration(
-                  color: _purple.withValues(alpha: 0.15),
+                  color: _purple.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.bolt_rounded, size: 16, color: _purple),
+                    const Icon(Icons.bolt_rounded, size: 17, color: _purple),
                     const SizedBox(width: 4),
                     Text(
                       '$calPercent% daily goal',
                       style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
                         color: _purple,
                       ),
                     ),
@@ -606,26 +602,26 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
           ),
           const SizedBox(height: 16),
 
-          // Tri-color Macro Energy Ratio Bar
+          // Unified Monochromatic Macro Ratio Bar
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
             child: SizedBox(
-              height: 10,
+              height: 8,
               child: Row(
                 children: [
                   Expanded(
                     flex: (proteinRatio * 100).round().clamp(1, 100),
-                    child: Container(color: const Color(0xFF6366F1)), // Protein: Indigo
+                    child: Container(color: _purple),
                   ),
                   const SizedBox(width: 2),
                   Expanded(
                     flex: (carbsRatio * 100).round().clamp(1, 100),
-                    child: Container(color: const Color(0xFFF59E0B)), // Carbs: Amber
+                    child: Container(color: _purple.withValues(alpha: 0.60)),
                   ),
                   const SizedBox(width: 2),
                   Expanded(
                     flex: (fatRatio * 100).round().clamp(1, 100),
-                    child: Container(color: const Color(0xFF06B6D4)), // Fat: Cyan
+                    child: Container(color: _purple.withValues(alpha: 0.30)),
                   ),
                 ],
               ),
@@ -637,9 +633,9 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _ratioLabel('Protein', (proteinRatio * 100).round(), const Color(0xFF6366F1)),
-              _ratioLabel('Carbs', (carbsRatio * 100).round(), const Color(0xFFF59E0B)),
-              _ratioLabel('Fat', (fatRatio * 100).round(), const Color(0xFF06B6D4)),
+              _ratioLabel('Protein', (proteinRatio * 100).round(), textPrimary),
+              _ratioLabel('Carbs', (carbsRatio * 100).round(), textSecondary),
+              _ratioLabel('Fat', (fatRatio * 100).round(), textSecondary),
             ],
           ),
         ],
@@ -648,27 +644,17 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
   }
 
   Widget _ratioLabel(String title, int percent, Color color) {
-    return Row(
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 5),
-        Text(
-          '$title $percent%',
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w600,
-            color: color,
-          ),
-        ),
-      ],
+    return Text(
+      '$title $percent%',
+      style: TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w700,
+        color: color,
+      ),
     );
   }
 
-  /// Macronutrients 3-column interactive cards.
+  /// Macronutrients 3-column unified professional cards.
   Widget _buildMacroSection(bool isDark, Color textPrimary, Color textSecondary, Color border) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -676,7 +662,7 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
         Text(
           'Macronutrients',
           style: TextStyle(
-            fontSize: 16,
+            fontSize: 17,
             fontWeight: FontWeight.w800,
             color: textPrimary,
             letterSpacing: -0.2,
@@ -685,41 +671,39 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
         const SizedBox(height: 12),
         Row(
           children: [
-            // Protein Card
             Expanded(
               child: _macroCard(
                 title: 'Protein',
                 grams: currentProtein,
-                color: const Color(0xFF6366F1),
-                bg: isDark ? const Color(0xFF1E1B38) : const Color(0xFFEEF2FF),
                 subtitle: '${(currentProtein * 4).round()} kcal',
                 isDark: isDark,
+                border: border,
+                textPrimary: textPrimary,
+                textSecondary: textSecondary,
               ),
             ),
             const SizedBox(width: 10),
-
-            // Carbs Card
             Expanded(
               child: _macroCard(
                 title: 'Carbs',
                 grams: currentCarbs,
-                color: const Color(0xFFF59E0B),
-                bg: isDark ? const Color(0xFF262016) : const Color(0xFFFFFBEB),
                 subtitle: '${(currentCarbs * 4).round()} kcal',
                 isDark: isDark,
+                border: border,
+                textPrimary: textPrimary,
+                textSecondary: textSecondary,
               ),
             ),
             const SizedBox(width: 10),
-
-            // Fat Card
             Expanded(
               child: _macroCard(
                 title: 'Fat',
                 grams: currentFat,
-                color: const Color(0xFF06B6D4),
-                bg: isDark ? const Color(0xFF15222E) : const Color(0xFFECFEFF),
                 subtitle: '${(currentFat * 9).round()} kcal',
                 isDark: isDark,
+                border: border,
+                textPrimary: textPrimary,
+                textSecondary: textSecondary,
               ),
             ),
           ],
@@ -731,17 +715,18 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
   Widget _macroCard({
     required String title,
     required double grams,
-    required Color color,
-    required Color bg,
     required String subtitle,
     required bool isDark,
+    required Color border,
+    required Color textPrimary,
+    required Color textSecondary,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       decoration: BoxDecoration(
-        color: bg,
+        color: isDark ? AppDarkColors.surfaceAlt : const Color(0xFFF6F5FA),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
+        border: Border.all(color: border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -749,27 +734,27 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
           Text(
             title,
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 13.5,
               fontWeight: FontWeight.w700,
-              color: color,
+              color: textSecondary,
             ),
           ),
           const SizedBox(height: 6),
           Text(
             '${grams.toStringAsFixed(1)}g',
             style: TextStyle(
-              fontSize: 18,
+              fontSize: 19,
               fontWeight: FontWeight.w800,
-              color: isDark ? Colors.white : const Color(0xFF1F1F2E),
+              color: textPrimary,
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 3),
           Text(
             subtitle,
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
-              color: isDark ? Colors.white60 : Colors.black54,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: _purple,
             ),
           ),
         ],
@@ -777,7 +762,7 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
     );
   }
 
-  /// Micronutrients & minerals table with % Daily Value bars.
+  /// Micronutrients & minerals table with unified % Daily Value bars.
   Widget _buildMicroNutrientsSection(bool isDark, Color textPrimary, Color textSecondary, Color border) {
     if (_isLoadingMicros) {
       return Container(
@@ -788,9 +773,9 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
     }
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: isDark ? AppDarkColors.surfaceAlt : const Color(0xFFF9F9FD),
+        color: isDark ? AppDarkColors.surfaceAlt : const Color(0xFFF6F5FA),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: border),
       ),
@@ -803,7 +788,7 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
               Text(
                 'Micronutrients & Minerals',
                 style: TextStyle(
-                  fontSize: 15,
+                  fontSize: 17,
                   fontWeight: FontWeight.w800,
                   color: textPrimary,
                 ),
@@ -811,92 +796,84 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
               Text(
                 '% Daily Value',
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w600,
                   color: textSecondary,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
 
-          // Dietary Fiber (DV: 28g)
           _microNutrientRow(
             name: 'Dietary Fiber',
             value: '${currentFiber.toStringAsFixed(1)} g',
             dvPercent: (currentFiber / 28).clamp(0.0, 1.0),
-            color: const Color(0xFF10B981),
             textPrimary: textPrimary,
+            textSecondary: textSecondary,
           ),
-          const Divider(height: 18),
+          Divider(height: 20, color: border),
 
-          // Sugar
           _microNutrientRow(
             name: 'Sugars',
             value: '${currentSugar.toStringAsFixed(1)} g',
             dvPercent: (currentSugar / 50).clamp(0.0, 1.0),
-            color: const Color(0xFFF59E0B),
             textPrimary: textPrimary,
+            textSecondary: textSecondary,
           ),
-          const Divider(height: 18),
+          Divider(height: 20, color: border),
 
-          // Saturated Fat (DV: 20g)
           _microNutrientRow(
             name: 'Saturated Fat',
             value: '${currentSaturatedFat.toStringAsFixed(1)} g',
             dvPercent: (currentSaturatedFat / 20).clamp(0.0, 1.0),
-            color: const Color(0xFFEF4444),
             textPrimary: textPrimary,
+            textSecondary: textSecondary,
           ),
-          const Divider(height: 18),
+          Divider(height: 20, color: border),
 
-          // Sodium (DV: 2300mg)
           _microNutrientRow(
             name: 'Sodium (Na)',
             value: '${currentSodium.round()} mg',
             dvPercent: (currentSodium / 2300).clamp(0.0, 1.0),
-            color: const Color(0xFF3B82F6),
             textPrimary: textPrimary,
+            textSecondary: textSecondary,
           ),
-          const Divider(height: 18),
+          Divider(height: 20, color: border),
 
-          // Potassium (DV: 3400mg)
           _microNutrientRow(
             name: 'Potassium (K)',
             value: '${currentPotassium.round()} mg',
             dvPercent: (currentPotassium / 3400).clamp(0.0, 1.0),
-            color: const Color(0xFF8B5CF6),
             textPrimary: textPrimary,
+            textSecondary: textSecondary,
           ),
-          const Divider(height: 18),
+          Divider(height: 20, color: border),
 
-          // Calcium (DV: 1000mg)
           _microNutrientRow(
             name: 'Calcium (Ca)',
             value: '${currentCalcium.round()} mg',
             dvPercent: (currentCalcium / 1000).clamp(0.0, 1.0),
-            color: const Color(0xFF06B6D4),
             textPrimary: textPrimary,
+            textSecondary: textSecondary,
           ),
-          const Divider(height: 18),
+          Divider(height: 20, color: border),
 
-          // Iron (DV: 18mg)
           _microNutrientRow(
             name: 'Iron (Fe)',
             value: '${currentIron.toStringAsFixed(1)} mg',
             dvPercent: (currentIron / 18).clamp(0.0, 1.0),
-            color: const Color(0xFFEC4899),
             textPrimary: textPrimary,
+            textSecondary: textSecondary,
           ),
-          const Divider(height: 18),
+          Divider(height: 20, color: border),
 
-          // Vitamin C (DV: 90mg)
           _microNutrientRow(
             name: 'Vitamin C',
             value: '${currentVitaminC.toStringAsFixed(1)} mg',
             dvPercent: (currentVitaminC / 90).clamp(0.0, 1.0),
-            color: const Color(0xFFF97316),
             textPrimary: textPrimary,
+            textSecondary: textSecondary,
           ),
         ],
       ),
@@ -907,19 +884,19 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
     required String name,
     required String value,
     required double dvPercent,
-    required Color color,
     required Color textPrimary,
+    required Color textSecondary,
   }) {
     final percentInt = (dvPercent * 100).round();
     return Row(
       children: [
         Expanded(
-          flex: 4,
+          flex: 5,
           child: Text(
             name,
             style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w600,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
               color: textPrimary,
             ),
           ),
@@ -929,8 +906,8 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
           child: Text(
             value,
             style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
               color: textPrimary,
             ),
           ),
@@ -945,20 +922,20 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                   child: LinearProgressIndicator(
                     value: dvPercent,
                     minHeight: 6,
-                    backgroundColor: color.withValues(alpha: 0.15),
-                    valueColor: AlwaysStoppedAnimation<Color>(color),
+                    backgroundColor: _purple.withValues(alpha: 0.14),
+                    valueColor: const AlwaysStoppedAnimation<Color>(_purple),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               SizedBox(
-                width: 32,
+                width: 36,
                 child: Text(
                   '$percentInt%',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: color,
+                    color: textSecondary,
                   ),
                   textAlign: TextAlign.end,
                 ),

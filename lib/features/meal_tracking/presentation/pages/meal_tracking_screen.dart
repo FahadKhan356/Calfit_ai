@@ -479,45 +479,54 @@ class _MealTrackingScreenState extends State<MealTrackingScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            RichText(
-                              text: TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: '$totalCalories',
-                                    style: TextStyle(
-                                      fontSize: 32,
-                                      fontWeight: FontWeight.w900,
-                                      color: _textPrimary,
-                                      height: 1,
-                                    ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: RichText(
+                                  text: TextSpan(
+                                    children: [
+                                      TextSpan(
+                                        text: '$totalCalories',
+                                        style: TextStyle(
+                                          fontSize: 32,
+                                          fontWeight: FontWeight.w900,
+                                          color: _textPrimary,
+                                          height: 1,
+                                        ),
+                                      ),
+                                      TextSpan(
+                                        text: ' / $calorieGoal kcal',
+                                        style: TextStyle(
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: _textSecondary,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  TextSpan(
-                                    text: ' / $calorieGoal kcal',
-                                    style: TextStyle(
-                                      fontSize: 14.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: _textSecondary,
-                                    ),
-                                  ),
-                                ],
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              remainingKcal >= 0
-                                  ? '$remainingKcal kcal remaining'
-                                  : '${remainingKcal.abs()} kcal over budget',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: remainingKcal >= 0 ? _textSecondary : Colors.redAccent,
+                              const SizedBox(height: 4),
+                              Text(
+                                remainingKcal >= 0
+                                    ? '$remainingKcal kcal remaining'
+                                    : '${remainingKcal.abs()} kcal over budget',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: remainingKcal >= 0 ? _textSecondary : Colors.redAccent,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
+                        const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                           decoration: BoxDecoration(
@@ -591,44 +600,22 @@ class _MealTrackingScreenState extends State<MealTrackingScreen> {
               ),
             ),
 
-            // ─── Interactive Quick Shortcuts ───
+            // ─── Interactive Quick Shortcut (Scan Meal) ───
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _quickActionButton(
-                      icon: Icons.search_rounded,
-                      label: 'Search Food',
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => FoodSearchScreen(
-                              mealType: _selectedFilter == 'all' ? 'lunch' : _selectedFilter,
-                              onFoodSelected: (foodName, calories, protein, carbs, fat) {
-                                _addMealFromSearch(foodName, calories, protein, carbs, fat, _selectedFilter);
-                              },
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _quickActionButton(
-                      icon: Icons.camera_alt_outlined,
-                      label: 'Scan Meal',
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const CameraScanScreen(),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ],
+              child: SizedBox(
+                width: double.infinity,
+                child: _quickActionButton(
+                  icon: Icons.camera_alt_outlined,
+                  label: 'Scan Meal',
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const CameraScanScreen(),
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
             const SizedBox(height: 8),
@@ -714,7 +701,7 @@ class _MealTrackingScreenState extends State<MealTrackingScreen> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Use Search Food, Scan Meal, or tap Log Meal below to record your nutrition.',
+                              'Use Scan Meal or tap Log Meal below to record your nutrition.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 13.5,
@@ -773,14 +760,19 @@ class _MealTrackingScreenState extends State<MealTrackingScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: _textSecondary,
+              Flexible(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: _textSecondary,
+                  ),
                 ),
               ),
+              const SizedBox(width: 4),
               Text(
                 '${(ratio * 100).round()}%',
                 style: const TextStyle(
@@ -792,12 +784,16 @@ class _MealTrackingScreenState extends State<MealTrackingScreen> {
             ],
           ),
           const SizedBox(height: 6),
-          Text(
-            '${current.round()} / ${target.round()}g',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
-              color: _textPrimary,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '${current.round()} / ${target.round()}g',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: _textPrimary,
+              ),
             ),
           ),
           const SizedBox(height: 7),
@@ -1043,12 +1039,12 @@ class _MealCard extends StatelessWidget {
                       const SizedBox(height: 5),
 
                       // Unified Professional Macro Mini-Pills
-                      Row(
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
                         children: [
                           _macroPill('P', '${meal.protein.round()}g', dark),
-                          const SizedBox(width: 6),
                           _macroPill('C', '${meal.carbs.round()}g', dark),
-                          const SizedBox(width: 6),
                           _macroPill('F', '${meal.fat.round()}g', dark),
                         ],
                       ),

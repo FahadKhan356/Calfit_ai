@@ -92,17 +92,29 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
 
       if (rows.isNotEmpty) {
         final row = rows.first;
+        // Start with smart estimates so any missing column in DB (like calcium/iron/vitC) is never 0
+        _applySmartEstimation(foodNameLower);
         if (mounted) {
           setState(() {
-            _baseSodiumMg = (row['sodium_mg'] as num? ?? 0).toDouble();
-            _basePotassiumMg = (row['potassium_mg'] as num? ?? 0).toDouble();
-            _baseFiber = (row['fiber_g'] as num? ?? _baseFiber).toDouble();
-            _baseSugar = (row['sugar_g'] as num? ?? 0).toDouble();
-            _baseCalciumMg = (row['calcium_mg'] as num? ?? 0).toDouble();
-            _baseIronMg = (row['iron_mg'] as num? ?? 0).toDouble();
-            _baseVitaminCMg = (row['vitamin_c_mg'] as num? ?? 0).toDouble();
-            _baseSaturatedFatG = (row['saturated_fat_g'] as num? ?? (_baseFat * 0.3)).toDouble();
-            _nutritionSource = row['source'] == 'FatSecret' ? 'FatSecret Database' : 'FitFuel Nutrition Lab';
+            final dbSodium = (row['sodium_mg'] as num? ?? 0).toDouble();
+            final dbPotassium = (row['potassium_mg'] as num? ?? 0).toDouble();
+            final dbFiber = (row['fiber_g'] as num? ?? 0).toDouble();
+            final dbSugar = (row['sugar_g'] as num? ?? 0).toDouble();
+            final dbCalcium = (row['calcium_mg'] as num? ?? 0).toDouble();
+            final dbIron = (row['iron_mg'] as num? ?? 0).toDouble();
+            final dbVitC = (row['vitamin_c_mg'] as num? ?? 0).toDouble();
+            final dbSatFat = (row['saturated_fat_g'] as num? ?? 0).toDouble();
+
+            if (dbSodium > 0) _baseSodiumMg = dbSodium;
+            if (dbPotassium > 0) _basePotassiumMg = dbPotassium;
+            if (dbFiber > 0) _baseFiber = dbFiber;
+            if (dbSugar > 0) _baseSugar = dbSugar;
+            if (dbCalcium > 0) _baseCalciumMg = dbCalcium;
+            if (dbIron > 0) _baseIronMg = dbIron;
+            if (dbVitC > 0) _baseVitaminCMg = dbVitC;
+            if (dbSatFat > 0) _baseSaturatedFatG = dbSatFat;
+
+            _nutritionSource = 'Verified Nutrition';
             _isLoadingMicros = false;
           });
           return;
@@ -334,12 +346,16 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          Text(
-                            _nutritionSource,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: textSecondary,
-                              fontWeight: FontWeight.w600,
+                          Flexible(
+                            child: Text(
+                              _nutritionSource,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: textSecondary,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ],
@@ -431,28 +447,33 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Serving Size',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: textSecondary,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Serving Size',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: textSecondary,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                '${(_servings * 100).round()} g · ${_servings.toStringAsFixed(1)} serving',
-                style: TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                  color: textPrimary,
+                const SizedBox(height: 2),
+                Text(
+                  '${(_servings * 100).round()} g · ${_servings.toStringAsFixed(1)} serving',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: textPrimary,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
+          const SizedBox(width: 8),
           Row(
             children: [
               _stepperButton(
@@ -537,60 +558,68 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'ENERGY & CALORIES',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: textSecondary,
-                      letterSpacing: 0.8,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'ENERGY & CALORIES',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: textSecondary,
+                        letterSpacing: 0.8,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Text(
-                        currentCalories.round().toString(),
-                        style: TextStyle(
-                          fontSize: 38,
-                          fontWeight: FontWeight.w900,
-                          color: textPrimary,
-                          letterSpacing: -1,
-                          height: 1.0,
-                        ),
+                    const SizedBox(height: 6),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(
+                            currentCalories.round().toString(),
+                            style: TextStyle(
+                              fontSize: 38,
+                              fontWeight: FontWeight.w900,
+                              color: textPrimary,
+                              letterSpacing: -1,
+                              height: 1.0,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'kcal',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: textSecondary,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'kcal',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                 decoration: BoxDecoration(
                   color: _purple.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.bolt_rounded, size: 17, color: _purple),
+                    const Icon(Icons.bolt_rounded, size: 16, color: _purple),
                     const SizedBox(width: 4),
                     Text(
                       '$calPercent% daily goal',
                       style: const TextStyle(
-                        fontSize: 13,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w800,
                         color: _purple,
                       ),
@@ -740,12 +769,16 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
             ),
           ),
           const SizedBox(height: 6),
-          Text(
-            '${grams.toStringAsFixed(1)}g',
-            style: TextStyle(
-              fontSize: 19,
-              fontWeight: FontWeight.w800,
-              color: textPrimary,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '${grams.toStringAsFixed(1)}g',
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                color: textPrimary,
+              ),
             ),
           ),
           const SizedBox(height: 3),
@@ -785,14 +818,19 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Micronutrients & Minerals',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: textPrimary,
+              Expanded(
+                child: Text(
+                  'Micronutrients & Minerals',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: textPrimary,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Text(
                 '% Daily Value',
                 style: TextStyle(

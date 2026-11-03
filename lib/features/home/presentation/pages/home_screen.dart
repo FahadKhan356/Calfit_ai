@@ -744,13 +744,17 @@ class _HomeContentState extends State<_HomeContent>
               },
               child: Row(
                 children: [
-                  Text(
-                    '${_greetingPrefix()}, $_greetingName ',
-                    style: TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w800,
-                      color: isDark ? AppDarkColors.textPrimary : kHeadline,
-                      letterSpacing: -0.4,
+                  Flexible(
+                    child: Text(
+                      '${_greetingPrefix()}, $_greetingName ',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        color: isDark ? AppDarkColors.textPrimary : kHeadline,
+                        letterSpacing: -0.4,
+                      ),
                     ),
                   ),
                   const Icon(Icons.waving_hand_rounded,
@@ -1041,13 +1045,17 @@ class _HomeContentState extends State<_HomeContent>
                           children: [
                             Row(
                               children: [
-                                Text(
-                                  'AI Posture Coach',
-                                  style: TextStyle(
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: isDark ? AppDarkColors.textPrimary : kHeadline,
-                                    letterSpacing: -0.2,
+                                Flexible(
+                                  child: Text(
+                                    'AI Posture Coach',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 15.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: isDark ? AppDarkColors.textPrimary : kHeadline,
+                                      letterSpacing: -0.2,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -1277,9 +1285,15 @@ class _TopBar extends StatelessWidget {
             child: const Icon(Icons.bolt_rounded, color: kWhite, size: 24),
           ),
         ),
-        Row(
-          children: [
-            // Gamified Streak Pill
+        const SizedBox(width: 8),
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Gamified Streak Pill
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               decoration: BoxDecoration(
@@ -1472,7 +1486,9 @@ class _TopBar extends StatelessWidget {
                 ),
               ),
             ),
-          ],
+              ],
+            ),
+          ),
         ),
       ],
     );
@@ -2024,27 +2040,31 @@ class _MacroCard extends StatelessWidget {
             Builder(
               builder: (context) {
                 final isDark = Theme.of(context).brightness == Brightness.dark;
-                return RichText(
-                  text: TextSpan(
-                    children: [
-                      TextSpan(
-                        text: current,
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: isDark ? AppDarkColors.textPrimary : kHeadline,
-                          letterSpacing: -0.5,
+                return FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: RichText(
+                    text: TextSpan(
+                      children: [
+                        TextSpan(
+                          text: current,
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: isDark ? AppDarkColors.textPrimary : kHeadline,
+                            letterSpacing: -0.5,
+                          ),
                         ),
-                      ),
-                      TextSpan(
-                        text: ' $total',
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w500,
-                          color: isDark ? AppDarkColors.textSecondary : kBody,
+                        TextSpan(
+                          text: ' $total',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w500,
+                            color: isDark ? AppDarkColors.textSecondary : kBody,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 );
               },
@@ -2326,27 +2346,31 @@ class _WaterCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 3),
-                  RichText(
-                    text: TextSpan(
-                      children: [
-                        TextSpan(
-                          text: (totalMl / 1000.0).toStringAsFixed(1),
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                            color: isDark ? AppDarkColors.textPrimary : kHeadline,
-                            letterSpacing: -0.5,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: RichText(
+                      text: TextSpan(
+                        children: [
+                          TextSpan(
+                            text: (totalMl / 1000.0).toStringAsFixed(1),
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              color: isDark ? AppDarkColors.textPrimary : kHeadline,
+                              letterSpacing: -0.5,
+                            ),
                           ),
-                        ),
-                        TextSpan(
-                          text: ' / ${(targetMl / 1000.0).toStringAsFixed(1)}L',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: isDark ? AppDarkColors.textSecondary : kBody,
+                          TextSpan(
+                            text: ' / ${(targetMl / 1000.0).toStringAsFixed(1)}L',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: isDark ? AppDarkColors.textSecondary : kBody,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -3007,7 +3031,10 @@ class _MealItem extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
+                            Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 6,
+                              runSpacing: 4,
                               children: [
                                 Container(
                                   padding: const EdgeInsets.symmetric(
@@ -3026,23 +3053,26 @@ class _MealItem extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 6),
-                                Icon(
-                                  Icons.access_time_rounded,
-                                  size: 12,
-                                  color: isDark ? AppDarkColors.textSecondary : kBody,
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.access_time_rounded,
+                                      size: 12,
+                                      color: isDark ? AppDarkColors.textSecondary : kBody,
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      time,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: isDark ? AppDarkColors.textSecondary : kBody,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(width: 3),
-                                Text(
-                                  time,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: isDark ? AppDarkColors.textSecondary : kBody,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                                if (itemCount > 1) ...[
-                                  const SizedBox(width: 6),
+                                if (itemCount > 1)
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                                     decoration: BoxDecoration(
@@ -3058,7 +3088,6 @@ class _MealItem extends StatelessWidget {
                                       ),
                                     ),
                                   ),
-                                ],
                               ],
                             ),
                             const SizedBox(height: 5),

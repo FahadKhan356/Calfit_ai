@@ -1,10 +1,12 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/data/models/nutrition_food.dart';
+import '../../../../models/food_result.dart';
 import '../../../../services/food_search_service.dart';
 
 /// Remote food data source backed by four nutrition providers:
@@ -85,13 +87,22 @@ class NutritionApiDataSource {
         final hybridResults =
             await FoodSearchService.search(query, countryCode: 'PK');
         if (hybridResults.isNotEmpty) {
+          for (final r in hybridResults) {
+            // Keep source & cuisine metadata in debug console for developer testing
+            // without polluting user-facing product titles.
+            debugPrint(
+              '[NutritionApiDataSource] Result: "${r.foodName}" | '
+              'source: ${r.source} | cuisine: ${r.cuisineType ?? "N/A"} | '
+              'kcal: ${r.calories}',
+            );
+          }
           results = hybridResults
               .map(
                 (r) => NutritionFood(
-                  source: r.source == 'gemini_ai' ? 'AI Gemini' : r.source,
-                  externalId: r.foodName,
-                  name: r.foodName,
-                  brand: r.cuisineType,
+                  source: r.source,
+                  externalId: FoodResult.cleanFoodName(r.foodName),
+                  name: FoodResult.cleanFoodName(r.foodName),
+                  brand: null,
                   energyKcal: r.calories,
                   protein: r.proteinG,
                   carbs: r.carbsG,

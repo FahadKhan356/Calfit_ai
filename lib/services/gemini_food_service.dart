@@ -37,7 +37,7 @@ STRICT RULES:
 
 EXACT OUTPUT FORMAT:
 {
-  "food_name": "Readable food name",
+  "food_name": "Clean readable food name without country/cuisine in parentheses",
   "cuisine_type": "Pakistani",
   "serving_quantity": 100,
   "serving_unit": "grams",
@@ -152,8 +152,15 @@ All values must be real numbers, never null or string.
       return null;
     }
 
+    final rawName = j['food_name'] as String? ?? 'Unknown';
+    final cleanName = FoodResult.cleanFoodName(rawName);
+    debugPrint(
+      '[GeminiFoodService] AI nutrition lookup: "$cleanName" '
+      '(cuisine: ${j['cuisine_type']}, kcal: $calories, source: gemini_ai)',
+    );
+
     return FoodResult(
-      foodName: j['food_name'] as String? ?? 'Unknown',
+      foodName: cleanName,
       servingQuantity: (j['serving_quantity'] as num? ?? 100).toDouble(),
       servingUnit: j['serving_unit'] as String? ?? 'grams',
       calories: calories,

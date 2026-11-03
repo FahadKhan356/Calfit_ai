@@ -18,8 +18,20 @@ class FoodResult {
     this.accuracyWarning = false,
   });
 
+  static String cleanFoodName(String raw) {
+    return raw
+        .replaceAll(
+          RegExp(
+            r'\s*\((?:pakistani|indian|south asian|desi|traditional|ai|gemini[^)]*)\)',
+            caseSensitive: false,
+          ),
+          '',
+        )
+        .trim();
+  }
+
   factory FoodResult.fromSupabase(Map<String, dynamic> row) => FoodResult(
-        foodName: row['food_name'] as String,
+        foodName: cleanFoodName(row['food_name'] as String? ?? ''),
         servingQuantity: (row['serving_quantity'] as num).toDouble(),
         servingUnit: row['serving_unit'] as String,
         calories: (row['calories'] as num).toDouble(),

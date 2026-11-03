@@ -5,317 +5,245 @@ import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 import '../models/posture_result.dart';
 import 'coordinates_translator.dart';
 
-/// ─────────────────────────────────────────────────────────────────────────
-/// FitFuel AI SkeletonPainter — AAA-Grade Biomechanical Overlay
-///
-/// Features:
-/// • Neon color-coded bones (Green=good, Amber=warning, Red=injury)
-/// • Glow bloom on joint nodes (halo → aura → nucleus layered dots)
-/// • Angle arc drawn at key joint (sweep arc showing the measured angle)
-/// • Form score ring overlay on the main vertex joint
-/// • Bilateral symmetry indicator lines
-/// • Confidence fade — low-confidence joints drawn translucent
-/// ─────────────────────────────────────────────────────────────────────────
 class SkeletonPainter extends CustomPainter {
   final Pose pose;
   final Size absoluteImageSize;
   final InputImageRotation rotation;
   final CameraLensDirection cameraDirection;
-  final PostureResult? postureResult;
+  final PostureResult postureResult;
 
   const SkeletonPainter({
     required this.pose,
     required this.absoluteImageSize,
     required this.rotation,
     required this.cameraDirection,
-    this.postureResult,
+    required this.postureResult,
   });
 
-  static const double _minLikelihood = 0.30;
+  static const double _minLikelihood = 0.25;
+
+  static const List<(PoseLandmarkType, PoseLandmarkType)> _bones = [
+    // Torso
+    (PoseLandmarkType.leftShoulder, PoseLandmarkType.rightShoulder),
+    (PoseLandmarkType.leftHip, PoseLandmarkType.rightHip),
+    (PoseLandmarkType.leftShoulder, PoseLandmarkType.leftHip),
+    (PoseLandmarkType.rightShoulder, PoseLandmarkType.rightHip),
+
+    // Left Arm
+    (PoseLandmarkType.leftShoulder, PoseLandmarkType.leftElbow),
+    (PoseLandmarkType.leftElbow, PoseLandmarkType.leftWrist),
+
+    // Right Arm
+    (PoseLandmarkType.rightShoulder, PoseLandmarkType.rightElbow),
+    (PoseLandmarkType.rightElbow, PoseLandmarkType.rightWrist),
+
+    // Left Leg
+    (PoseLandmarkType.leftHip, PoseLandmarkType.leftKnee),
+    (PoseLandmarkType.leftKnee, PoseLandmarkType.leftAnkle),
+
+    // Right Leg
+    (PoseLandmarkType.rightHip, PoseLandmarkType.rightKnee),
+    (PoseLandmarkType.rightKnee, PoseLandmarkType.rightAnkle),
+  ];
+
+  static const Set<PoseLandmarkType> _majorJoints = {
+    PoseLandmarkType.leftShoulder,
+    PoseLandmarkType.rightShoulder,
+    PoseLandmarkType.leftElbow,
+    PoseLandmarkType.rightElbow,
+    PoseLandmarkType.leftWrist,
+    PoseLandmarkType.rightWrist,
+    PoseLandmarkType.leftHip,
+    PoseLandmarkType.rightHip,
+    PoseLandmarkType.leftKnee,
+    PoseLandmarkType.rightKnee,
+    PoseLandmarkType.leftAnkle,
+    PoseLandmarkType.rightAnkle,
+  };
+
+  Offset _toCanvas(PoseLandmark lm, Size size) {
+    return Offset(
+      translateX(lm.x, size, absoluteImageSize, rotation, cameraDirection),
+      translateY(lm.y, size, absoluteImageSize, rotation, cameraDirection),
+    );
+  }
 
   @override
-  void paint(Canvas canvas, Size canvasSize) {
-    if (absoluteImageSize.width <= 0 || absoluteImageSize.height <= 0) return;
+  void paint(Canvas canvas, Size size) {
+    if (absoluteImageSize == Size.zero) return;
 
-    final isInjury = postureResult?.isInjuryRisk ?? false;
-    final isFaulty = !(postureResult?.isCorrect ?? true);
-    final score = postureResult?.formScore;
-
-    // ── 1. Draw Skeletal Connections (Bones) ─────────────────────────────────
-    final connections = _buildConnections();
-    final linePaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
-    for (final conn in connections) {
-      final a = pose.landmarks[conn[0]];
-      final b = pose.landmarks[conn[1]];
+    // ── 1. Draw Bone Segments with Glow ───────────────────────────
+    for (final (typeA, typeB) in _bones) {
+      final a = pose.landmarks[typeA];
+      final b = pose.landmarks[typeB];
       if (a == null || b == null) continue;
-      if (a.likelihood < _minLikelihood || b.likelihood < _minLikelihood) continue;
-
-      final p1 = _project(a, canvasSize);
-      final p2 = _project(b, canvasSize);
-
-      final minConf = min(a.likelihood, b.likelihood);
-      final alpha = ((minConf - _minLikelihood) / (1.0 - _minLikelihood)).clamp(0.5, 1.0);
-
-      Color boneColor;
-      if (isInjury) {
-        boneColor = const Color(0xFFEF4444);
-      } else if (isFaulty) {
-        boneColor = const Color(0xFFF59E0B);
-      } else {
-        boneColor = _connectionColor(conn[0]);
+      if (a.likelihood < _minLikelihood || b.likelihood < _minLikelihood) {
+        continue;
       }
 
-      // Outer glow bloom
-      linePaint
-        ..color = boneColor.withValues(alpha: 0.28 * alpha)
-        ..strokeWidth = 8.0;
-      canvas.drawLine(p1, p2, linePaint);
+      final p1 = _toCanvas(a, size);
+      final p2 = _toCanvas(b, size);
+      final boneColor = postureResult.colorForBone(typeA, typeB);
 
-      // Mid aura
-      linePaint
-        ..color = boneColor.withValues(alpha: 0.55 * alpha)
-        ..strokeWidth = 3.8;
-      canvas.drawLine(p1, p2, linePaint);
+      // Soft outer glow
+      canvas.drawLine(
+        p1,
+        p2,
+        Paint()
+          ..color = boneColor.withValues(alpha: 0.28)
+          ..strokeWidth = 10.0
+          ..strokeCap = StrokeCap.round
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
+      );
 
-      // Inner crisp neon line
-      linePaint
-        ..color = boneColor.withValues(alpha: 0.95 * alpha)
-        ..strokeWidth = 2.2;
-      canvas.drawLine(p1, p2, linePaint);
+      // Crisp inner bone line
+      canvas.drawLine(
+        p1,
+        p2,
+        Paint()
+          ..color = boneColor.withValues(alpha: 0.92)
+          ..strokeWidth = 3.8
+          ..strokeCap = StrokeCap.round,
+      );
     }
 
-    // ── 2. Draw Landmark Joints (Nodes) ──────────────────────────────────────
-    final dotPaint = Paint()..style = PaintingStyle.fill;
+    // ── 2. Draw Joint Nodes ──────────────────────────────────────
     for (final entry in pose.landmarks.entries) {
+      if (!_majorJoints.contains(entry.key)) continue;
       final lm = entry.value;
       if (lm.likelihood < _minLikelihood) continue;
 
-      final pt = _project(lm, canvasSize);
-      final alpha = ((lm.likelihood - _minLikelihood) / (1.0 - _minLikelihood)).clamp(0.4, 1.0);
+      final pt = _toCanvas(lm, size);
+      final isProblem = postureResult.problemJoints.contains(entry.key);
+      final isPrimary = postureResult.primaryJoint == entry.key;
+      final jointColor = postureResult.colorForLandmark(entry.key);
+      final radius = isProblem ? 9.0 : (isPrimary ? 8.5 : 6.5);
 
-      final jointColor = isInjury
-          ? const Color(0xFFEF4444)
-          : (isFaulty ? const Color(0xFFF59E0B) : _jointColor(entry.key));
+      // Pulse ring on primary or problem joint
+      if (isProblem || isPrimary) {
+        canvas.drawCircle(
+          pt,
+          radius + 6,
+          Paint()
+            ..color = jointColor.withValues(alpha: 0.22)
+            ..style = PaintingStyle.fill,
+        );
+      }
 
-      // Outer halo glow
-      dotPaint.color = jointColor.withValues(alpha: 0.20 * alpha);
-      canvas.drawCircle(pt, 10, dotPaint);
+      // Outer colored ring
+      canvas.drawCircle(
+        pt,
+        radius,
+        Paint()
+          ..color = jointColor
+          ..style = PaintingStyle.fill,
+      );
 
-      // Mid aura
-      dotPaint.color = jointColor.withValues(alpha: 0.55 * alpha);
-      canvas.drawCircle(pt, 5.5, dotPaint);
+      // White border stroke
+      canvas.drawCircle(
+        pt,
+        radius,
+        Paint()
+          ..color = Colors.white
+          ..strokeWidth = 2.0
+          ..style = PaintingStyle.stroke,
+      );
 
-      // Center bright nucleus
-      dotPaint.color = Colors.white.withValues(alpha: alpha);
-      canvas.drawCircle(pt, 2.5, dotPaint);
+      // Inner white dot
+      canvas.drawCircle(
+        pt,
+        isProblem ? 3.5 : 2.5,
+        Paint()
+          ..color = Colors.white
+          ..style = PaintingStyle.fill,
+      );
     }
 
-    // ── 3. Draw Angle Arc at Key Joint ───────────────────────────────────────
-    if (postureResult?.angle != null) {
-      _drawAngleArc(canvas, canvasSize, postureResult!.angle!);
-    }
-
-    // ── 4. Draw Form Score Badge ──────────────────────────────────────────────
-    if (score != null) {
-      _drawFormScoreBadge(canvas, canvasSize, score);
+    // ── 3. Draw Live Angle Arc & Badge on Primary Active Joint ────
+    if (postureResult.primaryAngle != null) {
+      _drawAngleArc(canvas, size, postureResult.primaryAngle!);
     }
   }
 
-  // Project landmark to canvas pixel using CoordinatesTranslator
-  Offset _project(PoseLandmark lm, Size canvasSize) => CoordinatesTranslator.translate(
-        x: lm.x,
-        y: lm.y,
-        canvasSize: canvasSize,
-        imageSize: absoluteImageSize,
-        rotation: rotation,
-        cameraLensDirection: cameraDirection,
-      );
-
-  // ── Angle Arc: Draw sweep arc between two limbs at the vertex joint ─────────
-  void _drawAngleArc(Canvas canvas, Size canvasSize, double angleDeg) {
-    // Identify vertex joint (elbow preferred, then knee)
-    PoseLandmark? vertex = pose.landmarks[PoseLandmarkType.leftElbow] ??
-        pose.landmarks[PoseLandmarkType.rightElbow] ??
-        pose.landmarks[PoseLandmarkType.leftKnee] ??
+  void _drawAngleArc(Canvas canvas, Size size, double angleVal) {
+    PoseLandmark? vertex;
+    if (postureResult.primaryJoint != null) {
+      vertex = pose.landmarks[postureResult.primaryJoint!];
+    }
+    vertex ??= pose.landmarks[PoseLandmarkType.leftKnee] ??
         pose.landmarks[PoseLandmarkType.rightKnee] ??
-        pose.landmarks[PoseLandmarkType.leftHip] ??
-        pose.landmarks[PoseLandmarkType.rightHip];
+        pose.landmarks[PoseLandmarkType.leftElbow] ??
+        pose.landmarks[PoseLandmarkType.rightElbow] ??
+        pose.landmarks[PoseLandmarkType.leftHip];
 
     if (vertex == null || vertex.likelihood < _minLikelihood) return;
 
-    final pt = _project(vertex, canvasSize);
-    final isGood = postureResult?.isCorrect ?? false;
-    final arcColor = isGood ? const Color(0xFF34C759) : const Color(0xFFF59E0B);
-    final arcRadius = 22.0;
+    final center = _toCanvas(vertex, size);
+    final arcColor = postureResult.feedbackColor;
 
-    // Draw sweep arc
-    final arcPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5
-      ..strokeCap = StrokeCap.round
-      ..color = arcColor.withValues(alpha: 0.85);
+    // Partial arc representing angle magnitude
+    const arcRadius = 24.0;
+    final sweepRadians = (angleVal.clamp(0.0, 180.0) / 180.0) * pi;
 
     canvas.drawArc(
-      Rect.fromCircle(center: pt, radius: arcRadius),
+      Rect.fromCircle(center: center, radius: arcRadius),
       -pi / 2,
-      angleDeg * pi / 180,
+      sweepRadians,
       false,
-      arcPaint,
+      Paint()
+        ..color = arcColor.withValues(alpha: 0.70)
+        ..strokeWidth = 3.0
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round,
     );
 
-    // Fill translucent sector
-    final sectorPaint = Paint()
-      ..style = PaintingStyle.fill
-      ..color = arcColor.withValues(alpha: 0.10);
-    canvas.drawArc(
-      Rect.fromCircle(center: pt, radius: arcRadius),
-      -pi / 2,
-      angleDeg * pi / 180,
-      true,
-      sectorPaint,
-    );
-
-    // Angle badge text
-    final textSpan = TextSpan(
-      text: '${angleDeg.round()}°',
-      style: const TextStyle(
-        color: Colors.white,
-        fontSize: 11.5,
-        fontWeight: FontWeight.w900,
-        letterSpacing: 0.5,
+    // Floating angle pill next to the active joint
+    final text = '${angleVal.round()}°';
+    final tp = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 12,
+          fontWeight: FontWeight.w900,
+          letterSpacing: -0.2,
+        ),
       ),
-    );
-    final textPainter = TextPainter(text: textSpan, textDirection: TextDirection.ltr)..layout();
+      textDirection: TextDirection.ltr,
+    )..layout();
 
-    final badgeOffset = Offset(pt.dx + arcRadius + 8, pt.dy - arcRadius * 0.5);
-    final badgeRect = RRect.fromRectAndRadius(
+    // Keep badge inside canvas bounds
+    final double rawX = center.dx + 16;
+    final double rawY = center.dy - 24;
+    final double badgeX = rawX.clamp(12.0, max(12.0, size.width - tp.width - 24));
+    final double badgeY = rawY.clamp(12.0, max(12.0, size.height - tp.height - 20));
+    final badgeCenter = Offset(badgeX + tp.width / 2, badgeY + tp.height / 2);
+
+    final bgRect = RRect.fromRectAndRadius(
       Rect.fromCenter(
-        center: Offset(badgeOffset.dx + textPainter.width / 2 + 6,
-            badgeOffset.dy + textPainter.height / 2),
-        width: textPainter.width + 14,
-        height: textPainter.height + 8,
+        center: badgeCenter,
+        width: tp.width + 14,
+        height: tp.height + 8,
       ),
       const Radius.circular(8),
     );
 
     canvas.drawRRect(
-      badgeRect,
-      Paint()..color = arcColor.withValues(alpha: 0.90),
+      bgRect,
+      Paint()..color = const Color(0xDD0F172A),
     );
-    textPainter.paint(canvas, badgeOffset + const Offset(6, 0));
-  }
-
-  // ── Form Score Ring drawn at top-center of the skeleton (shoulder midpoint) ─
-  void _drawFormScoreBadge(Canvas canvas, Size canvasSize, double score) {
-    // Use midpoint between shoulders as anchor
-    final lShoulder = pose.landmarks[PoseLandmarkType.leftShoulder];
-    final rShoulder = pose.landmarks[PoseLandmarkType.rightShoulder];
-    if (lShoulder == null || rShoulder == null) return;
-    if (lShoulder.likelihood < 0.45 || rShoulder.likelihood < 0.45) return;
-
-    final lPt = _project(lShoulder, canvasSize);
-    final rPt = _project(rShoulder, canvasSize);
-    final centerX = (lPt.dx + rPt.dx) / 2;
-    // Place above shoulders
-    final centerY = min(lPt.dy, rPt.dy) - 46;
-    final center = Offset(centerX, centerY);
-    const ringRadius = 20.0;
-
-    final scoreColor = postureResult?.scoreColor ?? const Color(0xFF34C759);
-
-    // Background ring (dark track)
-    canvas.drawCircle(
-      center,
-      ringRadius,
+    canvas.drawRRect(
+      bgRect,
       Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 4.0
-        ..color = Colors.black.withValues(alpha: 0.50),
+        ..color = arcColor.withValues(alpha: 0.85)
+        ..strokeWidth = 1.5
+        ..style = PaintingStyle.stroke,
     );
 
-    // Score progress arc
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: ringRadius),
-      -pi / 2,
-      (score / 100) * 2 * pi,
-      false,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 4.0
-        ..strokeCap = StrokeCap.round
-        ..color = scoreColor.withValues(alpha: 0.92),
-    );
-
-    // Score number in center
-    final scoreText = TextSpan(
-      text: '${score.round()}',
-      style: TextStyle(
-        color: scoreColor,
-        fontSize: 11,
-        fontWeight: FontWeight.w900,
-      ),
-    );
-    final tp = TextPainter(text: scoreText, textDirection: TextDirection.ltr)..layout();
-    tp.paint(canvas, center - Offset(tp.width / 2, tp.height / 2));
+    tp.paint(canvas, Offset(badgeX, badgeY));
   }
-
-  Color _jointColor(PoseLandmarkType type) {
-    if (_isArm(type)) return const Color(0xFF818CF8); // Neon Indigo
-    if (_isLeg(type)) return const Color(0xFF34D399); // Emerald Green
-    return const Color(0xFF00E5FF); // Electric Cyan (Torso/Head)
-  }
-
-  Color _connectionColor(PoseLandmarkType type) => _jointColor(type);
-
-  bool _isArm(PoseLandmarkType t) => const [
-        PoseLandmarkType.leftShoulder,
-        PoseLandmarkType.rightShoulder,
-        PoseLandmarkType.leftElbow,
-        PoseLandmarkType.rightElbow,
-        PoseLandmarkType.leftWrist,
-        PoseLandmarkType.rightWrist,
-      ].contains(t);
-
-  bool _isLeg(PoseLandmarkType t) => const [
-        PoseLandmarkType.leftHip,
-        PoseLandmarkType.rightHip,
-        PoseLandmarkType.leftKnee,
-        PoseLandmarkType.rightKnee,
-        PoseLandmarkType.leftAnkle,
-        PoseLandmarkType.rightAnkle,
-      ].contains(t);
-
-  List<List<PoseLandmarkType>> _buildConnections() => [
-        // Face
-        [PoseLandmarkType.leftEar, PoseLandmarkType.leftEye],
-        [PoseLandmarkType.rightEar, PoseLandmarkType.rightEye],
-        [PoseLandmarkType.leftEye, PoseLandmarkType.nose],
-        [PoseLandmarkType.rightEye, PoseLandmarkType.nose],
-        // Torso Box
-        [PoseLandmarkType.leftShoulder, PoseLandmarkType.rightShoulder],
-        [PoseLandmarkType.leftShoulder, PoseLandmarkType.leftHip],
-        [PoseLandmarkType.rightShoulder, PoseLandmarkType.rightHip],
-        [PoseLandmarkType.leftHip, PoseLandmarkType.rightHip],
-        // Left arm
-        [PoseLandmarkType.leftShoulder, PoseLandmarkType.leftElbow],
-        [PoseLandmarkType.leftElbow, PoseLandmarkType.leftWrist],
-        // Right arm
-        [PoseLandmarkType.rightShoulder, PoseLandmarkType.rightElbow],
-        [PoseLandmarkType.rightElbow, PoseLandmarkType.rightWrist],
-        // Left leg
-        [PoseLandmarkType.leftHip, PoseLandmarkType.leftKnee],
-        [PoseLandmarkType.leftKnee, PoseLandmarkType.leftAnkle],
-        // Right leg
-        [PoseLandmarkType.rightHip, PoseLandmarkType.rightKnee],
-        [PoseLandmarkType.rightKnee, PoseLandmarkType.rightAnkle],
-      ];
 
   @override
   bool shouldRepaint(SkeletonPainter old) =>
-      old.pose != pose ||
-      old.rotation != rotation ||
-      old.postureResult != postureResult;
+      old.pose != pose || old.postureResult != postureResult;
 }

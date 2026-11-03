@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 
+/// Severity levels for posture issues
 enum FormSeverity {
-  good, // green — correct form
-  low, // yellow — minor issue
-  medium, // orange — fix this
-  high, // red — INJURY RISK — voice + haptic alert
+  good,   // Green — optimal form
+  low,    // Yellow — minor adjustment needed
+  medium, // Orange — significant form break
+  high,   // Red — injury risk!
 }
 
-/// Feedback for a single joint issue in a rep
+/// Per-joint feedback item for the AI breakdown panel
 class JointFeedback {
-  final String joint; // e.g. "Left Knee"
-  final String issue; // e.g. "Caving inward"
-  final double angle; // measured angle
-  final double idealAngle; // target ideal angle
+  final String joint;       // e.g. 'Left Knee', 'Spine', 'Hip'
+  final String issue;       // e.g. 'Caving inward 14°'
+  final double angle;       // Measured angle
+  final double idealAngle;  // Target angle
 
   const JointFeedback({
     required this.joint,
@@ -25,106 +27,91 @@ class JointFeedback {
 class PostureResult {
   final bool isCorrect;
   final String feedback;
-  final String? tip; // optional coaching tip
+  final String? tip;         // Actionable coaching cue
+  final double? primaryAngle;
+  final PoseLandmarkType? primaryJoint; // Exact landmark for angle arc overlay
   final FormSeverity severity;
-  final double? angle; // primary joint angle for display
-  final bool isInjuryRisk; // triggers voice + vibration
-
-  /// Form quality score 0–100. null = not enough data yet.
-  final double? formScore;
-
-  /// Detailed per-joint breakdown for AI feedback panel
+  final Set<PoseLandmarkType> problemJoints;
+  final double? formScore;   // 0–100 overall form score for this frame
   final List<JointFeedback> jointBreakdown;
+  final double phaseProgress; // 0.0 (start) -> 1.0 (peak target ROM)
+  final String repPhaseLabel; // e.g., 'READY', 'LOWER DOWN', 'DRIVE UP', 'HOLD'
+  final bool isAtPeak;        // True when user reaches the target peak/depth of the rep
+  final bool isAtStart;       // True when user returns to starting/lockout position
 
   const PostureResult({
     required this.isCorrect,
     required this.feedback,
     this.tip,
-    this.severity = FormSeverity.low,
-    this.angle,
-    this.isInjuryRisk = false,
+    this.primaryAngle,
+    this.primaryJoint,
+    this.severity = FormSeverity.good,
+    this.problemJoints = const {},
     this.formScore,
     this.jointBreakdown = const [],
+    this.phaseProgress = 0.0,
+    this.repPhaseLabel = 'READY',
+    this.isAtPeak = false,
+    this.isAtStart = false,
   });
 
-  // Factory: Good form
-  factory PostureResult.good(
-    String feedback, {
-    double? angle,
-    double? formScore,
-    List<JointFeedback> joints = const [],
-  }) =>
-      PostureResult(
-        isCorrect: true,
-        feedback: feedback,
-        severity: FormSeverity.good,
-        angle: angle,
-        formScore: formScore ?? 92,
-        jointBreakdown: joints,
-      );
-
-  // Factory: Injury risk
-  factory PostureResult.injury(
-    String feedback, {
-    String? tip,
-    double? angle,
-    List<JointFeedback> joints = const [],
-  }) =>
-      PostureResult(
-        isCorrect: false,
-        feedback: feedback,
-        tip: tip,
-        severity: FormSeverity.high,
-        isInjuryRisk: true,
-        angle: angle,
-        formScore: 20,
-        jointBreakdown: joints,
-      );
-
+  /// Color corresponding to current form severity
   Color get feedbackColor {
     switch (severity) {
       case FormSeverity.good:
-        return const Color(0xFF34C759);
+        return const Color(0xFF34C759); // Apple green
       case FormSeverity.low:
-        return const Color(0xFFFFCC00);
+        return const Color(0xFFFFCC00); // Warm yellow
       case FormSeverity.medium:
-        return const Color(0xFFFFA040);
+        return const Color(0xFFFFA040); // Amber orange
       case FormSeverity.high:
-        return const Color(0xFFE53935);
+        return const Color(0xFFEF4444); // Danger red
     }
   }
 
-  /// Color for formScore ring
-  Color get scoreColor {
-    final s = formScore ?? 0;
-    if (s >= 85) return const Color(0xFF34C759); // Green
-    if (s >= 65) return const Color(0xFFFFCC00); // Yellow
-    if (s >= 45) return const Color(0xFFFFA040); // Orange
-    return const Color(0xFFEF4444); // Red
-  }
-
+  /// Human-readable severity label
   String get severityLabel {
     switch (severity) {
       case FormSeverity.good:
-        return '✓ Good Form';
+        return 'Great Form';
       case FormSeverity.low:
-        return '⚠️ Form Tip';
+        return 'Minor Fix';
       case FormSeverity.medium:
-        return '⚠️ Fix Form';
+        return 'Form Break';
       case FormSeverity.high:
-        return '🚨 INJURY RISK';
+        return '⚠️ Injury Risk';
     }
   }
 
-  /// Letter grade for rep quality
-  String get repGrade {
-    final s = formScore ?? 0;
+  /// Letter grade from formScore (for rep summary cards)
+  String get formGrade {
+    final s = formScore ?? (isCorrect ? 92.0 : 55.0);
     if (s >= 90) return 'A+';
-    if (s >= 85) return 'A';
-    if (s >= 80) return 'B+';
-    if (s >= 75) return 'B';
-    if (s >= 65) return 'C';
-    if (s >= 50) return 'D';
-    return 'F';
+    if (s >= 80) return 'A';
+    if (s >= 70) return 'B';
+    if (s >= 58) return 'C';
+    return 'D';
   }
+
+  /// Color for a specific landmark based on whether it has an issue
+  Color colorForLandmark(PoseLandmarkType type) {
+    if (problemJoints.contains(type)) {
+      return severity == FormSeverity.high
+          ? const Color(0xFFEF4444)
+          : const Color(0xFFFFA040);
+    }
+    return const Color(0xFF34C759);
+  }
+
+  /// Color for a bone segment connecting two landmarks
+  Color colorForBone(PoseLandmarkType a, PoseLandmarkType b) {
+    if (problemJoints.contains(a) || problemJoints.contains(b)) {
+      if (severity == FormSeverity.high) return const Color(0xFFEF4444);
+      if (severity == FormSeverity.medium) return const Color(0xFFFFA040);
+      return const Color(0xFFFFCC00);
+    }
+    return const Color(0xFF34C759);
+  }
+
+  bool get isInjuryRisk => severity == FormSeverity.high;
 }

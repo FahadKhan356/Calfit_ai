@@ -1,22 +1,26 @@
 import 'package:flutter/material.dart';
 
-/// AAA-Grade animated rep counter with:
-/// • Form score radial gauge
-/// • Rep flash animation on count
-/// • Grade letter badge
-/// • Set progress dots
+/// Professional animated Rep/Hold & Set Counter HUD card:
+/// • Radial progress ring showing current set progress (reps/targetReps or holdSec/targetHoldSec)
+/// • Rep flash scale animation on each completed rep
+/// • Last rep form grade pill (A+, A, B, etc.)
+/// • Set counter + visual set progress dots
 class RepCounterWidget extends StatefulWidget {
   final int repCount;
+  final int targetReps;
   final int setCount;
   final int targetSets;
-  final double? lastRepScore; // 0-100 form score of most recent rep
-  final String? lastRepGrade; // A+, A, B etc.
+  final bool isHoldExercise;
+  final double? lastRepScore;
+  final String? lastRepGrade;
 
   const RepCounterWidget({
     super.key,
     required this.repCount,
+    this.targetReps = 10,
     required this.setCount,
     required this.targetSets,
+    this.isHoldExercise = false,
     this.lastRepScore,
     this.lastRepGrade,
   });
@@ -34,12 +38,13 @@ class _RepCounterWidgetState extends State<RepCounterWidget>
   @override
   void initState() {
     super.initState();
+    _prevRepCount = widget.repCount;
     _flashController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 300),
+      duration: const Duration(milliseconds: 260),
     );
-    _scaleAnim = Tween<double>(begin: 1.0, end: 1.35)
-        .chain(CurveTween(curve: Curves.easeOut))
+    _scaleAnim = Tween<double>(begin: 1.0, end: 1.30)
+        .chain(CurveTween(curve: Curves.easeOutBack))
         .animate(_flashController);
   }
 
@@ -48,7 +53,11 @@ class _RepCounterWidgetState extends State<RepCounterWidget>
     super.didUpdateWidget(old);
     if (widget.repCount != _prevRepCount) {
       _prevRepCount = widget.repCount;
-      _flashController.forward().then((_) => _flashController.reverse());
+      if (!widget.isHoldExercise && widget.repCount > 0) {
+        _flashController.forward().then((_) {
+          if (mounted) _flashController.reverse();
+        });
+      }
     }
   }
 
@@ -62,18 +71,21 @@ class _RepCounterWidgetState extends State<RepCounterWidget>
   Widget build(BuildContext context) {
     final score = widget.lastRepScore;
     final grade = widget.lastRepGrade;
+    final progress = widget.targetReps > 0
+        ? (widget.repCount / widget.targetReps).clamp(0.0, 1.0)
+        : 0.0;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.78),
+        color: const Color(0xFF0F172A).withValues(alpha: 0.86),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.13),
+          color: Colors.white.withValues(alpha: 0.14),
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF6366F1).withValues(alpha: 0.22),
+            color: Colors.black.withValues(alpha: 0.35),
             blurRadius: 14,
             offset: const Offset(0, 4),
           ),
@@ -82,45 +94,50 @@ class _RepCounterWidgetState extends State<RepCounterWidget>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // ── Score gauge + rep count ──
+          // ── Radial Set Progress Ring + Rep/Hold Count ──
           SizedBox(
-            width: 64,
-            height: 64,
+            width: 68,
+            height: 68,
             child: Stack(
               alignment: Alignment.center,
               children: [
-                // Radial score gauge (drawn with CustomPaint)
-                if (score != null)
-                  SizedBox.expand(
-                    child: CustomPaint(
-                      painter: _ScoreGaugePainter(score: score),
+                SizedBox.expand(
+                  child: CustomPaint(
+                    painter: _SetProgressRingPainter(
+                      progress: progress,
+                      ringColor: score != null
+                          ? _scoreColor(score)
+                          : const Color(0xFF6366F1),
                     ),
                   ),
-                // Rep count number
+                ),
                 ScaleTransition(
                   scale: _scaleAnim,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        '${widget.repCount}',
-                        style: TextStyle(
-                          color: score != null
-                              ? _scoreColor(score)
-                              : Colors.white,
-                          fontSize: 28,
+                        widget.isHoldExercise
+                            ? '${widget.repCount}s'
+                            : '${widget.repCount}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 22,
                           fontWeight: FontWeight.w900,
                           height: 1.0,
-                          letterSpacing: -1,
+                          letterSpacing: -0.5,
                         ),
                       ),
-                      const Text(
-                        'REPS',
-                        style: TextStyle(
-                          color: Colors.white54,
-                          fontSize: 8,
+                      const SizedBox(height: 2),
+                      Text(
+                        widget.isHoldExercise
+                            ? '/ ${widget.targetReps}s'
+                            : '/ ${widget.targetReps} REPS',
+                        style: const TextStyle(
+                          color: Colors.white60,
+                          fontSize: 8.5,
                           fontWeight: FontWeight.w700,
-                          letterSpacing: 1.0,
+                          letterSpacing: 0.5,
                         ),
                       ),
                     ],
@@ -130,70 +147,61 @@ class _RepCounterWidgetState extends State<RepCounterWidget>
             ),
           ),
 
-          const SizedBox(height: 8),
-
-          // ── Grade badge (last rep quality) ──
-          if (grade != null)
+          // ── Last Rep Form Grade Badge ──
+          if (grade != null) ...[
+            const SizedBox(height: 6),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
               decoration: BoxDecoration(
                 color: score != null
-                    ? _scoreColor(score).withValues(alpha: 0.18)
-                    : Colors.white.withValues(alpha: 0.1),
+                    ? _scoreColor(score).withValues(alpha: 0.20)
+                    : Colors.white.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
-                grade,
+                'Form $grade',
                 style: TextStyle(
                   color: score != null ? _scoreColor(score) : Colors.white,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 0.5,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ),
+          ],
 
           const SizedBox(height: 8),
 
-          // ── Divider ──
           Container(
             height: 1,
-            width: 44,
+            width: 48,
             color: Colors.white.withValues(alpha: 0.12),
           ),
 
-          const SizedBox(height: 8),
+          const SizedBox(height: 7),
 
-          // ── Set info ──
+          // ── Set Counter ──
           Text(
-            'SET ${widget.setCount}',
+            'SET ${widget.setCount} OF ${widget.targetSets}',
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.8,
-            ),
-          ),
-          Text(
-            'of ${widget.targetSets}',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.45),
-              fontSize: 9.5,
-              fontWeight: FontWeight.w500,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.7,
             ),
           ),
 
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
 
-          // ── Set progress dots ──
+          // ── Set Progress Dots ──
           Row(
             mainAxisSize: MainAxisSize.min,
-            children: List.generate(widget.targetSets, (i) {
+            children: List.generate(widget.targetSets.clamp(1, 8), (i) {
               final isComplete = i < widget.setCount - 1;
               final isCurrent = i == widget.setCount - 1;
-              return Container(
+              return AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
                 margin: const EdgeInsets.symmetric(horizontal: 2),
-                width: isCurrent ? 10 : 6,
+                width: isCurrent ? 12 : 6,
                 height: 6,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(3),
@@ -201,7 +209,7 @@ class _RepCounterWidgetState extends State<RepCounterWidget>
                       ? const Color(0xFF34C759)
                       : isCurrent
                           ? const Color(0xFF6366F1)
-                          : Colors.white.withValues(alpha: 0.2),
+                          : Colors.white.withValues(alpha: 0.22),
                 ),
               );
             }),
@@ -219,52 +227,48 @@ class _RepCounterWidgetState extends State<RepCounterWidget>
   }
 }
 
-/// Radial gauge painter for form score ring
-class _ScoreGaugePainter extends CustomPainter {
-  final double score;
-  const _ScoreGaugePainter({required this.score});
+class _SetProgressRingPainter extends CustomPainter {
+  final double progress;
+  final Color ringColor;
+
+  const _SetProgressRingPainter({
+    required this.progress,
+    required this.ringColor,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    const radius = 29.0;
-    const strokeWidth = 3.5;
-    const startAngle = -3.14159 / 2; // top
+    const radius = 30.0;
+    const strokeWidth = 4.0;
+    const startAngle = -3.14159 / 2;
 
-    // Track ring
     canvas.drawCircle(
       center,
       radius,
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = strokeWidth
-        ..color = Colors.white.withValues(alpha: 0.08),
+        ..color = Colors.white.withValues(alpha: 0.12),
     );
 
-    // Score arc
-    final sweepAngle = (score / 100) * 2 * 3.14159;
-    final scoreColor = _color(score);
-
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      startAngle,
-      sweepAngle,
-      false,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = strokeWidth
-        ..strokeCap = StrokeCap.round
-        ..color = scoreColor.withValues(alpha: 0.90),
-    );
-  }
-
-  Color _color(double s) {
-    if (s >= 85) return const Color(0xFF34C759);
-    if (s >= 65) return const Color(0xFFFFCC00);
-    if (s >= 45) return const Color(0xFFFFA040);
-    return const Color(0xFFEF4444);
+    final sweepAngle = (progress.clamp(0.0, 1.0)) * 2 * 3.14159;
+    if (sweepAngle > 0.01) {
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius),
+        startAngle,
+        sweepAngle,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = strokeWidth
+          ..strokeCap = StrokeCap.round
+          ..color = ringColor,
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(_ScoreGaugePainter old) => old.score != score;
+  bool shouldRepaint(_SetProgressRingPainter old) =>
+      old.progress != progress || old.ringColor != ringColor;
 }

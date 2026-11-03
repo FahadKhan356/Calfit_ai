@@ -3,674 +3,1183 @@ import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 import '../models/exercise_model.dart';
 import '../models/posture_result.dart';
 
-/// ─────────────────────────────────────────────────────────────────────────
-/// FitFuel AI PoseAnalyzer — Next-Gen Form Analysis Engine
-///
-/// Key upgrades:
-/// • Per-exercise formScore (0–100) using angle deviation penalty model
-/// • JointFeedback breakdown per rep for AI coaching panel
-/// • Bilateral symmetry checks (left vs right balance)
-/// • Multi-joint composite scoring
-/// • Depth quality scoring for squats/lunges
-/// ─────────────────────────────────────────────────────────────────────────
 class PoseAnalyzer {
-  // ── Angle between 3 joints (b = vertex/middle joint) ─────────────
+  static const double _minLikelihood = 0.30;
+
+  /// Compute 2D interior angle (0°..180°) at vertex [b] formed by ray b->a and ray b->c
   static double angle(PoseLandmark a, PoseLandmark b, PoseLandmark c) {
     final radians =
         atan2(c.y - b.y, c.x - b.x) - atan2(a.y - b.y, a.x - b.x);
-    double deg = radians.abs() * 180 / pi;
-    if (deg > 180) deg = 360 - deg;
+    double deg = (radians * 180.0 / pi).abs();
+    if (deg > 180.0) deg = 360.0 - deg;
     return deg;
   }
 
-  // ── Landmark reliability check (>= 50% confidence) ───────────────
-  static bool _reliable(PoseLandmark? lm) =>
-      lm != null && lm.likelihood >= 0.35;
-
-  /// Compute a penalty score given actual vs ideal angle.
-  /// penalty increases quadratically from ideal — small deviations are OK.
-  static double _anglePenalty(double actual, double ideal, {double maxPenalty = 40.0}) {
-    final deviation = (actual - ideal).abs();
-    // Quadratic penalty: deviations up to 5° are nearly free, then steep
-    final normalized = min(deviation / 45.0, 1.0);
-    return maxPenalty * normalized * normalized;
+  /// Compute 2D Euclidean distance in pixel space
+  static double dist(PoseLandmark a, PoseLandmark b) {
+    final dx = a.x - b.x;
+    final dy = a.y - b.y;
+    return sqrt(dx * dx + dy * dy);
   }
 
-  // ── Main analyze method ───────────────────────────────────────────
+  static bool _reliable(
+    PoseLandmark? lm, [
+    double minConf = _minLikelihood,
+  ]) =>
+      lm != null && lm.likelihood >= minConf;
+
+  /// Compare average confidence of Left vs Right landmark chains and return true if Left is better
+  static bool _preferLeftSide(
+    Map<PoseLandmarkType, PoseLandmark> lm,
+    List<PoseLandmarkType> leftTypes,
+    List<PoseLandmarkType> rightTypes,
+  ) {
+    double leftSum = 0;
+    for (final t in leftTypes) {
+      leftSum += lm[t]?.likelihood ?? 0.0;
+    }
+    double rightSum = 0;
+    for (final t in rightTypes) {
+      rightSum += lm[t]?.likelihood ?? 0.0;
+    }
+    return leftSum >= rightSum;
+  }
+
+  static double _scoreFromIssues(
+    List<JointFeedback> issues,
+    FormSeverity maxSev,
+  ) {
+    if (issues.isEmpty) return 96.0;
+    double penalty = 0;
+    for (final j in issues) {
+      final dev = (j.angle - j.idealAngle).abs();
+      penalty += (dev * 0.75).clamp(5.0, 28.0);
+    }
+    final base = (100.0 - penalty).clamp(25.0, 95.0);
+    if (maxSev == FormSeverity.high) return base.clamp(25.0, 54.0);
+    if (maxSev == FormSeverity.medium) return base.clamp(45.0, 74.0);
+    return base.clamp(65.0, 88.0);
+  }
+
   static PostureResult analyze(ExerciseType type, Pose pose) {
+    final lm = pose.landmarks;
     switch (type) {
       case ExerciseType.squat:
-        return _squat(pose);
+        return _squat(lm);
       case ExerciseType.pushUp:
-        return _pushUp(pose);
+        return _pushUp(lm);
       case ExerciseType.lunge:
-        return _lunge(pose);
+        return _lunge(lm);
       case ExerciseType.plank:
-        return _plank(pose);
+        return _plank(lm);
       case ExerciseType.bicepCurl:
-        return _bicepCurl(pose);
+        return _bicepCurl(lm);
       case ExerciseType.shoulderPress:
-        return _shoulderPress(pose);
+        return _shoulderPress(lm);
       case ExerciseType.deadlift:
-        return _deadlift(pose);
+        return _deadlift(lm);
       case ExerciseType.pullUp:
-        return _pullUp(pose);
+        return _pullUp(lm);
       case ExerciseType.lateralRaise:
-        return _lateralRaise(pose);
+        return _lateralRaise(lm);
       case ExerciseType.sitUp:
-        return _sitUp(pose);
+        return _sitUp(lm);
     }
   }
 
-  // ════════════════════════════════════════════════
-  //  SQUAT — Precision biomechanical analysis
-  // ════════════════════════════════════════════════
-  static PostureResult _squat(Pose pose) {
-    final lm = pose.landmarks;
-    final lHip = lm[PoseLandmarkType.leftHip];
-    final rHip = lm[PoseLandmarkType.rightHip];
-    final lKnee = lm[PoseLandmarkType.leftKnee];
-    final rKnee = lm[PoseLandmarkType.rightKnee];
-    final lAnkle = lm[PoseLandmarkType.leftAnkle];
-    final rAnkle = lm[PoseLandmarkType.rightAnkle];
-    final lShoulder = lm[PoseLandmarkType.leftShoulder];
-    final rShoulder = lm[PoseLandmarkType.rightShoulder];
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 1. SQUAT — Knee depth + torso lean + hip symmetry (scale-invariant)
+  // ═══════════════════════════════════════════════════════════════════════════
+  static PostureResult _squat(Map<PoseLandmarkType, PoseLandmark> lm) {
+    final useLeft = _preferLeftSide(
+      lm,
+      const [
+        PoseLandmarkType.leftShoulder,
+        PoseLandmarkType.leftHip,
+        PoseLandmarkType.leftKnee,
+        PoseLandmarkType.leftAnkle,
+      ],
+      const [
+        PoseLandmarkType.rightShoulder,
+        PoseLandmarkType.rightHip,
+        PoseLandmarkType.rightKnee,
+        PoseLandmarkType.rightAnkle,
+      ],
+    );
 
-    final hip = lHip ?? rHip;
-    final knee = lKnee ?? rKnee;
-    final ankle = lAnkle ?? rAnkle;
-    final shoulder = lShoulder ?? rShoulder;
+    final shType =
+        useLeft ? PoseLandmarkType.leftShoulder : PoseLandmarkType.rightShoulder;
+    final hipType =
+        useLeft ? PoseLandmarkType.leftHip : PoseLandmarkType.rightHip;
+    final kneeType =
+        useLeft ? PoseLandmarkType.leftKnee : PoseLandmarkType.rightKnee;
+    final ankleType =
+        useLeft ? PoseLandmarkType.leftAnkle : PoseLandmarkType.rightAnkle;
+
+    final sh = lm[shType];
+    final hip = lm[hipType];
+    final knee = lm[kneeType];
+    final ankle = lm[ankleType];
 
     if (!_reliable(hip) || !_reliable(knee) || !_reliable(ankle)) {
       return const PostureResult(
         isCorrect: false,
-        feedback: 'Step back — full lower body must be in view',
+        feedback: 'Step back so hips, knees & ankles are visible',
+        tip: 'Place phone at waist height, about 6 feet away',
         severity: FormSeverity.low,
+        repPhaseLabel: 'STEP IN FRAME',
       );
     }
 
     final kneeAngle = angle(hip!, knee!, ankle!);
-    final backAngle =
-        shoulder != null ? angle(shoulder, hip, knee) : 180.0;
+    final hipAngle = _reliable(sh) ? angle(sh!, hip, knee) : 105.0;
+    final torsoLen = _reliable(sh) ? dist(sh!, hip).clamp(40.0, 1000.0) : 180.0;
 
-    final joints = <JointFeedback>[];
-    double score = 100.0;
+    // Normalize ROM progress: 165° (standing) -> 95° (parallel squat)
+    final progress = ((165.0 - kneeAngle) / (165.0 - 95.0)).clamp(0.0, 1.0);
+    final isAtPeak = kneeAngle <= 112.0;
+    final isAtStart = kneeAngle >= 152.0;
 
-    // ── Back rounding (HIGHEST INJURY RISK) ──
-    if (backAngle < 155) {
-      final penalty = (155 - backAngle) * 2.5;
-      score -= min(penalty, 70);
-      joints.add(JointFeedback(
-        joint: 'Lower Back',
-        issue: 'Rounding forward',
-        angle: backAngle,
-        idealAngle: 170,
+    final issues = <JointFeedback>[];
+    final problemJoints = <PoseLandmarkType>{};
+    FormSeverity maxSeverity = FormSeverity.good;
+    String primaryFeedback = '';
+    String? primaryTip;
+
+    // 1. Check excessive torso forward lean / back rounding during descent
+    if (kneeAngle < 140 && hipAngle < 55) {
+      maxSeverity = FormSeverity.high;
+      problemJoints.addAll([shType, hipType]);
+      issues.add(JointFeedback(
+        joint: 'Spine / Torso',
+        issue: 'Excessive forward lean (${hipAngle.round()}°)',
+        angle: hipAngle,
+        idealAngle: 85,
       ));
-      if (backAngle < 150) {
-        return PostureResult.injury(
-          '🚨 STOP — kamar round ho rahi hai',
-          tip: 'Chest high, arch spine neutrally to avoid lumbar injury',
-          angle: backAngle,
-          joints: joints,
-        );
-      }
+      primaryFeedback = '⚠️ Keep Chest Up! Spine Leaning Too Far';
+      primaryTip = 'Brace your core and drive your upper back tall';
     }
 
-    // ── Knee valgus (knees caving in) ──
-    if (lKnee != null && rKnee != null && lAnkle != null && rAnkle != null) {
-      if (lKnee.likelihood >= 0.5 && rKnee.likelihood >= 0.5) {
-        final kneeWidth = (lKnee.x - rKnee.x).abs();
-        final ankleWidth = (lAnkle.x - rAnkle.x).abs();
-        if (kneeWidth < ankleWidth * 0.70) {
-          score -= 35;
-          joints.add(JointFeedback(
-            joint: 'Knees',
-            issue: 'Caving inward (valgus)',
-            angle: kneeWidth / ankleWidth * 100,
-            idealAngle: 100,
-          ));
-          return PostureResult(
-            isCorrect: false,
-            feedback: 'Knees caving in — push knees out over toes',
-            severity: FormSeverity.high,
-            isInjuryRisk: true,
-            formScore: score.clamp(0, 100),
-            jointBreakdown: joints,
-          );
+    // 2. Check hip symmetry ONLY when user faces camera (both hips confident & horizontally separated)
+    final lHip = lm[PoseLandmarkType.leftHip];
+    final rHip = lm[PoseLandmarkType.rightHip];
+    if (_reliable(lHip, 0.55) && _reliable(rHip, 0.55)) {
+      final hipSpanX = (lHip!.x - rHip!.x).abs();
+      final hipDiffY = (lHip.y - rHip.y).abs();
+      if (hipSpanX > torsoLen * 0.35 && hipDiffY > torsoLen * 0.16) {
+        if (maxSeverity.index < FormSeverity.medium.index) {
+          maxSeverity = FormSeverity.medium;
+        }
+        problemJoints.addAll([PoseLandmarkType.leftHip, PoseLandmarkType.rightHip]);
+        issues.add(JointFeedback(
+          joint: 'Hip Level',
+          issue: 'Uneven hip shift detected',
+          angle: kneeAngle,
+          idealAngle: 90,
+        ));
+        if (primaryFeedback.isEmpty) {
+          primaryFeedback = 'Even Out Weight Across Both Feet';
+          primaryTip = 'Push the floor evenly with left and right heels';
         }
       }
     }
 
-    // ── Bilateral symmetry: check if hips are level ──
-    if (lHip != null && rHip != null && lHip.likelihood > 0.5 && rHip.likelihood > 0.5) {
-      final hipLevelDiff = (lHip.y - rHip.y).abs();
-      if (hipLevelDiff > 0.04) {
-        score -= 12;
-        joints.add(JointFeedback(
-          joint: 'Hips',
-          issue: 'Uneven — tilting to one side',
-          angle: hipLevelDiff * 1000,
-          idealAngle: 0,
-        ));
+    // 3. Determine phase label & depth coaching
+    String phaseLabel;
+    if (isAtStart) {
+      phaseLabel = 'READY • DESCEND';
+      if (primaryFeedback.isEmpty) {
+        primaryFeedback = 'Stand Tall — Lower Into Squat';
+        primaryTip = 'Push hips back and bend knees to 90°';
+      }
+    } else if (isAtPeak) {
+      phaseLabel = 'DEPTH REACHED • DRIVE UP!';
+      if (primaryFeedback.isEmpty) {
+        if (kneeAngle < 78) {
+          primaryFeedback = 'Deep Squat (${kneeAngle.round()}°) — Drive Up!';
+          primaryTip = 'Exhale and push hard through your heels';
+        } else {
+          primaryFeedback = 'Perfect Parallel (${kneeAngle.round()}°) — Drive Up!';
+          primaryTip = 'Great depth! Stand all the way up to lock out';
+        }
+      }
+    } else {
+      phaseLabel = 'LOWERING (${(progress * 100).round()}%)';
+      if (primaryFeedback.isEmpty) {
+        primaryFeedback = 'Go Slightly Deeper (${kneeAngle.round()}° → 100°)';
+        primaryTip = 'Lower hips until thighs are parallel to the floor';
       }
     }
 
-    // ── Depth quality ──
-    if (kneeAngle > 140) {
-      score -= _anglePenalty(kneeAngle, 95, maxPenalty: 30);
-      joints.add(JointFeedback(
-        joint: 'Knee',
-        issue: 'Not deep enough',
-        angle: kneeAngle,
-        idealAngle: 95,
-      ));
-      return PostureResult(
-        isCorrect: false,
-        feedback: 'Aur neeche jao — squat lower (${kneeAngle.round()}°)',
-        severity: FormSeverity.low,
-        angle: kneeAngle,
-        formScore: score.clamp(0, 100),
-        jointBreakdown: joints,
-      );
-    }
-
-    if (kneeAngle < 65) {
-      score -= _anglePenalty(kneeAngle, 90, maxPenalty: 20);
-      joints.add(JointFeedback(
-        joint: 'Knee',
-        issue: 'Too deep — going past 90°',
-        angle: kneeAngle,
-        idealAngle: 90,
-      ));
-      return PostureResult(
-        isCorrect: false,
-        feedback: 'Thora upar aao — too deep (${kneeAngle.round()}°)',
-        severity: FormSeverity.medium,
-        angle: kneeAngle,
-        formScore: score.clamp(0, 100),
-        jointBreakdown: joints,
-      );
-    }
-
-    // Ideal depth bonus
-    if (kneeAngle >= 85 && kneeAngle <= 105) {
-      score += 5; // Bonus for perfect depth
-    }
-    score -= _anglePenalty(kneeAngle, 95, maxPenalty: 10);
-    score = score.clamp(0, 100);
-
-    final label = kneeAngle >= 85 && kneeAngle <= 105
-        ? 'Perfect squat depth ✓ (${kneeAngle.round()}°)'
-        : 'Good squat position (${kneeAngle.round()}°)';
-
-    return PostureResult.good(label, angle: kneeAngle, formScore: score, joints: joints);
-  }
-
-  // ════════════════════════════════════════════════
-  //  BICEP CURL — Elbow stability & range of motion
-  // ════════════════════════════════════════════════
-  static PostureResult _bicepCurl(Pose pose) {
-    final lm = pose.landmarks;
-    final lShoulder = lm[PoseLandmarkType.leftShoulder];
-    final lElbow = lm[PoseLandmarkType.leftElbow];
-    final lWrist = lm[PoseLandmarkType.leftWrist];
-    final rShoulder = lm[PoseLandmarkType.rightShoulder];
-    final rElbow = lm[PoseLandmarkType.rightElbow];
-    final rWrist = lm[PoseLandmarkType.rightWrist];
-
-    // Check availability of both right and left arm chains
-    final hasRight = rShoulder != null && rElbow != null && rWrist != null &&
-        rShoulder.likelihood >= 0.28 && rElbow.likelihood >= 0.28 && rWrist.likelihood >= 0.28;
-    final hasLeft = lShoulder != null && lElbow != null && lWrist != null &&
-        lShoulder.likelihood >= 0.28 && lElbow.likelihood >= 0.28 && lWrist.likelihood >= 0.28;
-
-    if (!hasRight && !hasLeft) {
-      return const PostureResult(
-        isCorrect: false,
-        feedback: 'Position arm in camera view to start curling',
-        severity: FormSeverity.low,
-      );
-    }
-
-    final double? rAngle = hasRight ? angle(rShoulder, rElbow, rWrist) : null;
-    final double? lAngle = hasLeft ? angle(lShoulder, lElbow, lWrist) : null;
-
-    // Pick the actively curling arm (whichever arm is flexing / lower angle)
-    final bool useRight = (rAngle != null && lAngle != null)
-        ? (rAngle <= lAngle)
-        : (rAngle != null);
-
-    final shoulder = (useRight ? rShoulder : lShoulder)!;
-    final elbow = (useRight ? rElbow : lElbow)!;
-    final double elbowAngle = (useRight ? rAngle : lAngle)!;
-
-    final joints = <JointFeedback>[];
-    double score = 100.0;
-
-    // Elbow forward swing cheat check (excessive forward drift)
-    final verticalUpperArm = (elbow.y - shoulder.y).abs();
-    final horizontalDrift = (elbow.x - shoulder.x).abs();
-    if (verticalUpperArm > 50 && horizontalDrift > verticalUpperArm * 0.70) {
-      score -= 20;
-      joints.add(JointFeedback(
-        joint: 'Elbow',
-        issue: 'Swinging forward',
-        angle: horizontalDrift,
-        idealAngle: 0,
-      ));
-    }
-
-    // Range of motion scoring & coaching feedback
-    if (elbowAngle > 140) {
-      return PostureResult.good(
-        'Arm extended ✓ Now curl up!',
-        angle: elbowAngle,
-        formScore: score.clamp(0, 100),
-        joints: joints,
-      );
-    }
-    if (elbowAngle < 80) {
-      score += 5; // Peak contraction bonus
-      return PostureResult.good(
-        'Peak curl squeeze ✓ Now lower slowly',
-        angle: elbowAngle,
-        formScore: score.clamp(0, 100),
-        joints: joints,
-      );
-    }
-
-    score -= _anglePenalty(elbowAngle, 90, maxPenalty: 8);
-    return PostureResult.good(
-      'Curling... (${elbowAngle.round()}°)',
-      angle: elbowAngle,
-      formScore: score.clamp(0, 100),
-      joints: joints,
+    return PostureResult(
+      isCorrect: maxSeverity == FormSeverity.good,
+      feedback: primaryFeedback,
+      tip: primaryTip,
+      primaryAngle: kneeAngle,
+      primaryJoint: kneeType,
+      severity: maxSeverity,
+      problemJoints: problemJoints,
+      formScore: _scoreFromIssues(issues, maxSeverity),
+      jointBreakdown: issues,
+      phaseProgress: progress,
+      repPhaseLabel: phaseLabel,
+      isAtPeak: isAtPeak,
+      isAtStart: isAtStart,
     );
   }
 
-  // ════════════════════════════════════════════════
-  //  PUSH-UP — Body alignment + depth
-  // ════════════════════════════════════════════════
-  static PostureResult _pushUp(Pose pose) {
-    final lm = pose.landmarks;
-    final shoulder = lm[PoseLandmarkType.leftShoulder] ?? lm[PoseLandmarkType.rightShoulder];
-    final elbow = lm[PoseLandmarkType.leftElbow] ?? lm[PoseLandmarkType.rightElbow];
-    final wrist = lm[PoseLandmarkType.leftWrist] ?? lm[PoseLandmarkType.rightWrist];
-    final hip = lm[PoseLandmarkType.leftHip] ?? lm[PoseLandmarkType.rightHip];
-    final ankle = lm[PoseLandmarkType.leftAnkle] ?? lm[PoseLandmarkType.rightAnkle];
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 2. PUSH-UP — Elbow flexion + plank spine alignment
+  // ═══════════════════════════════════════════════════════════════════════════
+  static PostureResult _pushUp(Map<PoseLandmarkType, PoseLandmark> lm) {
+    final useLeft = _preferLeftSide(
+      lm,
+      const [
+        PoseLandmarkType.leftShoulder,
+        PoseLandmarkType.leftElbow,
+        PoseLandmarkType.leftWrist,
+        PoseLandmarkType.leftHip,
+      ],
+      const [
+        PoseLandmarkType.rightShoulder,
+        PoseLandmarkType.rightElbow,
+        PoseLandmarkType.rightWrist,
+        PoseLandmarkType.rightHip,
+      ],
+    );
 
-    if (!_reliable(shoulder) || !_reliable(elbow) || !_reliable(wrist)) {
+    final shType =
+        useLeft ? PoseLandmarkType.leftShoulder : PoseLandmarkType.rightShoulder;
+    final elType =
+        useLeft ? PoseLandmarkType.leftElbow : PoseLandmarkType.rightElbow;
+    final wrType =
+        useLeft ? PoseLandmarkType.leftWrist : PoseLandmarkType.rightWrist;
+    final hipType =
+        useLeft ? PoseLandmarkType.leftHip : PoseLandmarkType.rightHip;
+    final ankleType =
+        useLeft ? PoseLandmarkType.leftAnkle : PoseLandmarkType.rightAnkle;
+
+    final sh = lm[shType];
+    final el = lm[elType];
+    final wr = lm[wrType];
+    final hip = lm[hipType];
+    final ankle = lm[ankleType];
+
+    if (!_reliable(sh) || !_reliable(el) || !_reliable(wr)) {
       return const PostureResult(
         isCorrect: false,
-        feedback: 'Arms not clearly visible — adjust camera angle',
+        feedback: 'Position camera so arms & torso are visible',
+        tip: 'Side or 45° angle view works best for push-ups',
         severity: FormSeverity.low,
+        repPhaseLabel: 'STEP IN FRAME',
       );
     }
 
-    final elbowAngle = angle(shoulder!, elbow!, wrist!);
-    final bodyAngle = (hip != null && ankle != null) ? angle(shoulder, hip, ankle) : 180.0;
-    final joints = <JointFeedback>[];
-    double score = 100.0;
+    final elbowAngle = angle(sh!, el!, wr!);
+    final bodyAngle =
+        (_reliable(hip) && _reliable(ankle)) ? angle(sh, hip!, ankle!) : 172.0;
 
-    // Body alignment checks
-    if (bodyAngle < 155) {
-      score -= (155 - bodyAngle) * 2;
-      joints.add(JointFeedback(joint: 'Hips', issue: 'Sagging down', angle: bodyAngle, idealAngle: 175));
-      return PostureResult.injury(
-        '🚨 Hips sagging — tighten core NOW',
-        tip: 'Sagging hips put intense pressure on lower vertebrae',
+    final progress = ((162.0 - elbowAngle) / (162.0 - 92.0)).clamp(0.0, 1.0);
+    final isAtPeak = elbowAngle <= 105.0;
+    final isAtStart = elbowAngle >= 148.0;
+
+    final issues = <JointFeedback>[];
+    final problemJoints = <PoseLandmarkType>{};
+    FormSeverity maxSev = FormSeverity.good;
+    String primaryFeedback = '';
+    String? primaryTip;
+
+    if (bodyAngle < 145) {
+      maxSev = FormSeverity.high;
+      problemJoints.addAll([shType, hipType, ankleType]);
+      issues.add(JointFeedback(
+        joint: 'Core / Hip Line',
+        issue: 'Hips sagging or piking (${bodyAngle.round()}°)',
         angle: bodyAngle,
-        joints: joints,
-      );
+        idealAngle: 175,
+      ));
+      primaryFeedback = '⚠️ Brace Core! Keep Hips In Straight Line';
+      primaryTip = 'Squeeze glutes and abs so your hips do not sag';
     }
 
-    if (bodyAngle > 195) {
-      score -= 20;
-      joints.add(JointFeedback(joint: 'Hips', issue: 'Too high (piked)', angle: bodyAngle, idealAngle: 175));
-      return PostureResult(
-        isCorrect: false,
-        feedback: 'Hips too high — straighten body like a plank',
-        severity: FormSeverity.medium,
-        angle: bodyAngle,
-        formScore: score.clamp(0, 100),
-        jointBreakdown: joints,
-      );
-    }
-
-    // Body alignment score
-    score -= _anglePenalty(bodyAngle, 175, maxPenalty: 15);
-
-    if (elbowAngle < 90) {
-      score += 5;
-      return PostureResult.good('Great depth ✓ Push back up!',
-          angle: elbowAngle, formScore: score.clamp(0, 100), joints: joints);
-    }
-    if (elbowAngle > 155) {
-      return PostureResult.good('Top position ✓ Lower down slowly',
-          angle: elbowAngle, formScore: score.clamp(0, 100), joints: joints);
-    }
-
-    score -= _anglePenalty(elbowAngle, 90, maxPenalty: 10);
-    return PostureResult.good('Good push-up form ✓ (${elbowAngle.round()}°)',
-        angle: elbowAngle, formScore: score.clamp(0, 100), joints: joints);
-  }
-
-  // ════════════════════════════════════════════════
-  //  DEADLIFT — Spinal neutrality is everything
-  // ════════════════════════════════════════════════
-  static PostureResult _deadlift(Pose pose) {
-    final lm = pose.landmarks;
-    final shoulder = lm[PoseLandmarkType.leftShoulder] ?? lm[PoseLandmarkType.rightShoulder];
-    final hip = lm[PoseLandmarkType.leftHip] ?? lm[PoseLandmarkType.rightHip];
-    final knee = lm[PoseLandmarkType.leftKnee] ?? lm[PoseLandmarkType.rightKnee];
-
-    if (!_reliable(shoulder) || !_reliable(hip) || !_reliable(knee)) {
-      return const PostureResult(
-        isCorrect: false,
-        feedback: 'Step back — full body side view required',
-        severity: FormSeverity.low,
-      );
-    }
-
-    final backAngle = angle(shoulder!, hip!, knee!);
-    final joints = <JointFeedback>[];
-    double score = 100.0;
-
-    if (backAngle < 155) {
-      score -= (155 - backAngle) * 2.5;
-      joints.add(JointFeedback(joint: 'Spine', issue: 'Rounding', angle: backAngle, idealAngle: 175));
-      return PostureResult.injury(
-        '🚨 STOP — kamar round ho rahi hai',
-        tip: 'Rounded spine during pull can cause disc herniation. Chest up!',
-        angle: backAngle,
-        joints: joints,
-      );
-    }
-
-    if (backAngle < 170) {
-      score -= 30;
-      joints.add(JointFeedback(joint: 'Spine', issue: 'Slightly rounded', angle: backAngle, idealAngle: 175));
-      return PostureResult(
-        isCorrect: false,
-        feedback: 'Back slightly rounded — pull shoulder blades back',
-        severity: FormSeverity.high,
-        isInjuryRisk: true,
-        angle: backAngle,
-        formScore: score.clamp(0, 100),
-        jointBreakdown: joints,
-      );
-    }
-
-    score -= _anglePenalty(backAngle, 178, maxPenalty: 12);
-    final label = backAngle > 175 ? 'Lockout position ✓' : 'Good flat back ✓';
-    return PostureResult.good(label, angle: backAngle, formScore: score.clamp(0, 100), joints: joints);
-  }
-
-  // ════════════════════════════════════════════════
-  //  SHOULDER PRESS — Overhead mechanics
-  // ════════════════════════════════════════════════
-  static PostureResult _shoulderPress(Pose pose) {
-    final lm = pose.landmarks;
-    final shoulder = lm[PoseLandmarkType.leftShoulder] ?? lm[PoseLandmarkType.rightShoulder];
-    final elbow = lm[PoseLandmarkType.leftElbow] ?? lm[PoseLandmarkType.rightElbow];
-    final wrist = lm[PoseLandmarkType.leftWrist] ?? lm[PoseLandmarkType.rightWrist];
-    final hip = lm[PoseLandmarkType.leftHip] ?? lm[PoseLandmarkType.rightHip];
-    final knee = lm[PoseLandmarkType.leftKnee] ?? lm[PoseLandmarkType.rightKnee];
-
-    if (!_reliable(shoulder) || !_reliable(elbow)) {
-      return const PostureResult(
-        isCorrect: false,
-        feedback: 'Stand facing camera with full upper body visible',
-        severity: FormSeverity.low,
-      );
-    }
-
-    final pressAngle = angle(shoulder!, elbow!, wrist ?? elbow);
-    final joints = <JointFeedback>[];
-    double score = 100.0;
-
-    // Lower back arch check
-    if (hip != null && knee != null) {
-      final leanBack = angle(shoulder, hip, knee);
-      if (leanBack < 155) {
-        score -= 35;
-        joints.add(JointFeedback(joint: 'Lower Back', issue: 'Arching backward', angle: leanBack, idealAngle: 170));
-        return PostureResult.injury(
-          '🚨 Lower back arching — brace core',
-          tip: 'Arching backwards shifts load from shoulders to spine',
-          angle: leanBack,
-          joints: joints,
-        );
+    String phaseLabel;
+    if (isAtStart) {
+      phaseLabel = 'PLANK LOCKOUT • LOWER DOWN';
+      if (primaryFeedback.isEmpty) {
+        primaryFeedback = 'Strong Plank — Lower Chest Toward Floor';
+        primaryTip = 'Keep elbows at a 45° angle to your torso';
       }
-      score -= _anglePenalty(leanBack, 170, maxPenalty: 15);
+    } else if (isAtPeak) {
+      phaseLabel = 'BOTTOM REACHED • PRESS UP!';
+      if (primaryFeedback.isEmpty) {
+        primaryFeedback = 'Great Depth (${elbowAngle.round()}°) — Press Up!';
+        primaryTip = 'Push the floor away to full arm lockout';
+      }
+    } else {
+      phaseLabel = 'LOWERING (${(progress * 100).round()}%)';
+      if (primaryFeedback.isEmpty) {
+        primaryFeedback = 'Lower Chest Slightly More (${elbowAngle.round()}°)';
+        primaryTip = 'Bend elbows until they reach ~95°';
+      }
     }
 
-    if (pressAngle > 155) {
-      return PostureResult.good('Overhead lockout ✓ Lower with control',
-          angle: pressAngle, formScore: score.clamp(0, 100), joints: joints);
-    }
-    if (pressAngle < 80) {
-      return PostureResult.good('Bottom press position ✓ Drive straight up!',
-          angle: pressAngle, formScore: score.clamp(0, 100), joints: joints);
-    }
-
-    score -= _anglePenalty(pressAngle, 90, maxPenalty: 10);
-    return PostureResult.good('Good overhead form ✓ (${pressAngle.round()}°)',
-        angle: pressAngle, formScore: score.clamp(0, 100), joints: joints);
+    return PostureResult(
+      isCorrect: maxSev == FormSeverity.good,
+      feedback: primaryFeedback,
+      tip: primaryTip,
+      primaryAngle: elbowAngle,
+      primaryJoint: elType,
+      severity: maxSev,
+      problemJoints: problemJoints,
+      formScore: _scoreFromIssues(issues, maxSev),
+      jointBreakdown: issues,
+      phaseProgress: progress,
+      repPhaseLabel: phaseLabel,
+      isAtPeak: isAtPeak,
+      isAtStart: isAtStart,
+    );
   }
 
-  // ════════════════════════════════════════════════
-  //  PLANK — Static hold analysis
-  // ════════════════════════════════════════════════
-  static PostureResult _plank(Pose pose) {
-    final lm = pose.landmarks;
-    final shoulder = lm[PoseLandmarkType.leftShoulder] ?? lm[PoseLandmarkType.rightShoulder];
-    final hip = lm[PoseLandmarkType.leftHip] ?? lm[PoseLandmarkType.rightHip];
-    final ankle = lm[PoseLandmarkType.leftAnkle] ?? lm[PoseLandmarkType.rightAnkle];
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 3. LUNGE — Active knee flexion + upright torso
+  // ═══════════════════════════════════════════════════════════════════════════
+  static PostureResult _lunge(Map<PoseLandmarkType, PoseLandmark> lm) {
+    final lHip = lm[PoseLandmarkType.leftHip];
+    final lKnee = lm[PoseLandmarkType.leftKnee];
+    final lAnkle = lm[PoseLandmarkType.leftAnkle];
 
-    if (!_reliable(shoulder) || !_reliable(hip) || !_reliable(ankle)) {
+    final rHip = lm[PoseLandmarkType.rightHip];
+    final rKnee = lm[PoseLandmarkType.rightKnee];
+    final rAnkle = lm[PoseLandmarkType.rightAnkle];
+
+    final hasLeft = _reliable(lHip) && _reliable(lKnee) && _reliable(lAnkle);
+    final hasRight = _reliable(rHip) && _reliable(rKnee) && _reliable(rAnkle);
+
+    if (!hasLeft && !hasRight) {
+      return const PostureResult(
+        isCorrect: false,
+        feedback: 'Step back so full legs are visible',
+        tip: 'Side view shows front and back knee angles clearly',
+        severity: FormSeverity.low,
+        repPhaseLabel: 'STEP IN FRAME',
+      );
+    }
+
+    final lAngle = hasLeft ? angle(lHip!, lKnee!, lAnkle!) : 180.0;
+    final rAngle = hasRight ? angle(rHip!, rKnee!, rAnkle!) : 180.0;
+
+    // Pick whichever leg is bending deeper
+    final useLeft = lAngle <= rAngle;
+    final kneeAngle = useLeft ? lAngle : rAngle;
+    final kneeType =
+        useLeft ? PoseLandmarkType.leftKnee : PoseLandmarkType.rightKnee;
+    final hipType =
+        useLeft ? PoseLandmarkType.leftHip : PoseLandmarkType.rightHip;
+    final shType =
+        useLeft ? PoseLandmarkType.leftShoulder : PoseLandmarkType.rightShoulder;
+
+    final sh = lm[shType];
+    final hip = lm[hipType];
+    final knee = lm[kneeType];
+
+    final progress = ((165.0 - kneeAngle) / (165.0 - 95.0)).clamp(0.0, 1.0);
+    final isAtPeak = kneeAngle <= 112.0;
+    final isAtStart = kneeAngle >= 150.0;
+
+    final issues = <JointFeedback>[];
+    final problemJoints = <PoseLandmarkType>{};
+    FormSeverity maxSev = FormSeverity.good;
+    String primaryFeedback = '';
+    String? primaryTip;
+
+    if (_reliable(sh) && _reliable(hip) && _reliable(knee)) {
+      final torsoAngle = angle(sh!, hip!, knee!);
+      if (kneeAngle < 135 && torsoAngle < 65) {
+        maxSev = FormSeverity.medium;
+        problemJoints.addAll([shType, hipType]);
+        issues.add(JointFeedback(
+          joint: 'Torso Posture',
+          issue: 'Leaning forward (${torsoAngle.round()}°)',
+          angle: torsoAngle,
+          idealAngle: 95,
+        ));
+        primaryFeedback = 'Keep Torso Upright — Do Not Lean on Front Leg';
+        primaryTip = 'Look straight ahead and keep shoulders above hips';
+      }
+    }
+
+    String phaseLabel;
+    if (isAtStart) {
+      phaseLabel = 'READY • STEP & LUNGE';
+      if (primaryFeedback.isEmpty) {
+        primaryFeedback = 'Stand Tall — Drop Hips Into Lunge';
+        primaryTip = 'Lower until front knee reaches ~90°';
+      }
+    } else if (isAtPeak) {
+      phaseLabel = '90° LUNGE • DRIVE UP!';
+      if (primaryFeedback.isEmpty) {
+        primaryFeedback = 'Great Lunge (${kneeAngle.round()}°) — Push Back Up!';
+        primaryTip = 'Drive through your front heel to stand tall';
+      }
+    } else {
+      phaseLabel = 'LUNGING (${(progress * 100).round()}%)';
+      if (primaryFeedback.isEmpty) {
+        primaryFeedback = 'Lower Back Knee Slightly More (${kneeAngle.round()}°)';
+        primaryTip = 'Aim for a 90° bend in your front knee';
+      }
+    }
+
+    return PostureResult(
+      isCorrect: maxSev == FormSeverity.good,
+      feedback: primaryFeedback,
+      tip: primaryTip,
+      primaryAngle: kneeAngle,
+      primaryJoint: kneeType,
+      severity: maxSev,
+      problemJoints: problemJoints,
+      formScore: _scoreFromIssues(issues, maxSev),
+      jointBreakdown: issues,
+      phaseProgress: progress,
+      repPhaseLabel: phaseLabel,
+      isAtPeak: isAtPeak,
+      isAtStart: isAtStart,
+    );
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 4. PLANK — Straight body line (shoulder–hip–ankle) isometric hold
+  // ═══════════════════════════════════════════════════════════════════════════
+  static PostureResult _plank(Map<PoseLandmarkType, PoseLandmark> lm) {
+    final useLeft = _preferLeftSide(
+      lm,
+      const [
+        PoseLandmarkType.leftShoulder,
+        PoseLandmarkType.leftHip,
+        PoseLandmarkType.leftAnkle,
+      ],
+      const [
+        PoseLandmarkType.rightShoulder,
+        PoseLandmarkType.rightHip,
+        PoseLandmarkType.rightAnkle,
+      ],
+    );
+
+    final shType =
+        useLeft ? PoseLandmarkType.leftShoulder : PoseLandmarkType.rightShoulder;
+    final hipType =
+        useLeft ? PoseLandmarkType.leftHip : PoseLandmarkType.rightHip;
+    final kneeType =
+        useLeft ? PoseLandmarkType.leftKnee : PoseLandmarkType.rightKnee;
+    final ankleType =
+        useLeft ? PoseLandmarkType.leftAnkle : PoseLandmarkType.rightAnkle;
+
+    final sh = lm[shType];
+    final hip = lm[hipType];
+    final ankle = lm[ankleType] ?? lm[kneeType];
+
+    if (!_reliable(sh) || !_reliable(hip) || !_reliable(ankle)) {
       return const PostureResult(
         isCorrect: false,
         feedback: 'Position phone at floor level to your side',
+        tip: 'Keep shoulders, hips, and legs in camera view',
         severity: FormSeverity.low,
+        repPhaseLabel: 'STEP IN FRAME',
       );
     }
 
-    final bodyAngle = angle(shoulder!, hip!, ankle!);
-    final joints = <JointFeedback>[];
-    double score = 100.0;
+    final bodyAngle = angle(sh!, hip!, ankle!);
+    final issues = <JointFeedback>[];
+    final problemJoints = <PoseLandmarkType>{};
+    FormSeverity maxSev = FormSeverity.good;
+    String primaryFeedback = '🔥 Solid Plank (${bodyAngle.round()}°) — Keep Holding!';
+    String? primaryTip = 'Breathe steadily while bracing your core and glutes';
 
-    if (bodyAngle < 155) {
-      score -= (155 - bodyAngle) * 3;
-      joints.add(JointFeedback(joint: 'Hips', issue: 'Sagging', angle: bodyAngle, idealAngle: 175));
-      return PostureResult.injury(
-        '🚨 Hips sagging — squeeze glutes and abs',
-        tip: 'Sagging hips overload lower back muscles',
+    if (bodyAngle < 148) {
+      maxSev = FormSeverity.high;
+      problemJoints.addAll([shType, hipType]);
+      final isPiking = hip.y < (sh.y + ankle.y) / 2;
+      issues.add(JointFeedback(
+        joint: 'Hip Alignment',
+        issue: isPiking
+            ? 'Hips piking too high (${bodyAngle.round()}°)'
+            : 'Hips sagging toward floor (${bodyAngle.round()}°)',
         angle: bodyAngle,
-        joints: joints,
-      );
-    }
-    if (bodyAngle > 195) {
-      score -= 20;
-      joints.add(JointFeedback(joint: 'Hips', issue: 'Too high (piked)', angle: bodyAngle, idealAngle: 175));
-      return PostureResult(
-        isCorrect: false,
-        feedback: 'Hips too high — bring hips down in line with shoulders',
-        severity: FormSeverity.medium,
+        idealAngle: 175,
+      ));
+      primaryFeedback = isPiking
+          ? '⚠️ Lower Hips Slightly Into Straight Line'
+          : '⚠️ Lift Hips! Protect Your Lower Back';
+      primaryTip = 'Align shoulders, hips, and ankles in one straight line';
+    } else if (bodyAngle < 160) {
+      maxSev = FormSeverity.low;
+      problemJoints.add(hipType);
+      issues.add(JointFeedback(
+        joint: 'Hip Alignment',
+        issue: 'Slight hip bend (${bodyAngle.round()}°)',
         angle: bodyAngle,
-        formScore: score.clamp(0, 100),
-        jointBreakdown: joints,
-      );
+        idealAngle: 175,
+      ));
+      primaryFeedback = 'Straighten Hip Line Slightly (${bodyAngle.round()}°)';
+      primaryTip = 'Tuck pelvis slightly to lock in a 175° plank line';
     }
 
-    score -= _anglePenalty(bodyAngle, 175, maxPenalty: 12);
-    return PostureResult.good('Solid plank hold ✓ Keep breathing',
-        angle: bodyAngle, formScore: score.clamp(0, 100), joints: joints);
+    final isHoldingWell = bodyAngle >= 152;
+    return PostureResult(
+      isCorrect: maxSev == FormSeverity.good,
+      feedback: primaryFeedback,
+      tip: primaryTip,
+      primaryAngle: bodyAngle,
+      primaryJoint: hipType,
+      severity: maxSev,
+      problemJoints: problemJoints,
+      formScore: _scoreFromIssues(issues, maxSev),
+      jointBreakdown: issues,
+      phaseProgress: isHoldingWell ? 1.0 : 0.4,
+      repPhaseLabel: isHoldingWell ? 'HOLDING STRONG' : 'FIX ALIGNMENT',
+      isAtPeak: isHoldingWell,
+      isAtStart: !isHoldingWell,
+    );
   }
 
-  // ════════════════════════════════════════════════
-  //  LUNGE — Hip-knee-ankle chain
-  // ════════════════════════════════════════════════
-  static PostureResult _lunge(Pose pose) {
-    final lm = pose.landmarks;
-    final hip = lm[PoseLandmarkType.leftHip] ?? lm[PoseLandmarkType.rightHip];
-    final knee = lm[PoseLandmarkType.leftKnee] ?? lm[PoseLandmarkType.rightKnee];
-    final ankle = lm[PoseLandmarkType.leftAnkle] ?? lm[PoseLandmarkType.rightAnkle];
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 5. BICEP CURL — Bilateral active arm detection + elbow stability
+  // ═══════════════════════════════════════════════════════════════════════════
+  static PostureResult _bicepCurl(Map<PoseLandmarkType, PoseLandmark> lm) {
+    final lSh = lm[PoseLandmarkType.leftShoulder];
+    final lEl = lm[PoseLandmarkType.leftElbow];
+    final lWr = lm[PoseLandmarkType.leftWrist];
+    final lHip = lm[PoseLandmarkType.leftHip];
 
-    if (!_reliable(hip) || !_reliable(knee) || !_reliable(ankle)) {
+    final rSh = lm[PoseLandmarkType.rightShoulder];
+    final rEl = lm[PoseLandmarkType.rightElbow];
+    final rWr = lm[PoseLandmarkType.rightWrist];
+    final rHip = lm[PoseLandmarkType.rightHip];
+
+    final hasLeft =
+        _reliable(lSh, 0.25) && _reliable(lEl, 0.25) && _reliable(lWr, 0.25);
+    final hasRight =
+        _reliable(rSh, 0.25) && _reliable(rEl, 0.25) && _reliable(rWr, 0.25);
+
+    if (!hasLeft && !hasRight) {
       return const PostureResult(
         isCorrect: false,
-        feedback: 'Full lower body must be visible from side',
+        feedback: 'Keep your upper body & arms in frame',
+        tip: 'Stand facing or 45° to the camera so elbows & wrists are visible',
         severity: FormSeverity.low,
+        repPhaseLabel: 'STEP IN FRAME',
       );
     }
 
-    final kneeAngle = angle(hip!, knee!, ankle!);
-    final joints = <JointFeedback>[];
-    double score = 100.0;
+    final lAngle = hasLeft ? angle(lSh!, lEl!, lWr!) : 180.0;
+    final rAngle = hasRight ? angle(rSh!, rEl!, rWr!) : 180.0;
 
-    if (kneeAngle > 135) {
-      score -= _anglePenalty(kneeAngle, 90, maxPenalty: 25);
-      joints.add(JointFeedback(joint: 'Front Knee', issue: 'Not deep enough', angle: kneeAngle, idealAngle: 90));
-      return PostureResult(
+    // Pick the actively curling arm (smaller elbow angle, or higher confidence if both extended)
+    final bool useLeft;
+    if (hasLeft && hasRight) {
+      if ((lAngle - rAngle).abs() > 12) {
+        useLeft = lAngle < rAngle;
+      } else {
+        useLeft = (lEl!.likelihood + lWr!.likelihood) >=
+            (rEl!.likelihood + rWr!.likelihood);
+      }
+    } else {
+      useLeft = hasLeft;
+    }
+
+    final sh = useLeft ? lSh! : rSh!;
+    final el = useLeft ? lEl! : rEl!;
+    final hip = useLeft ? lHip : rHip;
+    final elType =
+        useLeft ? PoseLandmarkType.leftElbow : PoseLandmarkType.rightElbow;
+    final shType =
+        useLeft ? PoseLandmarkType.leftShoulder : PoseLandmarkType.rightShoulder;
+    final elbowAngle = useLeft ? lAngle : rAngle;
+    final sideLabel = useLeft ? 'Left' : 'Right';
+
+    // ROM progress: 155° (arm extended down) -> 65° (full curl contraction)
+    final progress = ((155.0 - elbowAngle) / (155.0 - 65.0)).clamp(0.0, 1.0);
+    final isAtPeak = elbowAngle <= 82.0;
+    final isAtStart = elbowAngle >= 132.0;
+
+    final issues = <JointFeedback>[];
+    final problemJoints = <PoseLandmarkType>{};
+    FormSeverity maxSev = FormSeverity.good;
+    String primaryFeedback = '';
+    String? primaryTip;
+
+    // Check elbow forward/upward swing relative to upper arm length
+    final upperArmLen = dist(sh, el).clamp(30.0, 600.0);
+    if (_reliable(hip, 0.25)) {
+      final shoulderAngle = angle(hip!, sh, el);
+      if (shoulderAngle > 42) {
+        maxSev = FormSeverity.medium;
+        problemJoints.addAll([shType, elType]);
+        issues.add(JointFeedback(
+          joint: '$sideLabel Elbow',
+          issue: 'Elbow swinging forward (${shoulderAngle.round()}°)',
+          angle: shoulderAngle,
+          idealAngle: 15,
+        ));
+        primaryFeedback = 'Pin $sideLabel Elbow to Your Side!';
+        primaryTip = 'Move only your forearm — keep upper arm stationary';
+      }
+    } else if ((el.x - sh.x).abs() > upperArmLen * 0.65) {
+      maxSev = FormSeverity.low;
+      problemJoints.add(elType);
+      issues.add(JointFeedback(
+        joint: '$sideLabel Elbow',
+        issue: 'Elbow drifting away from ribs',
+        angle: elbowAngle,
+        idealAngle: 55,
+      ));
+      primaryFeedback = 'Keep $sideLabel Elbow Tucked Near Ribs';
+      primaryTip = 'Avoid swinging your shoulder to lift the weight';
+    }
+
+    String phaseLabel;
+    if (isAtPeak) {
+      phaseLabel = 'PEAK SQUEEZE • LOWER SLOWLY';
+      if (primaryFeedback.isEmpty) {
+        primaryFeedback = '🔥 Peak Contraction (${elbowAngle.round()}°) — Lower Smoothly';
+        primaryTip = 'Control the eccentric lowering all the way down';
+      }
+    } else if (isAtStart) {
+      phaseLabel = 'EXTENDED • CURL UP';
+      if (primaryFeedback.isEmpty) {
+        primaryFeedback = 'Full Extension (${elbowAngle.round()}°) — Curl Up!';
+        primaryTip = 'Exhale and curl hand toward shoulder';
+      }
+    } else {
+      phaseLabel = 'CURLING (${(progress * 100).round()}%)';
+      if (primaryFeedback.isEmpty) {
+        primaryFeedback = 'Keep Curling Up (${elbowAngle.round()}° → 75°)';
+        primaryTip = 'Squeeze biceps at the top of the movement';
+      }
+    }
+
+    return PostureResult(
+      isCorrect: maxSev == FormSeverity.good,
+      feedback: primaryFeedback,
+      tip: primaryTip,
+      primaryAngle: elbowAngle,
+      primaryJoint: elType,
+      severity: maxSev,
+      problemJoints: problemJoints,
+      formScore: _scoreFromIssues(issues, maxSev),
+      jointBreakdown: issues,
+      phaseProgress: progress,
+      repPhaseLabel: phaseLabel,
+      isAtPeak: isAtPeak,
+      isAtStart: isAtStart,
+    );
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 6. SHOULDER PRESS — Overhead lockout (wrist above shoulder) + core brace
+  // ═══════════════════════════════════════════════════════════════════════════
+  static PostureResult _shoulderPress(Map<PoseLandmarkType, PoseLandmark> lm) {
+    final useLeft = _preferLeftSide(
+      lm,
+      const [
+        PoseLandmarkType.leftShoulder,
+        PoseLandmarkType.leftElbow,
+        PoseLandmarkType.leftWrist,
+      ],
+      const [
+        PoseLandmarkType.rightShoulder,
+        PoseLandmarkType.rightElbow,
+        PoseLandmarkType.rightWrist,
+      ],
+    );
+
+    final shType =
+        useLeft ? PoseLandmarkType.leftShoulder : PoseLandmarkType.rightShoulder;
+    final elType =
+        useLeft ? PoseLandmarkType.leftElbow : PoseLandmarkType.rightElbow;
+    final wrType =
+        useLeft ? PoseLandmarkType.leftWrist : PoseLandmarkType.rightWrist;
+    final hipType =
+        useLeft ? PoseLandmarkType.leftHip : PoseLandmarkType.rightHip;
+    final kneeType =
+        useLeft ? PoseLandmarkType.leftKnee : PoseLandmarkType.rightKnee;
+
+    final sh = lm[shType];
+    final el = lm[elType];
+    final wr = lm[wrType];
+    final hip = lm[hipType];
+    final knee = lm[kneeType];
+
+    if (!_reliable(sh) || !_reliable(el) || !_reliable(wr)) {
+      return const PostureResult(
         isCorrect: false,
-        feedback: 'Step forward and lower deeper into lunge',
+        feedback: 'Face camera with upper body & overhead reach in frame',
+        tip: 'Step back slightly so your hands stay visible overhead',
         severity: FormSeverity.low,
+        repPhaseLabel: 'STEP IN FRAME',
+      );
+    }
+
+    final elbowAngle = angle(sh!, el!, wr!);
+    // In pixel coordinates, smaller Y means higher up on screen
+    final wristAboveShoulder = wr.y < sh.y;
+
+    // Progress: 0.0 at shoulder rack (elbow ~80°), 1.0 at overhead lockout (elbow > 150° & wrist above shoulder)
+    final double progress = wristAboveShoulder
+        ? ((elbowAngle - 75.0) / (155.0 - 75.0)).clamp(0.0, 1.0)
+        : 0.1;
+
+    // For Shoulder Press: Start is hands near shoulders (elbow < 105°), Peak is overhead lockout (elbow > 142° & wrist above shoulder)
+    final isAtStart = elbowAngle <= 105.0;
+    final isAtPeak = wristAboveShoulder && elbowAngle >= 142.0;
+
+    final issues = <JointFeedback>[];
+    final problemJoints = <PoseLandmarkType>{};
+    FormSeverity maxSev = FormSeverity.good;
+    String primaryFeedback = '';
+    String? primaryTip;
+
+    if (_reliable(hip) && _reliable(knee)) {
+      final spineAngle = angle(sh, hip!, knee!);
+      if (spineAngle < 155) {
+        maxSev = FormSeverity.high;
+        problemJoints.add(hipType);
+        issues.add(JointFeedback(
+          joint: 'Lower Back',
+          issue: 'Over-arching spine (${spineAngle.round()}°)',
+          angle: spineAngle,
+          idealAngle: 175,
+        ));
+        primaryFeedback = '⚠️ Brace Core! Do Not Arch Lower Back';
+        primaryTip = 'Tuck ribs down and squeeze glutes while pressing';
+      }
+    }
+
+    String phaseLabel;
+    if (isAtPeak) {
+      phaseLabel = 'OVERHEAD LOCKOUT • LOWER TO SHOULDERS';
+      if (primaryFeedback.isEmpty) {
+        primaryFeedback = '🔥 Full Overhead Lockout (${elbowAngle.round()}°)!';
+        primaryTip = 'Lower weights under control back to ear/shoulder level';
+      }
+    } else if (isAtStart) {
+      phaseLabel = 'RACK POSITION • PRESS UP!';
+      if (primaryFeedback.isEmpty) {
+        primaryFeedback = 'Ready at Shoulders (${elbowAngle.round()}°) — Press Up!';
+        primaryTip = 'Drive hands straight overhead to full lockout';
+      }
+    } else {
+      phaseLabel = 'PRESSING (${(progress * 100).round()}%)';
+      if (primaryFeedback.isEmpty) {
+        primaryFeedback = wristAboveShoulder
+            ? 'Extend Arms Fully Overhead (${elbowAngle.round()}°)'
+            : 'Bring Hands to Shoulder Height to Start Press';
+        primaryTip = 'Finish with biceps next to ears at the top';
+      }
+    }
+
+    return PostureResult(
+      isCorrect: maxSev == FormSeverity.good,
+      feedback: primaryFeedback,
+      tip: primaryTip,
+      primaryAngle: elbowAngle,
+      primaryJoint: elType,
+      severity: maxSev,
+      problemJoints: problemJoints,
+      formScore: _scoreFromIssues(issues, maxSev),
+      jointBreakdown: issues,
+      phaseProgress: progress,
+      repPhaseLabel: phaseLabel,
+      isAtPeak: isAtPeak,
+      isAtStart: isAtStart,
+    );
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 7. DEADLIFT — Hip hinge + neutral spine protection
+  // ═══════════════════════════════════════════════════════════════════════════
+  static PostureResult _deadlift(Map<PoseLandmarkType, PoseLandmark> lm) {
+    final useLeft = _preferLeftSide(
+      lm,
+      const [
+        PoseLandmarkType.leftShoulder,
+        PoseLandmarkType.leftHip,
+        PoseLandmarkType.leftKnee,
+      ],
+      const [
+        PoseLandmarkType.rightShoulder,
+        PoseLandmarkType.rightHip,
+        PoseLandmarkType.rightKnee,
+      ],
+    );
+
+    final shType =
+        useLeft ? PoseLandmarkType.leftShoulder : PoseLandmarkType.rightShoulder;
+    final hipType =
+        useLeft ? PoseLandmarkType.leftHip : PoseLandmarkType.rightHip;
+    final kneeType =
+        useLeft ? PoseLandmarkType.leftKnee : PoseLandmarkType.rightKnee;
+    final ankleType =
+        useLeft ? PoseLandmarkType.leftAnkle : PoseLandmarkType.rightAnkle;
+
+    final sh = lm[shType];
+    final hip = lm[hipType];
+    final knee = lm[kneeType];
+    final ankle = lm[ankleType];
+
+    if (!_reliable(sh) || !_reliable(hip) || !_reliable(knee)) {
+      return const PostureResult(
+        isCorrect: false,
+        feedback: 'Stand sideways so shoulders, hips & knees are visible',
+        tip: 'Side profile allows accurate hip-hinge & spine tracking',
+        severity: FormSeverity.low,
+        repPhaseLabel: 'STEP IN FRAME',
+      );
+    }
+
+    final hipAngle = angle(sh!, hip!, knee!);
+    final kneeAngle = _reliable(ankle) ? angle(hip, knee, ankle!) : 145.0;
+
+    final progress = ((168.0 - hipAngle) / (168.0 - 95.0)).clamp(0.0, 1.0);
+    final isAtPeak = hipAngle <= 122.0;
+    final isAtStart = hipAngle >= 158.0;
+
+    final issues = <JointFeedback>[];
+    final problemJoints = <PoseLandmarkType>{};
+    FormSeverity maxSev = FormSeverity.good;
+    String primaryFeedback = '';
+    String? primaryTip;
+
+    if (hipAngle < 62) {
+      maxSev = FormSeverity.high;
+      problemJoints.addAll([shType, hipType]);
+      issues.add(JointFeedback(
+        joint: 'Lumbar Spine',
+        issue: 'Excessive torso fold (${hipAngle.round()}°)',
+        angle: hipAngle,
+        idealAngle: 95,
+      ));
+      primaryFeedback = '⚠️ Flat Back! Do Not Round Your Spine';
+      primaryTip = 'Engage lats, lift chest, and hinge with your hips';
+    } else if (hipAngle < 130 && kneeAngle < 95) {
+      maxSev = FormSeverity.low;
+      problemJoints.add(kneeType);
+      issues.add(JointFeedback(
+        joint: 'Knee Bend',
+        issue: 'Squatting the deadlift (${kneeAngle.round()}°)',
         angle: kneeAngle,
-        formScore: score.clamp(0, 100),
-        jointBreakdown: joints,
-      );
-    }
-    if (kneeAngle < 75) {
-      score -= _anglePenalty(kneeAngle, 90, maxPenalty: 20);
-      joints.add(JointFeedback(joint: 'Front Knee', issue: 'Knee past toes', angle: kneeAngle, idealAngle: 90));
-      return PostureResult(
-        isCorrect: false,
-        feedback: 'Front knee overshooting toes — step farther',
-        severity: FormSeverity.medium,
-        angle: kneeAngle,
-        formScore: score.clamp(0, 100),
-        jointBreakdown: joints,
-      );
+        idealAngle: 130,
+      ));
+      primaryFeedback = 'Hinge Hips Back — Less Knee Bend';
+      primaryTip = 'Keep shins more vertical and push hips backward';
     }
 
-    score -= _anglePenalty(kneeAngle, 90, maxPenalty: 8);
-    return PostureResult.good('Ideal 90° lunge angle ✓',
-        angle: kneeAngle, formScore: score.clamp(0, 100), joints: joints);
+    String phaseLabel;
+    if (isAtStart) {
+      phaseLabel = 'LOCKOUT • HINGE HIPS BACK';
+      if (primaryFeedback.isEmpty) {
+        primaryFeedback = 'Standing Lockout (${hipAngle.round()}°) — Hinge Down';
+        primaryTip = 'Slide hands down thighs while keeping spine flat';
+      }
+    } else if (isAtPeak) {
+      phaseLabel = 'BOTTOM HINGE • DRIVE HIPS FORWARD!';
+      if (primaryFeedback.isEmpty) {
+        primaryFeedback = 'Strong Hip Hinge (${hipAngle.round()}°) — Drive Up!';
+        primaryTip = 'Squeeze glutes and push the floor away to stand tall';
+      }
+    } else {
+      phaseLabel = 'HINGING (${(progress * 100).round()}%)';
+      if (primaryFeedback.isEmpty) {
+        primaryFeedback = 'Keep Spine Neutral (${hipAngle.round()}°)';
+        primaryTip = 'Push hips back until hamstrings are loaded';
+      }
+    }
+
+    return PostureResult(
+      isCorrect: maxSev == FormSeverity.good,
+      feedback: primaryFeedback,
+      tip: primaryTip,
+      primaryAngle: hipAngle,
+      primaryJoint: hipType,
+      severity: maxSev,
+      problemJoints: problemJoints,
+      formScore: _scoreFromIssues(issues, maxSev),
+      jointBreakdown: issues,
+      phaseProgress: progress,
+      repPhaseLabel: phaseLabel,
+      isAtPeak: isAtPeak,
+      isAtStart: isAtStart,
+    );
   }
 
-  // ════════════════════════════════════════════════
-  //  LATERAL RAISE — Scapular stability
-  // ════════════════════════════════════════════════
-  static PostureResult _lateralRaise(Pose pose) {
-    final lm = pose.landmarks;
-    final shoulder = lm[PoseLandmarkType.leftShoulder] ?? lm[PoseLandmarkType.rightShoulder];
-    final elbow = lm[PoseLandmarkType.leftElbow] ?? lm[PoseLandmarkType.rightElbow];
-    final hip = lm[PoseLandmarkType.leftHip] ?? lm[PoseLandmarkType.rightHip];
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 8. PULL-UP — Full elbow flexion at top + dead-hang extension at bottom
+  // ═══════════════════════════════════════════════════════════════════════════
+  static PostureResult _pullUp(Map<PoseLandmarkType, PoseLandmark> lm) {
+    final useLeft = _preferLeftSide(
+      lm,
+      const [
+        PoseLandmarkType.leftShoulder,
+        PoseLandmarkType.leftElbow,
+        PoseLandmarkType.leftWrist,
+      ],
+      const [
+        PoseLandmarkType.rightShoulder,
+        PoseLandmarkType.rightElbow,
+        PoseLandmarkType.rightWrist,
+      ],
+    );
 
-    if (!_reliable(shoulder) || !_reliable(elbow) || !_reliable(hip)) {
+    final shType =
+        useLeft ? PoseLandmarkType.leftShoulder : PoseLandmarkType.rightShoulder;
+    final elType =
+        useLeft ? PoseLandmarkType.leftElbow : PoseLandmarkType.rightElbow;
+    final wrType =
+        useLeft ? PoseLandmarkType.leftWrist : PoseLandmarkType.rightWrist;
+
+    final sh = lm[shType];
+    final el = lm[elType];
+    final wr = lm[wrType];
+
+    if (!_reliable(sh) || !_reliable(el) || !_reliable(wr)) {
       return const PostureResult(
         isCorrect: false,
-        feedback: 'Stand facing camera with arms in frame',
+        feedback: 'Keep upper body & arms in camera view',
+        tip: 'Prop phone so both arms and bar are clearly visible',
         severity: FormSeverity.low,
+        repPhaseLabel: 'STEP IN FRAME',
       );
     }
 
-    final raiseAngle = angle(hip!, shoulder!, elbow!);
-    final joints = <JointFeedback>[];
-    double score = 100.0;
+    final elbowAngle = angle(sh!, el!, wr!);
+    final progress = ((160.0 - elbowAngle) / (160.0 - 75.0)).clamp(0.0, 1.0);
+    final isAtPeak = elbowAngle <= 92.0;
+    final isAtStart = elbowAngle >= 142.0;
 
-    if (raiseAngle > 105) {
-      score -= _anglePenalty(raiseAngle, 90, maxPenalty: 20);
-      joints.add(JointFeedback(joint: 'Shoulder', issue: 'Raising too high', angle: raiseAngle, idealAngle: 90));
-      return PostureResult(
-        isCorrect: false,
-        feedback: 'Raising too high — stop at shoulder level',
-        severity: FormSeverity.medium,
-        angle: raiseAngle,
-        formScore: score.clamp(0, 100),
-        jointBreakdown: joints,
-      );
-    }
-    if (raiseAngle >= 80 && raiseAngle <= 100) {
-      return PostureResult.good('Parallel to floor ✓ Perfect raise',
-          angle: raiseAngle, formScore: 97, joints: joints);
+    String phaseLabel;
+    String primaryFeedback;
+    String primaryTip;
+
+    if (isAtPeak) {
+      phaseLabel = 'CHIN OVER BAR • LOWER SLOWLY';
+      primaryFeedback = '🔥 Top Contraction (${elbowAngle.round()}°) — Lower with Control';
+      primaryTip = 'Extend arms all the way down to a full hang';
+    } else if (isAtStart) {
+      phaseLabel = 'FULL HANG • PULL UP!';
+      primaryFeedback = 'Full Dead Hang (${elbowAngle.round()}°) — Pull Up!';
+      primaryTip = 'Drive elbows down toward your ribs to engage lats';
+    } else {
+      phaseLabel = 'PULLING (${(progress * 100).round()}%)';
+      primaryFeedback = 'Pull Higher Until Chin Clears Bar (${elbowAngle.round()}°)';
+      primaryTip = 'Squeeze shoulder blades together and down';
     }
 
-    score -= _anglePenalty(raiseAngle, 90, maxPenalty: 10);
-    return PostureResult.good('Good tempo, control the descent',
-        angle: raiseAngle, formScore: score.clamp(0, 100), joints: joints);
+    return PostureResult(
+      isCorrect: true,
+      feedback: primaryFeedback,
+      tip: primaryTip,
+      primaryAngle: elbowAngle,
+      primaryJoint: elType,
+      severity: FormSeverity.good,
+      formScore: 93.0,
+      phaseProgress: progress,
+      repPhaseLabel: phaseLabel,
+      isAtPeak: isAtPeak,
+      isAtStart: isAtStart,
+    );
   }
 
-  // ════════════════════════════════════════════════
-  //  SIT-UP — Trunk flexion
-  // ════════════════════════════════════════════════
-  static PostureResult _sitUp(Pose pose) {
-    final lm = pose.landmarks;
-    final shoulder = lm[PoseLandmarkType.leftShoulder] ?? lm[PoseLandmarkType.rightShoulder];
-    final hip = lm[PoseLandmarkType.leftHip] ?? lm[PoseLandmarkType.rightHip];
-    final knee = lm[PoseLandmarkType.leftKnee] ?? lm[PoseLandmarkType.rightKnee];
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 9. LATERAL RAISE — Shoulder Abduction (Hip–Shoulder–Elbow angle!)
+  // ═══════════════════════════════════════════════════════════════════════════
+  static PostureResult _lateralRaise(Map<PoseLandmarkType, PoseLandmark> lm) {
+    final useLeft = _preferLeftSide(
+      lm,
+      const [
+        PoseLandmarkType.leftHip,
+        PoseLandmarkType.leftShoulder,
+        PoseLandmarkType.leftElbow,
+      ],
+      const [
+        PoseLandmarkType.rightHip,
+        PoseLandmarkType.rightShoulder,
+        PoseLandmarkType.rightElbow,
+      ],
+    );
 
-    if (!_reliable(shoulder) || !_reliable(hip) || !_reliable(knee)) {
+    final hipType =
+        useLeft ? PoseLandmarkType.leftHip : PoseLandmarkType.rightHip;
+    final shType =
+        useLeft ? PoseLandmarkType.leftShoulder : PoseLandmarkType.rightShoulder;
+    final elType =
+        useLeft ? PoseLandmarkType.leftElbow : PoseLandmarkType.rightElbow;
+    final wrType =
+        useLeft ? PoseLandmarkType.leftWrist : PoseLandmarkType.rightWrist;
+
+    final hip = lm[hipType];
+    final sh = lm[shType];
+    final el = lm[elType];
+    final wr = lm[wrType];
+
+    if (!_reliable(hip) || !_reliable(sh) || !_reliable(el)) {
       return const PostureResult(
         isCorrect: false,
-        feedback: 'Side floor view needed for sit-up tracking',
+        feedback: 'Face the camera with torso and arms visible',
+        tip: 'Keep hips, shoulders, and elbows inside the frame',
         severity: FormSeverity.low,
+        repPhaseLabel: 'STEP IN FRAME',
       );
     }
 
-    final sitAngle = angle(shoulder!, hip!, knee!);
-    final joints = <JointFeedback>[];
-    double score = 100.0;
+    // Shoulder abduction angle: 15° (arms by side) -> 85° (arms at shoulder height)
+    final abductionAngle = angle(hip!, sh!, el!);
+    final elbowAngle = _reliable(wr) ? angle(sh, el, wr!) : 155.0;
 
-    if (sitAngle < 75) {
-      score += 3;
-      return PostureResult.good('Top crunch position ✓ Lower slowly',
-          angle: sitAngle, formScore: score.clamp(0, 100), joints: joints);
-    }
-    if (sitAngle > 140) {
-      return PostureResult.good('Bottom position ✓ Contract abs up!',
-          angle: sitAngle, formScore: score.clamp(0, 100), joints: joints);
+    final progress = ((abductionAngle - 22.0) / (82.0 - 22.0)).clamp(0.0, 1.0);
+    final isAtPeak = abductionAngle >= 68.0;
+    final isAtStart = abductionAngle <= 38.0;
+
+    final issues = <JointFeedback>[];
+    final problemJoints = <PoseLandmarkType>{};
+    FormSeverity maxSev = FormSeverity.good;
+    String primaryFeedback = '';
+    String? primaryTip;
+
+    if (abductionAngle > 108) {
+      maxSev = FormSeverity.medium;
+      problemJoints.add(shType);
+      issues.add(JointFeedback(
+        joint: 'Shoulder Elevation',
+        issue: 'Raising arms too high above shoulders (${abductionAngle.round()}°)',
+        angle: abductionAngle,
+        idealAngle: 85,
+      ));
+      primaryFeedback = 'Stop at Shoulder Height (~85°) to Isolate Delts';
+      primaryTip = 'Lifting above 95° shifts tension onto upper traps';
+    } else if (elbowAngle < 115 && abductionAngle > 45) {
+      maxSev = FormSeverity.low;
+      problemJoints.add(elType);
+      issues.add(JointFeedback(
+        joint: 'Elbow Bend',
+        issue: 'Elbows bent too much (${elbowAngle.round()}°)',
+        angle: elbowAngle,
+        idealAngle: 155,
+      ));
+      primaryFeedback = 'Keep Arms Longer — Only a Slight Bend in Elbows';
+      primaryTip = 'Lead the raise with your elbows, not your wrists';
     }
 
-    score -= _anglePenalty(sitAngle, 90, maxPenalty: 8);
-    return PostureResult.good('Keep core engaged (${sitAngle.round()}°)',
-        angle: sitAngle, formScore: score.clamp(0, 100), joints: joints);
+    String phaseLabel;
+    if (isAtPeak) {
+      phaseLabel = 'SHOULDER HEIGHT • LOWER SLOWLY';
+      if (primaryFeedback.isEmpty) {
+        primaryFeedback = '🔥 Great Lateral Raise (${abductionAngle.round()}°) — Lower Smoothly';
+        primaryTip = 'Control the weight down to your sides';
+      }
+    } else if (isAtStart) {
+      phaseLabel = 'READY • RAISE ARMS OUT';
+      if (primaryFeedback.isEmpty) {
+        primaryFeedback = 'Arms Set (${abductionAngle.round()}°) — Raise to Shoulder Level';
+        primaryTip = 'Sweep arms out to a T-shape with shoulders relaxed';
+      }
+    } else {
+      phaseLabel = 'RAISING (${(progress * 100).round()}%)';
+      if (primaryFeedback.isEmpty) {
+        primaryFeedback = 'Raise Slightly Higher to 80° (${abductionAngle.round()}°)';
+        primaryTip = 'Keep traps relaxed and lead with your elbows';
+      }
+    }
+
+    return PostureResult(
+      isCorrect: maxSev == FormSeverity.good,
+      feedback: primaryFeedback,
+      tip: primaryTip,
+      primaryAngle: abductionAngle,
+      primaryJoint: shType,
+      severity: maxSev,
+      problemJoints: problemJoints,
+      formScore: _scoreFromIssues(issues, maxSev),
+      jointBreakdown: issues,
+      phaseProgress: progress,
+      repPhaseLabel: phaseLabel,
+      isAtPeak: isAtPeak,
+      isAtStart: isAtStart,
+    );
   }
 
-  // ════════════════════════════════════════════════
-  //  PULL-UP — Lat engagement + ROM
-  // ════════════════════════════════════════════════
-  static PostureResult _pullUp(Pose pose) {
-    final lm = pose.landmarks;
-    final shoulder = lm[PoseLandmarkType.leftShoulder] ?? lm[PoseLandmarkType.rightShoulder];
-    final elbow = lm[PoseLandmarkType.leftElbow] ?? lm[PoseLandmarkType.rightElbow];
-    final wrist = lm[PoseLandmarkType.leftWrist] ?? lm[PoseLandmarkType.rightWrist];
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 10. SIT-UP — Abdominal crunch/flexion (Shoulder–Hip–Knee angle)
+  // ═══════════════════════════════════════════════════════════════════════════
+  static PostureResult _sitUp(Map<PoseLandmarkType, PoseLandmark> lm) {
+    final useLeft = _preferLeftSide(
+      lm,
+      const [
+        PoseLandmarkType.leftShoulder,
+        PoseLandmarkType.leftHip,
+        PoseLandmarkType.leftKnee,
+      ],
+      const [
+        PoseLandmarkType.rightShoulder,
+        PoseLandmarkType.rightHip,
+        PoseLandmarkType.rightKnee,
+      ],
+    );
 
-    if (!_reliable(shoulder) || !_reliable(elbow) || !_reliable(wrist)) {
+    final shType =
+        useLeft ? PoseLandmarkType.leftShoulder : PoseLandmarkType.rightShoulder;
+    final hipType =
+        useLeft ? PoseLandmarkType.leftHip : PoseLandmarkType.rightHip;
+    final kneeType =
+        useLeft ? PoseLandmarkType.leftKnee : PoseLandmarkType.rightKnee;
+
+    final sh = lm[shType];
+    final hip = lm[hipType];
+    final knee = lm[kneeType];
+
+    if (!_reliable(sh) || !_reliable(hip) || !_reliable(knee)) {
       return const PostureResult(
         isCorrect: false,
-        feedback: 'Full upper body must be visible on pull-up bar',
+        feedback: 'Place phone to your side at floor level',
+        tip: 'Keep shoulders, hips, and bent knees in camera view',
         severity: FormSeverity.low,
+        repPhaseLabel: 'STEP IN FRAME',
       );
     }
 
-    final pullAngle = angle(shoulder!, elbow!, wrist!);
-    final joints = <JointFeedback>[];
-    double score = 100.0;
+    final hipAngle = angle(sh!, hip!, knee!);
+    final progress = ((135.0 - hipAngle) / (135.0 - 72.0)).clamp(0.0, 1.0);
+    final isAtPeak = hipAngle <= 85.0;
+    final isAtStart = hipAngle >= 118.0;
 
-    if (pullAngle < 70) {
-      score += 5;
-      return PostureResult.good('Chin over bar ✓ Lower with control',
-          angle: pullAngle, formScore: score.clamp(0, 100), joints: joints);
-    }
-    if (pullAngle > 155) {
-      return PostureResult.good('Dead hang ✓ Engage lats and pull up!',
-          angle: pullAngle, formScore: score.clamp(0, 100), joints: joints);
+    String phaseLabel;
+    String primaryFeedback;
+    String primaryTip;
+
+    if (isAtPeak) {
+      phaseLabel = 'TOP CRUNCH • LOWER WITH CONTROL';
+      primaryFeedback = '🔥 Full Crunch (${hipAngle.round()}°) — Lower Back Down';
+      primaryTip = 'Unroll your spine smoothly to the mat';
+    } else if (isAtStart) {
+      phaseLabel = 'READY • CURL UP';
+      primaryFeedback = 'Engage Core — Curl Torso Up Toward Knees';
+      primaryTip = 'Exhale as you lift your shoulder blades off the floor';
+    } else {
+      phaseLabel = 'CRUNCHING (${(progress * 100).round()}%)';
+      primaryFeedback = 'Curl Up Slightly More (${hipAngle.round()}° → 80°)';
+      primaryTip = 'Keep chin neutral — avoid pulling on your neck';
     }
 
-    score -= _anglePenalty(pullAngle, 90, maxPenalty: 10);
-    return PostureResult.good('Strong pull form ✓ (${pullAngle.round()}°)',
-        angle: pullAngle, formScore: score.clamp(0, 100), joints: joints);
+    return PostureResult(
+      isCorrect: true,
+      feedback: primaryFeedback,
+      tip: primaryTip,
+      primaryAngle: hipAngle,
+      primaryJoint: hipType,
+      severity: FormSeverity.good,
+      formScore: 93.0,
+      phaseProgress: progress,
+      repPhaseLabel: phaseLabel,
+      isAtPeak: isAtPeak,
+      isAtStart: isAtStart,
+    );
   }
 }

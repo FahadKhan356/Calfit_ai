@@ -1,9 +1,6 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math';
-import 'dart:ui';
 import 'package:camera/camera.dart';
-import '../../../core/services/local_notification_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +8,7 @@ import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vibration/vibration.dart';
 
+import '../../../core/services/local_notification_service.dart';
 import '../models/exercise_model.dart';
 import '../models/posture_result.dart';
 import '../painters/skeleton_painter.dart';
@@ -32,8 +30,8 @@ class LivePostureScreen extends StatefulWidget {
 
 class _LivePostureScreenState extends State<LivePostureScreen> {
   CameraController? _cameraCtrl;
-  
-  // Trick 3: Stream mode for continuous 30fps real-time BlazePose tracking
+
+  // Real-time stream mode BlazePose detector
   final _detector = PoseDetector(
     options: PoseDetectorOptions(
       mode: PoseDetectionMode.stream,
@@ -41,43 +39,59 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
     ),
   );
 
-  // Velocity-adaptive EMA Joint Smoother — outlier rejection + per-landmark alpha
+  // Pixel-calibrated velocity-adaptive EMA joint smoother
   final _smoother = PoseSmoother();
 
   bool _isDetecting = false;
   Pose? _currentPose;
   PostureResult _result = const PostureResult(
     isCorrect: true,
-    feedback: 'Get in frame to start form check...',
+    feedback: 'Step into camera view to begin...',
+    repPhaseLabel: 'READY',
   );
 
-  // Rep counting state
-  int _repCount = 0;
+  // Customizable targets (seeded from widget.exercise)
+  late int _targetSets;
+  late int _targetReps;
+  late int _targetHoldSeconds;
+  late int _restDurationSeconds;
+
+  // Rep & Set state machine
+  int _repCount = 0; // Current set reps (or current set hold seconds for Plank)
   int _setCount = 1;
-  int _totalRepsCompleted = 0;
-  bool _isDown = false;
+  int _completedSetsCount = 0;
+  int _totalRepsCompleted = 0; // Total reps across all sets (or total hold seconds)
+  bool _isPeakReached = false;
+  int _peakFrameStreak = 0;
+  DateTime _lastRepTime = DateTime.fromMillisecondsSinceEpoch(0);
+
+  // Rest timer between sets
+  bool _isResting = false;
+  int _restSecondsRemaining = 0;
+
   double _liveBurnedKcal = 0.0;
   bool _sessionSaved = false;
   double _userWeight = 70.0;
-  int get _completedSets => _totalRepsCompleted > 0
-      ? (_setCount > 1 ? _setCount - 1 : 1)
-      : (_seconds > 10 ? 1 : 0);
 
-  // Per-rep tracking: store snapshot of each rep's form score
+  int get _effectiveCompletedSets {
+    if (_completedSetsCount > 0) return _completedSetsCount;
+    if (_totalRepsCompleted > 0 || _seconds > 10) return 1;
+    return 0;
+  }
+
+  // Per-rep form quality history
   final List<RepSnapshot> _repHistory = [];
   double? _lastRepScore;
   String? _lastRepGrade;
-  // Running score accumulator during a rep (average multiple frames)
   final List<double> _repScoreBuffer = [];
 
-  // AI Rep Breakdown Panel visibility
   bool _showAiPanel = false;
 
   // Session timer
   int _seconds = 0;
   bool _timerRunning = false;
 
-  // Camera image dimensions and rotation for painter
+  // Camera image metadata for coordinate translation
   Size _imageSize = Size.zero;
   InputImageRotation _imageRotation = InputImageRotation.rotation90deg;
   bool _isFrontCamera = true;
@@ -86,6 +100,10 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
   @override
   void initState() {
     super.initState();
+    _targetSets = widget.exercise.targetSets;
+    _targetReps = widget.exercise.targetReps;
+    _targetHoldSeconds = widget.exercise.targetHoldSeconds;
+    _restDurationSeconds = widget.exercise.defaultRestSeconds;
     PostureAudioService.init();
     _initCamera();
   }
@@ -95,7 +113,6 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
       final cameras = await availableCameras();
       if (cameras.isEmpty) return;
 
-      // Prefer front camera for interactive visual feedback
       final camera = cameras.firstWhere(
         (c) => c.lensDirection == CameraLensDirection.front,
         orElse: () => cameras.first,
@@ -113,10 +130,10 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
 
       await _cameraCtrl!.initialize();
 
-      // Problem 1 Fix: Capture rotation from sensor instead of hardcoding
       _imageRotation = InputImageRotationValue.fromRawValue(
-        camera.sensorOrientation,
-      ) ?? InputImageRotation.rotation90deg;
+            camera.sensorOrientation,
+          ) ??
+          InputImageRotation.rotation90deg;
 
       final previewSize = _cameraCtrl!.value.previewSize;
       if (previewSize != null) {
@@ -137,7 +154,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
       sets: _setCount,
       reps: _totalRepsCompleted,
       durationSeconds: _seconds,
-      userWeightKg: 70.0,
+      userWeightKg: _userWeight,
     );
   }
 
@@ -146,8 +163,38 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
     Future.doWhile(() async {
       await Future.delayed(const Duration(seconds: 1));
       if (!mounted || !_timerRunning) return false;
+
       setState(() {
         _seconds++;
+
+        // Handle between-set rest countdown
+        if (_isResting) {
+          if (_restSecondsRemaining > 1) {
+            _restSecondsRemaining--;
+            if (_restSecondsRemaining == 3) {
+              PostureAudioService.speak('Get ready for Set $_setCount');
+            }
+          } else {
+            _isResting = false;
+            _restSecondsRemaining = 0;
+            HapticFeedback.mediumImpact();
+            PostureAudioService.speak('Start Set $_setCount!');
+          }
+        } else if (!widget.exercise.hasReps) {
+          // Isometric hold exercise (Plank): count hold seconds when posture is valid
+          if (_currentPose != null && _result.isAtPeak) {
+            _repCount++;
+            _totalRepsCompleted++;
+            if (_result.formScore != null) {
+              _lastRepScore = _result.formScore;
+              _lastRepGrade = _result.formGrade;
+            }
+            if (_repCount >= _targetHoldSeconds) {
+              _onSetCompleted();
+            }
+          }
+        }
+
         _recalculateLiveBurn();
       });
       return true;
@@ -181,14 +228,16 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
 
       if (poses.isEmpty) {
         _smoother.reset();
-        _repScoreBuffer.clear();
+        _peakFrameStreak = 0;
         if (_currentPose != null) {
           setState(() {
             _currentPose = null;
             _result = const PostureResult(
               isCorrect: false,
               feedback: 'Step into camera view',
+              tip: 'Make sure your body is clearly visible in frame',
               severity: FormSeverity.low,
+              repPhaseLabel: 'NO POSE DETECTED',
             );
           });
         }
@@ -196,23 +245,28 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
         return;
       }
 
-      // Velocity-adaptive smoothed landmarks
+      // Smooth joint coordinates in pixel space
       final smoothedPose = _smoother.smooth(poses.first);
       final result = PoseAnalyzer.analyze(widget.exercise.type, smoothedPose);
 
-      // Accumulate form scores into buffer during the rep
-      if (result.formScore != null && _isDown) {
-        _repScoreBuffer.add(result.formScore!);
+      if (!_isResting && widget.exercise.hasReps) {
+        // Buffer form scores while actively in a rep
+        if (result.formScore != null &&
+            (_isPeakReached || result.phaseProgress > 0.35)) {
+          _repScoreBuffer.add(result.formScore!);
+        }
+        _evaluateRepStateMachine(result);
       }
 
-      _countRep(smoothedPose, result);
-
-      // Voice coaching with intelligent throttling
-      if (result.isInjuryRisk) {
-        PostureAudioService.speak(result.feedback, isUrgent: true);
-        _triggerVibration();
-      } else if (!result.isCorrect) {
-        PostureAudioService.speak(result.feedback);
+      // Intelligent audio & haptic coaching
+      if (!_isResting) {
+        if (result.isInjuryRisk) {
+          PostureAudioService.speak(result.feedback, isUrgent: true);
+          _triggerVibration();
+        } else if (!result.isCorrect &&
+            result.repPhaseLabel != 'STEP IN FRAME') {
+          PostureAudioService.speak(result.feedback);
+        }
       }
 
       setState(() {
@@ -226,12 +280,38 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
     }
   }
 
+  /// Hysteresis + debounce rep state machine powered by PoseAnalyzer's
+  /// exercise-specific `isAtPeak` and `isAtStart` signals.
+  void _evaluateRepStateMachine(PostureResult result) {
+    if (result.repPhaseLabel == 'STEP IN FRAME') return;
+
+    if (result.isAtPeak) {
+      _peakFrameStreak++;
+      // Require 2 consecutive frames in target peak zone to prevent noise spikes
+      if (_peakFrameStreak >= 2 && !_isPeakReached) {
+        _isPeakReached = true;
+        HapticFeedback.selectionClick();
+      }
+    } else {
+      _peakFrameStreak = 0;
+    }
+
+    // Complete rep when user returns to starting/lockout zone after reaching peak
+    if (_isPeakReached && result.isAtStart) {
+      final now = DateTime.now();
+      // Minimum 650ms debounce between reps to prevent double counting
+      if (now.difference(_lastRepTime).inMilliseconds >= 650) {
+        _lastRepTime = now;
+        _onRepCompleted(result);
+      }
+    }
+  }
 
   Future<void> _triggerVibration() async {
     try {
       final hasVibrator = await Vibration.hasVibrator();
       if (hasVibrator == true) {
-        await Vibration.vibrate(duration: 350, amplitude: 255);
+        await Vibration.vibrate(duration: 300, amplitude: 255);
       } else {
         await HapticFeedback.heavyImpact();
       }
@@ -241,26 +321,30 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
   }
 
   void _onRepCompleted(PostureResult result) {
-    _isDown = false;
+    _isPeakReached = false;
+    _peakFrameStreak = 0;
     _repCount++;
     _totalRepsCompleted++;
     _recalculateLiveBurn();
 
     final double score;
     if (_repScoreBuffer.isNotEmpty) {
-      score = _repScoreBuffer.reduce((a, b) => a + b) / _repScoreBuffer.length;
+      score =
+          _repScoreBuffer.reduce((a, b) => a + b) / _repScoreBuffer.length;
       _repScoreBuffer.clear();
     } else {
-      score = result.formScore ?? 85.0;
+      score = result.formScore ?? 90.0;
     }
 
     final grade = score >= 90
-        ? 'A'
-        : score >= 80
-            ? 'B'
-            : score >= 70
-                ? 'C'
-                : 'D';
+        ? 'A+'
+        : score >= 82
+            ? 'A'
+            : score >= 72
+                ? 'B'
+                : score >= 60
+                    ? 'C'
+                    : 'D';
 
     _lastRepScore = score;
     _lastRepGrade = grade;
@@ -278,172 +362,209 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
 
     HapticFeedback.mediumImpact();
     PostureAudioService.speakRep(_repCount);
-    _checkSetComplete();
-  }
 
-  // ── Joint Angle Transition Rep Counter ────────────────────────────────────
-  void _countRep(Pose pose, PostureResult result) {
-    final lm = pose.landmarks;
-
-    switch (widget.exercise.type) {
-      case ExerciseType.squat:
-      case ExerciseType.lunge:
-        final hip = lm[PoseLandmarkType.leftHip] ?? lm[PoseLandmarkType.rightHip];
-        final knee = lm[PoseLandmarkType.leftKnee] ?? lm[PoseLandmarkType.rightKnee];
-        final ankle = lm[PoseLandmarkType.leftAnkle] ?? lm[PoseLandmarkType.rightAnkle];
-        if (hip == null || knee == null || ankle == null) break;
-        if (hip.likelihood < 0.30 || knee.likelihood < 0.30 || ankle.likelihood < 0.30) break;
-
-        final a = PoseAnalyzer.angle(hip, knee, ankle);
-        // Squat down threshold (< 100°)
-        if (a < 100 && !_isDown) {
-          _isDown = true;
-        }
-        // Stand back up threshold (> 155°)
-        if (a > 155 && _isDown) {
-          _onRepCompleted(result);
-        }
-        break;
-
-      case ExerciseType.pushUp:
-        final sh = lm[PoseLandmarkType.leftShoulder] ?? lm[PoseLandmarkType.rightShoulder];
-        final el = lm[PoseLandmarkType.leftElbow] ?? lm[PoseLandmarkType.rightElbow];
-        final wr = lm[PoseLandmarkType.leftWrist] ?? lm[PoseLandmarkType.rightWrist];
-        if (sh == null || el == null || wr == null) break;
-        if (sh.likelihood < 0.30 || el.likelihood < 0.30 || wr.likelihood < 0.30) break;
-
-        final a = PoseAnalyzer.angle(sh, el, wr);
-        // Push-up bottom (< 90°)
-        if (a < 90 && !_isDown) {
-          _isDown = true;
-        }
-        // Push-up top lockout (> 155°)
-        if (a > 155 && _isDown) {
-          _onRepCompleted(result);
-        }
-        break;
-
-      case ExerciseType.bicepCurl:
-        final lSh = lm[PoseLandmarkType.leftShoulder];
-        final lEl = lm[PoseLandmarkType.leftElbow];
-        final lWr = lm[PoseLandmarkType.leftWrist];
-
-        final rSh = lm[PoseLandmarkType.rightShoulder];
-        final rEl = lm[PoseLandmarkType.rightElbow];
-        final rWr = lm[PoseLandmarkType.rightWrist];
-
-        final hasRight = rSh != null && rEl != null && rWr != null &&
-            rSh.likelihood > 0.28 && rEl.likelihood > 0.28 && rWr.likelihood > 0.28;
-        final hasLeft = lSh != null && lEl != null && lWr != null &&
-            lSh.likelihood > 0.28 && lEl.likelihood > 0.28 && lWr.likelihood > 0.28;
-
-        if (!hasRight && !hasLeft) break;
-
-        final double? rAngle = hasRight ? PoseAnalyzer.angle(rSh, rEl, rWr) : null;
-        final double? lAngle = hasLeft ? PoseAnalyzer.angle(lSh, lEl, lWr) : null;
-
-        // Active arm: whichever is flexing / smaller angle
-        final double a = (rAngle != null && lAngle != null)
-            ? min(rAngle, lAngle)
-            : (rAngle ?? lAngle!);
-
-        // Bicep peak curl contraction (< 80°)
-        if (a < 80 && !_isDown) {
-          _isDown = true;
-        }
-        // Full extension at bottom (> 130°)
-        if (a > 130 && _isDown) {
-          _onRepCompleted(result);
-        }
-        break;
-
-      case ExerciseType.shoulderPress:
-      case ExerciseType.lateralRaise:
-        final sh = lm[PoseLandmarkType.leftShoulder] ?? lm[PoseLandmarkType.rightShoulder];
-        final el = lm[PoseLandmarkType.leftElbow] ?? lm[PoseLandmarkType.rightElbow];
-        final wr = lm[PoseLandmarkType.leftWrist] ?? lm[PoseLandmarkType.rightWrist];
-        if (sh == null || el == null || wr == null) break;
-        if (sh.likelihood < 0.30 || el.likelihood < 0.30 || wr.likelihood < 0.30) break;
-
-        final a = PoseAnalyzer.angle(sh, el, wr);
-        if (a < 75 && !_isDown) {
-          _isDown = true;
-        }
-        if (a > 150 && _isDown) {
-          _onRepCompleted(result);
-        }
-        break;
-
-      case ExerciseType.sitUp:
-        final sh = lm[PoseLandmarkType.leftShoulder] ?? lm[PoseLandmarkType.rightShoulder];
-        final hp = lm[PoseLandmarkType.leftHip] ?? lm[PoseLandmarkType.rightHip];
-        final kn = lm[PoseLandmarkType.leftKnee] ?? lm[PoseLandmarkType.rightKnee];
-        if (sh == null || hp == null || kn == null) break;
-        if (sh.likelihood < 0.30 || hp.likelihood < 0.30 || kn.likelihood < 0.30) break;
-
-        final a = PoseAnalyzer.angle(sh, hp, kn);
-        if (a < 80 && !_isDown) {
-          _isDown = true;
-        }
-        if (a > 130 && _isDown) {
-          _onRepCompleted(result);
-        }
-        break;
-
-      case ExerciseType.deadlift:
-        final sh = lm[PoseLandmarkType.leftShoulder] ?? lm[PoseLandmarkType.rightShoulder];
-        final hp = lm[PoseLandmarkType.leftHip] ?? lm[PoseLandmarkType.rightHip];
-        final kn = lm[PoseLandmarkType.leftKnee] ?? lm[PoseLandmarkType.rightKnee];
-        if (sh == null || hp == null || kn == null) break;
-        if (sh.likelihood < 0.30 || hp.likelihood < 0.30 || kn.likelihood < 0.30) break;
-
-        final a = PoseAnalyzer.angle(sh, hp, kn);
-        if (a < 120 && !_isDown) {
-          _isDown = true;
-        }
-        if (a > 165 && _isDown) {
-          _onRepCompleted(result);
-        }
-        break;
-
-      case ExerciseType.pullUp:
-        final sh = lm[PoseLandmarkType.leftShoulder] ?? lm[PoseLandmarkType.rightShoulder];
-        final el = lm[PoseLandmarkType.leftElbow] ?? lm[PoseLandmarkType.rightElbow];
-        final wr = lm[PoseLandmarkType.leftWrist] ?? lm[PoseLandmarkType.rightWrist];
-        if (sh == null || el == null || wr == null) break;
-        if (sh.likelihood < 0.30 || el.likelihood < 0.30 || wr.likelihood < 0.30) break;
-
-        final a = PoseAnalyzer.angle(sh, el, wr);
-        if (a < 75 && !_isDown) {
-          _isDown = true;
-        }
-        if (a > 150 && _isDown) {
-          _onRepCompleted(result);
-        }
-        break;
-
-      default:
-        break;
+    if (_repCount >= _targetReps) {
+      _onSetCompleted();
     }
   }
 
-  void _checkSetComplete() {
-    if (widget.exercise.hasReps && _repCount >= widget.exercise.targetReps) {
-      PostureAudioService.speak('Set $_setCount complete! Outstanding work, take a short rest.');
+  void _onSetCompleted() {
+    _completedSetsCount++;
+    HapticFeedback.heavyImpact();
+
+    if (_setCount < _targetSets) {
+      final finishedSet = _setCount;
       _setCount++;
       _repCount = 0;
+      _isPeakReached = false;
+      _peakFrameStreak = 0;
+      _isResting = true;
+      _restSecondsRemaining = _restDurationSeconds;
+      PostureAudioService.speak(
+        'Set $finishedSet complete! Great job. Rest for $_restDurationSeconds seconds.',
+      );
+    } else {
+      // Final target set completed!
+      _repCount = widget.exercise.hasReps ? _targetReps : _targetHoldSeconds;
+      PostureAudioService.speak(
+        'All $_targetSets sets complete! Outstanding workout!',
+      );
+      Future.delayed(const Duration(milliseconds: 500), () {
+        if (mounted) _showSummary();
+      });
     }
+  }
+
+  void _manualAddRep() {
+    if (_isResting) return;
+    HapticFeedback.lightImpact();
+    if (widget.exercise.hasReps) {
+      _onRepCompleted(_result);
+    } else {
+      setState(() {
+        _repCount = (_repCount + 5).clamp(0, _targetHoldSeconds);
+        _totalRepsCompleted += 5;
+        if (_repCount >= _targetHoldSeconds) {
+          _onSetCompleted();
+        }
+      });
+    }
+  }
+
+  void _showTargetCustomizerSheet() {
+    int tempSets = _targetSets;
+    int tempReps = widget.exercise.hasReps ? _targetReps : _targetHoldSeconds;
+    int tempRest = _restDurationSeconds;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          return Container(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+            decoration: const BoxDecoration(
+              color: Color(0xFF141629),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.white24,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Text(
+                      widget.exercise.emoji,
+                      style: const TextStyle(fontSize: 24),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '${widget.exercise.name} Targets',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+
+                // Target Sets
+                _TargetStepperRow(
+                  label: 'Target Sets',
+                  subtitle: 'Total sets for this session',
+                  valueText: '$tempSets sets',
+                  onDecrement: tempSets > 1
+                      ? () => setSheetState(() => tempSets--)
+                      : null,
+                  onIncrement: tempSets < 10
+                      ? () => setSheetState(() => tempSets++)
+                      : null,
+                ),
+                const SizedBox(height: 12),
+
+                // Target Reps or Hold Seconds
+                _TargetStepperRow(
+                  label: widget.exercise.hasReps
+                      ? 'Target Reps per Set'
+                      : 'Target Hold per Set',
+                  subtitle: widget.exercise.hasReps
+                      ? 'Auto-advances set on completion'
+                      : 'Active plank hold duration',
+                  valueText: widget.exercise.hasReps
+                      ? '$tempReps reps'
+                      : '${tempReps}s',
+                  onDecrement: tempReps > (widget.exercise.hasReps ? 3 : 10)
+                      ? () => setSheetState(
+                            () => tempReps -=
+                                widget.exercise.hasReps ? 1 : 5,
+                          )
+                      : null,
+                  onIncrement: tempReps < (widget.exercise.hasReps ? 50 : 180)
+                      ? () => setSheetState(
+                            () => tempReps +=
+                                widget.exercise.hasReps ? 1 : 5,
+                          )
+                      : null,
+                ),
+                const SizedBox(height: 12),
+
+                // Rest Timer
+                _TargetStepperRow(
+                  label: 'Rest Between Sets',
+                  subtitle: 'Recovery countdown timer',
+                  valueText: '${tempRest}s',
+                  onDecrement: tempRest > 10
+                      ? () => setSheetState(() => tempRest -= 5)
+                      : null,
+                  onIncrement: tempRest < 180
+                      ? () => setSheetState(() => tempRest += 5)
+                      : null,
+                ),
+
+                const SizedBox(height: 22),
+
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      setState(() {
+                        _targetSets = tempSets;
+                        if (widget.exercise.hasReps) {
+                          _targetReps = tempReps;
+                        } else {
+                          _targetHoldSeconds = tempReps;
+                        }
+                        _restDurationSeconds = tempRest;
+                      });
+                      Navigator.pop(ctx);
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF6366F1),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: const Text(
+                      'Save Workout Targets',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
   }
 
   InputImage? _buildInputImage(CameraImage image) {
     try {
       final camera = _cameraCtrl?.description;
       final sensorOrientation = camera?.sensorOrientation ?? 90;
-      final rotation = InputImageRotationValue.fromRawValue(sensorOrientation)
-          ?? _imageRotation;
+      final rotation = InputImageRotationValue.fromRawValue(sensorOrientation) ??
+          _imageRotation;
 
-      final format = InputImageFormatValue.fromRawValue(image.format.raw)
-          ?? (Platform.isIOS ? InputImageFormat.bgra8888 : InputImageFormat.nv21);
+      final format = InputImageFormatValue.fromRawValue(image.format.raw) ??
+          (Platform.isIOS ? InputImageFormat.bgra8888 : InputImageFormat.nv21);
 
       if (Platform.isIOS) {
         if (image.planes.isEmpty) return null;
@@ -483,24 +604,23 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
     }
   }
 
-  // ── Camera Positioning Guidance Helpers ───────────────────────────────────
   String get _cameraRequirementBadge {
     switch (widget.exercise.type) {
       case ExerciseType.squat:
       case ExerciseType.deadlift:
       case ExerciseType.lunge:
-        return 'SIDE VIEW REQUIRED';
+        return 'SIDE OR 45° VIEW';
       case ExerciseType.pushUp:
       case ExerciseType.plank:
       case ExerciseType.sitUp:
-        return 'FLOOR LEVEL SIDE VIEW';
+        return 'FLOOR SIDE VIEW';
       case ExerciseType.bicepCurl:
         return 'FRONT OR SIDE VIEW';
       case ExerciseType.shoulderPress:
       case ExerciseType.lateralRaise:
-        return 'FRONT VIEW REQUIRED';
+        return 'FRONT VIEW';
       case ExerciseType.pullUp:
-        return 'FULL BODY VIEW';
+        return 'FULL UPPER BODY';
     }
   }
 
@@ -508,20 +628,20 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
     switch (widget.exercise.type) {
       case ExerciseType.squat:
       case ExerciseType.deadlift:
-        return 'Place phone to your side at hip height — checks back rounding & knee depth.';
+        return 'Place phone at waist height (~6 ft away) so hips, knees & ankles are in frame.';
       case ExerciseType.pushUp:
       case ExerciseType.plank:
-        return 'Place phone at floor level to your side — checks straight spine & hip line.';
+        return 'Place phone near floor level to your side to track spine & elbow angles.';
       case ExerciseType.bicepCurl:
-        return 'Face phone (seated or standing) — keep full arm visible to check elbow swing.';
+        return 'Stand facing or angled to camera with shoulders, elbows & wrists visible.';
       case ExerciseType.shoulderPress:
       case ExerciseType.lateralRaise:
-        return 'Face camera with upper body in frame — checks lockout & lower back arch.';
+        return 'Face camera with upper body and overhead arm path clearly visible.';
       case ExerciseType.lunge:
       case ExerciseType.sitUp:
-        return 'Side view — checks 90° knee angle & abdominal flexion.';
+        return 'Side profile lets AI measure your 90° knee and hip flexion accurately.';
       case ExerciseType.pullUp:
-        return 'Facing bar — chin over bar & full dead-hang extension.';
+        return 'Keep full arms and bar in frame from dead-hang to chin-over-bar.';
     }
   }
 
@@ -547,7 +667,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
               CircularProgressIndicator(color: Color(0xFF6366F1)),
               SizedBox(height: 16),
               Text(
-                'Starting MediaPipe BlazePose Engine...',
+                'Starting AI Vision Posture Engine...',
                 style: TextStyle(color: Colors.white70, fontSize: 13),
               ),
             ],
@@ -560,8 +680,12 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
     final double previewW;
     final double previewH;
     if (previewSize != null) {
-      previewW = previewSize.width < previewSize.height ? previewSize.width : previewSize.height;
-      previewH = previewSize.width < previewSize.height ? previewSize.height : previewSize.width;
+      previewW = previewSize.width < previewSize.height
+          ? previewSize.width
+          : previewSize.height;
+      previewH = previewSize.width < previewSize.height
+          ? previewSize.height
+          : previewSize.width;
     } else {
       previewW = 720.0;
       previewH = 1280.0;
@@ -572,7 +696,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // ── Camera Feed & Skeleton Joint Overlay (Pixel-Locked) ────
+          // ── 1. Camera Feed + Real-Time Skeleton Overlay ─────────────
           FittedBox(
             fit: BoxFit.cover,
             child: SizedBox(
@@ -588,7 +712,8 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                         pose: _currentPose!,
                         absoluteImageSize: _imageSize,
                         rotation: _imageRotation,
-                        cameraDirection: _cameraCtrl!.description.lensDirection,
+                        cameraDirection:
+                            _cameraCtrl!.description.lensDirection,
                         postureResult: _result,
                       ),
                     ),
@@ -597,14 +722,14 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
             ),
           ),
 
-          // ── Top Navigation Bar ────────────────────────────────────
+          // ── 2. Top Navigation Bar ───────────────────────────────────
           Positioned(
             top: 0,
             left: 0,
             right: 0,
             child: SafeArea(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
                 child: Row(
                   children: [
                     // Back button
@@ -614,10 +739,10 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                         if (mounted) Navigator.pop(context);
                       },
                       child: Container(
-                        width: 42,
-                        height: 42,
+                        width: 40,
+                        height: 40,
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.55),
+                          color: Colors.black.withValues(alpha: 0.60),
                           shape: BoxShape.circle,
                           border: Border.all(
                             color: Colors.white.withValues(alpha: 0.15),
@@ -626,58 +751,87 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                         child: const Icon(
                           Icons.arrow_back_ios_new_rounded,
                           color: Colors.white,
-                          size: 18,
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(width: 12),
-
-                    // Exercise Title Chip
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.55),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.15),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              widget.exercise.emoji,
-                              style: const TextStyle(fontSize: 18),
-                            ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Text(
-                                widget.exercise.name,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
+                          size: 17,
                         ),
                       ),
                     ),
 
                     const SizedBox(width: 10),
 
-                    // Timer Pill
+                    // Exercise Title Chip (tap to customize sets/reps)
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: _showTargetCustomizerSheet,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.60),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.15),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Text(
+                                widget.exercise.emoji,
+                                style: const TextStyle(fontSize: 17),
+                              ),
+                              const SizedBox(width: 7),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      widget.exercise.name,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    Text(
+                                      widget.exercise.hasReps
+                                          ? '$_targetSets sets × $_targetReps reps'
+                                          : '$_targetSets sets × ${_targetHoldSeconds}s hold',
+                                      style: const TextStyle(
+                                        color: Color(0xFFA5B4FC),
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const Icon(
+                                Icons.tune_rounded,
+                                color: Colors.white70,
+                                size: 15,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(width: 8),
+
+                    // Session Timer Pill
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 8),
+                        horizontal: 11,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.55),
+                        color: Colors.black.withValues(alpha: 0.60),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
                           color: Colors.white.withValues(alpha: 0.15),
@@ -688,15 +842,15 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                         children: [
                           const Icon(
                             Icons.timer_outlined,
-                            size: 15,
+                            size: 14,
                             color: Color(0xFFFDE047),
                           ),
-                          const SizedBox(width: 5),
+                          const SizedBox(width: 4),
                           Text(
                             _timerDisplay,
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 13.5,
+                              fontSize: 13,
                               fontWeight: FontWeight.w700,
                               fontFeatures: [FontFeature.tabularFigures()],
                             ),
@@ -710,93 +864,78 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
             ),
           ),
 
-          // ── Rep & Set Counter (Floating Top Right) ────────────────
-          if (widget.exercise.hasReps)
-            Positioned(
-              top: 105,
-              right: 16,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  GestureDetector(
-                    onTap: () {
-                      if (_repHistory.isNotEmpty) {
-                        HapticFeedback.selectionClick();
-                        setState(() => _showAiPanel = !_showAiPanel);
-                      }
-                    },
-                    child: RepCounterWidget(
-                      repCount: _repCount,
-                      setCount: _setCount,
-                      targetSets: widget.exercise.targetSets,
-                      lastRepScore: _lastRepScore,
-                      lastRepGrade: _lastRepGrade,
+          // ── 3. Floating Rep / Hold & Set Counter (Top Right) ────────
+          Positioned(
+            top: 108,
+            right: 14,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                GestureDetector(
+                  onTap: _showTargetCustomizerSheet,
+                  child: RepCounterWidget(
+                    repCount: _repCount,
+                    targetReps: widget.exercise.hasReps
+                        ? _targetReps
+                        : _targetHoldSeconds,
+                    setCount: _setCount,
+                    targetSets: _targetSets,
+                    isHoldExercise: !widget.exercise.hasReps,
+                    lastRepScore: _lastRepScore,
+                    lastRepGrade: _lastRepGrade,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0F172A).withValues(alpha: 0.88),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: const Color(0xFFEF4444).withValues(alpha: 0.45),
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF161626).withValues(alpha: 0.90),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: const Color(0xFFEF4444).withValues(alpha: 0.50),
-                        width: 1,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.local_fire_department_rounded,
+                        color: Color(0xFFEF4444),
+                        size: 13,
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFFEF4444).withValues(alpha: 0.25),
-                          blurRadius: 8,
+                      const SizedBox(width: 4),
+                      Text(
+                        '${_liveBurnedKcal.toStringAsFixed(1)} kcal',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
                         ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.local_fire_department_rounded,
-                          color: Color(0xFFEF4444),
-                          size: 14,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          '${_liveBurnedKcal.toStringAsFixed(1)} kcal',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.3,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
+          ),
 
-          // ── Camera Positioning Guide Banner ───────────────────────
+          // ── 4. Camera Positioning Guide Banner (Top Left) ───────────
           if (_showGuideBanner)
             Positioned(
-              top: 105,
-              left: 16,
-              right: widget.exercise.hasReps ? 100 : 16,
+              top: 108,
+              left: 14,
+              right: 118,
               child: Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(11),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF161626).withValues(alpha: 0.94),
+                  color: const Color(0xFF0F172A).withValues(alpha: 0.90),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
                     color: const Color(0xFF6366F1).withValues(alpha: 0.45),
-                    width: 1.2,
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF6366F1).withValues(alpha: 0.25),
-                      blurRadius: 14,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -805,27 +944,36 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF6366F1).withValues(alpha: 0.25),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            _cameraRequirementBadge,
-                            style: const TextStyle(
-                              color: Color(0xFF818CF8),
-                              fontSize: 8.5,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 0.6,
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF6366F1)
+                                  .withValues(alpha: 0.25),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              _cameraRequirementBadge,
+                              style: const TextStyle(
+                                color: Color(0xFFA5B4FC),
+                                fontSize: 8.5,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.5,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ),
                         GestureDetector(
-                          onTap: () => setState(() => _showGuideBanner = false),
+                          onTap: () =>
+                              setState(() => _showGuideBanner = false),
                           child: const Icon(
                             Icons.close_rounded,
-                            size: 16,
+                            size: 15,
                             color: Colors.white54,
                           ),
                         ),
@@ -846,26 +994,151 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
               ),
             ),
 
-          // ── Live Feedback Banner (Bottom) ──────────────────────────
-          Positioned(
-            bottom: 115,
-            left: 16,
-            right: 16,
-            child: FeedbackBanner(result: _result),
-          ),
+          // ── 5. Between-Set Rest Timer Overlay ───────────────────────
+          if (_isResting)
+            Positioned(
+              left: 20,
+              right: 20,
+              bottom: 120,
+              child: Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0F172A).withValues(alpha: 0.95),
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(
+                    color: const Color(0xFF6366F1).withValues(alpha: 0.65),
+                    width: 1.5,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.45),
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF34C759).withValues(alpha: 0.20),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        'SET ${_setCount - 1} COMPLETE • REST & RECOVER',
+                        style: const TextStyle(
+                          color: Color(0xFF34C759),
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      '${_restSecondsRemaining}s',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 42,
+                        fontWeight: FontWeight.w900,
+                        height: 1.0,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Up Next: Set $_setCount of $_targetSets',
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        OutlinedButton(
+                          onPressed: () {
+                            setState(() {
+                              _restSecondsRemaining =
+                                  (_restSecondsRemaining + 15).clamp(5, 300);
+                            });
+                          },
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(color: Colors.white24),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: const Text(
+                            '+15s Rest',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        ElevatedButton.icon(
+                          onPressed: () {
+                            HapticFeedback.mediumImpact();
+                            setState(() {
+                              _isResting = false;
+                              _restSecondsRemaining = 0;
+                            });
+                            PostureAudioService.speak('Start Set $_setCount!');
+                          },
+                          icon: const Icon(
+                            Icons.play_arrow_rounded,
+                            color: Colors.white,
+                            size: 18,
+                          ),
+                          label: Text(
+                            'Start Set $_setCount',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF6366F1),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            // ── 6. Live Feedback & ROM Progress Banner (Bottom) ───────
+            Positioned(
+              bottom: 112,
+              left: 14,
+              right: 14,
+              child: FeedbackBanner(result: _result),
+            ),
 
-          // ── Bottom Action Controls ────────────────────────────────
+          // ── 7. Bottom Action Controls ───────────────────────────────
           Positioned(
             bottom: 0,
             left: 0,
             right: 0,
             child: Container(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 34),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 30),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
                     Colors.transparent,
-                    Colors.black.withValues(alpha: 0.88),
+                    Colors.black.withValues(alpha: 0.90),
                   ],
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
@@ -874,7 +1147,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
-                  // Reset Reps Button
+                  // Reset Button
                   _BottomActionBtn(
                     icon: Icons.refresh_rounded,
                     label: 'Reset',
@@ -883,8 +1156,12 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                       setState(() {
                         _repCount = 0;
                         _setCount = 1;
+                        _completedSetsCount = 0;
+                        _totalRepsCompleted = 0;
                         _seconds = 0;
-                        _isDown = false;
+                        _isPeakReached = false;
+                        _peakFrameStreak = 0;
+                        _isResting = false;
                         _repHistory.clear();
                         _lastRepScore = null;
                         _lastRepGrade = null;
@@ -892,13 +1169,21 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                     },
                   ),
 
-                  // AI Rep Breakdown Toggle Button
+                  // Manual +1 Rep / +5s Hold Assist Button
+                  _BottomActionBtn(
+                    icon: Icons.plus_one_rounded,
+                    label: widget.exercise.hasReps ? '+1 Rep' : '+5s Hold',
+                    color: const Color(0xFF34C759),
+                    onTap: _manualAddRep,
+                  ),
+
+                  // AI Rep Breakdown Button
                   _BottomActionBtn(
                     icon: Icons.auto_awesome_rounded,
-                    label: 'AI Reps',
+                    label: 'AI Form',
                     color: _repHistory.isNotEmpty
                         ? const Color(0xFF6366F1)
-                        : Colors.white30,
+                        : Colors.white54,
                     onTap: () {
                       HapticFeedback.lightImpact();
                       if (_repHistory.isNotEmpty) {
@@ -906,7 +1191,9 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                       } else {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Complete at least 1 rep to see AI Breakdown!'),
+                            content: Text(
+                              'Complete at least 1 rep to view AI joint analysis!',
+                            ),
                             duration: Duration(seconds: 2),
                             backgroundColor: Color(0xFF1E1B4B),
                           ),
@@ -915,18 +1202,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                     },
                   ),
 
-                  // End Workout Button
-                  _BottomActionBtn(
-                    icon: Icons.stop_rounded,
-                    label: 'End',
-                    color: const Color(0xFFEF4444),
-                    onTap: () {
-                      HapticFeedback.mediumImpact();
-                      _showSummary();
-                    },
-                  ),
-
-                  // Flip Camera Button (Front / Back switch)
+                  // Flip Camera Button
                   _BottomActionBtn(
                     icon: Icons.flip_camera_ios_rounded,
                     label: _isFrontCamera ? 'Front' : 'Back',
@@ -935,12 +1211,23 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                       _flipCamera();
                     },
                   ),
+
+                  // Finish Workout Button
+                  _BottomActionBtn(
+                    icon: Icons.check_rounded,
+                    label: 'Finish',
+                    color: const Color(0xFFEF4444),
+                    onTap: () {
+                      HapticFeedback.mediumImpact();
+                      _showSummary();
+                    },
+                  ),
                 ],
               ),
             ),
           ),
 
-          // ── AI Rep Breakdown Sheet Overlay ────────────────────────
+          // ── 8. AI Rep Breakdown Panel Overlay ───────────────────────
           if (_showAiPanel)
             AiRepBreakdownPanel(
               repHistory: _repHistory,
@@ -979,8 +1266,9 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
       if (!mounted) return;
 
       _imageRotation = InputImageRotationValue.fromRawValue(
-        next.sensorOrientation,
-      ) ?? InputImageRotation.rotation90deg;
+            next.sensorOrientation,
+          ) ??
+          InputImageRotation.rotation90deg;
 
       final previewSize = _cameraCtrl!.value.previewSize;
       if (previewSize != null) {
@@ -1001,7 +1289,6 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
 
     _sessionSaved = true;
 
-    // ── Get user weight from Supabase (or use default 70kg) ──────────
     double userWeight = 70.0;
     try {
       final userId = Supabase.instance.client.auth.currentUser?.id;
@@ -1012,16 +1299,16 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
             .eq('user_id', userId)
             .single();
         userWeight = (profile['weight_kg'] as num? ?? 70).toDouble();
+        _userWeight = userWeight;
       }
     } catch (_) {}
 
-    final completedSets = _totalRepsCompleted > 0
-        ? (_setCount > 1 ? _setCount - 1 : 1)
-        : (_seconds > 10 ? 1 : 0);
+    final setsToSave =
+        _effectiveCompletedSets > 0 ? _effectiveCompletedSets : 1;
 
     final caloriesBurned = CaloriesCalculator.calculate(
       exerciseName: widget.exercise.name,
-      sets: completedSets > 0 ? completedSets : 1,
+      sets: setsToSave,
       reps: _totalRepsCompleted,
       durationSeconds: _seconds,
       userWeightKg: userWeight,
@@ -1031,24 +1318,27 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
 
     await CaloriesCalculator.saveSession(
       exerciseName: widget.exercise.name,
-      sets: completedSets > 0 ? completedSets : 1,
+      sets: setsToSave,
       reps: _totalRepsCompleted,
       durationSeconds: _seconds,
       userWeightKg: userWeight,
     );
 
-    unawaited(LocalNotificationService.instance.triggerWorkoutCompletedNotification(
-      exerciseName: widget.exercise.name,
-      reps: _totalRepsCompleted,
-      sets: completedSets > 0 ? completedSets : 1,
-      caloriesBurned: caloriesBurned,
-    ));
+    unawaited(
+      LocalNotificationService.instance.triggerWorkoutCompletedNotification(
+        exerciseName: widget.exercise.name,
+        reps: _totalRepsCompleted,
+        sets: setsToSave,
+        caloriesBurned: caloriesBurned,
+      ),
+    );
 
     return caloriesBurned;
   }
 
   void _showSummary() async {
     _timerRunning = false;
+    _isResting = false;
     try {
       _cameraCtrl?.stopImageStream();
     } catch (_) {}
@@ -1056,7 +1346,6 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
 
     final caloriesBurned = await _saveWorkoutSession();
 
-    // ── Show summary bottom sheet ─────────────────────────────────────
     if (!mounted) return;
     showModalBottomSheet(
       context: context,
@@ -1088,36 +1377,51 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                 fontWeight: FontWeight.w800,
                 color: Color(0xFF14142B),
               ),
+              textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 22),
 
             Builder(
               builder: (context) {
                 final double avgFormScore = _repHistory.isNotEmpty
-                    ? (_repHistory.map((r) => r.formScore).reduce((a, b) => a + b) / _repHistory.length)
-                    : 90.0;
+                    ? (_repHistory
+                            .map((r) => r.formScore)
+                            .reduce((a, b) => a + b) /
+                        _repHistory.length)
+                    : (_lastRepScore ?? 92.0);
                 final String avgGrade = avgFormScore >= 90
-                    ? 'A'
+                    ? 'A+'
                     : avgFormScore >= 80
-                        ? 'B'
+                        ? 'A'
                         : avgFormScore >= 70
-                            ? 'C'
-                            : 'D';
+                            ? 'B'
+                            : 'C';
 
-                return Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                return Wrap(
+                  spacing: 18,
+                  runSpacing: 12,
+                  alignment: WrapAlignment.spaceEvenly,
                   children: [
                     _SummaryStat('⏱', _timerDisplay, 'Duration'),
-                    _SummaryStat('🔁', '$_totalRepsCompleted', 'Total Reps'),
-                    _SummaryStat('💪', '$_completedSets', 'Sets'),
-                    if (_repHistory.isNotEmpty)
-                      _SummaryStat('🎯', '${avgFormScore.round()}% ($avgGrade)', 'Avg Form'),
+                    _SummaryStat(
+                      '🔁',
+                      widget.exercise.hasReps
+                          ? '$_totalRepsCompleted'
+                          : '${_totalRepsCompleted}s',
+                      widget.exercise.hasReps ? 'Total Reps' : 'Total Hold',
+                    ),
+                    _SummaryStat('💪', '$_effectiveCompletedSets', 'Sets Done'),
+                    _SummaryStat(
+                      '🎯',
+                      '${avgFormScore.round()}% ($avgGrade)',
+                      'Avg Form',
+                    ),
                   ],
                 );
               },
             ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
 
             Container(
               width: double.infinity,
@@ -1135,7 +1439,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                     style: TextStyle(
                       color: Colors.white70,
                       fontSize: 11,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                       letterSpacing: 1.4,
                     ),
                   ),
@@ -1144,10 +1448,10 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                     text: TextSpan(
                       children: [
                         TextSpan(
-                          text: '${caloriesBurned.round()}',
+                          text: caloriesBurned.toStringAsFixed(1),
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 48,
+                            fontSize: 44,
                             fontWeight: FontWeight.w900,
                             height: 1,
                           ),
@@ -1157,7 +1461,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                           style: TextStyle(
                             color: Colors.white70,
                             fontSize: 18,
-                            fontWeight: FontWeight.w500,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ],
@@ -1168,7 +1472,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                     'MET ${kExerciseMET[widget.exercise.name]?.toStringAsFixed(1) ?? '4.0'} '
                     '× ${_userWeight.round()}kg × $_timerDisplay',
                     style: const TextStyle(
-                      color: Colors.white38,
+                      color: Colors.white54,
                       fontSize: 11,
                     ),
                   ),
@@ -1187,7 +1491,11 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                     Navigator.pop(context);
                     setState(() => _showAiPanel = true);
                   },
-                  icon: const Icon(Icons.auto_awesome_rounded, color: Color(0xFF5B4EE8), size: 18),
+                  icon: const Icon(
+                    Icons.auto_awesome_rounded,
+                    color: Color(0xFF5B4EE8),
+                    size: 18,
+                  ),
                   label: const Text(
                     'Review AI Rep Breakdown',
                     style: TextStyle(
@@ -1197,7 +1505,10 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                     ),
                   ),
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFF5B4EE8), width: 1.5),
+                    side: const BorderSide(
+                      color: Color(0xFF5B4EE8),
+                      width: 1.5,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
@@ -1240,6 +1551,83 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
   }
 }
 
+class _TargetStepperRow extends StatelessWidget {
+  final String label;
+  final String subtitle;
+  final String valueText;
+  final VoidCallback? onDecrement;
+  final VoidCallback? onIncrement;
+
+  const _TargetStepperRow({
+    required this.label,
+    required this.subtitle,
+    required this.valueText,
+    this.onDecrement,
+    this.onIncrement,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    color: Colors.white54,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            onPressed: onDecrement,
+            icon: Icon(
+              Icons.remove_circle_outline_rounded,
+              color: onDecrement != null ? Colors.white : Colors.white24,
+            ),
+          ),
+          Text(
+            valueText,
+            style: const TextStyle(
+              color: Color(0xFFA5B4FC),
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          IconButton(
+            onPressed: onIncrement,
+            icon: Icon(
+              Icons.add_circle_outline_rounded,
+              color: onIncrement != null ? Colors.white : Colors.white24,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _SummaryStat extends StatelessWidget {
   final String emoji;
   final String value;
@@ -1250,13 +1638,14 @@ class _SummaryStat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Text(emoji, style: const TextStyle(fontSize: 24)),
-        const SizedBox(height: 6),
+        Text(emoji, style: const TextStyle(fontSize: 22)),
+        const SizedBox(height: 5),
         Text(
           value,
           style: const TextStyle(
-            fontSize: 20,
+            fontSize: 18,
             fontWeight: FontWeight.w800,
             color: Color(0xFF14142B),
           ),
@@ -1265,7 +1654,7 @@ class _SummaryStat extends StatelessWidget {
         Text(
           label,
           style: const TextStyle(
-            fontSize: 12,
+            fontSize: 11.5,
             color: Color(0xFF8A8A9A),
             fontWeight: FontWeight.w500,
           ),
@@ -1296,10 +1685,10 @@ class _BottomActionBtn extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 54,
-            height: 54,
+            width: 48,
+            height: 48,
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.6),
+              color: Colors.black.withValues(alpha: 0.65),
               shape: BoxShape.circle,
               border: Border.all(
                 color: color.withValues(alpha: 0.45),
@@ -1307,20 +1696,20 @@ class _BottomActionBtn extends StatelessWidget {
               ),
               boxShadow: [
                 BoxShadow(
-                  color: color.withValues(alpha: 0.2),
-                  blurRadius: 10,
+                  color: color.withValues(alpha: 0.18),
+                  blurRadius: 8,
                   offset: const Offset(0, 3),
                 ),
               ],
             ),
-            child: Icon(icon, color: color, size: 24),
+            child: Icon(icon, color: color, size: 22),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 5),
           Text(
             label,
             style: TextStyle(
-              color: color.withValues(alpha: 0.85),
-              fontSize: 11.5,
+              color: color.withValues(alpha: 0.90),
+              fontSize: 11,
               fontWeight: FontWeight.w600,
             ),
           ),

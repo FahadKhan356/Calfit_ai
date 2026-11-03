@@ -54,6 +54,7 @@ import '../domain/repositories/ai_quota_repository.dart';
 import '../data/repositories/ai_quota_repository_impl.dart';
 import '../../features/ai_coach/data/services/gemini_flash_service.dart';
 import '../domain/usecases/all_usecases.dart';
+import '../services/entitlement_service.dart';
 
 final sl = GetIt.instance;
 
@@ -106,6 +107,12 @@ Future<void> initDependencies() async {
       ));
   sl.registerLazySingleton<SubscriptionRepository>(
       () => SubscriptionRepositoryImpl(sl()));
+  sl.registerLazySingleton<EntitlementService>(
+    () => EntitlementService(
+      subscriptions: sl<SubscriptionRepository>(),
+      quota: sl<AiQuotaRepository>(),
+    ),
+  );
   sl.registerLazySingleton<NotificationRepository>(
       () => NotificationRepositoryImpl(sl<SupabaseRemoteDataSource>()));
   // Gamification: the XP/badge/level rules live in the pure XpEngine, so this
@@ -181,6 +188,7 @@ Future<void> initDependencies() async {
   sl.registerFactory<SubscriptionBloc>(() => SubscriptionBloc(
         subscriptionRepository: sl(),
         aiQuotaRepository: sl(),
+        entitlementService: sl(),
       ));
   sl.registerFactory<AnalyticsBloc>(() => AnalyticsBloc(
         fetchCalendarTrackingUseCase: sl(),

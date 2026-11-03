@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import 'plan_limits.dart';
+
 /// Entity representing daily AI quotas and usage consumption.
 class UserAiLimitsEntity extends Equatable {
   const UserAiLimitsEntity({
@@ -26,7 +28,10 @@ class UserAiLimitsEntity extends Equatable {
   bool get isChatLimitReached => chatsUsedToday >= dailyChatLimit;
   bool get isScanLimitReached => scansUsedToday >= dailyScanLimit;
 
-  bool get isPremium => planType != 'free';
+  /// True when the plan has no daily cap on AI food scans (Pro).
+  bool get isScanUnlimited => dailyScanLimit >= kUnlimitedQuota;
+
+  bool get isPremium => PlanLimits.isPaid(planType);
 
   UserAiLimitsEntity copyWith({
     String? userId,
@@ -51,8 +56,8 @@ class UserAiLimitsEntity extends Equatable {
   factory UserAiLimitsEntity.freeDefault(String userId) => UserAiLimitsEntity(
         userId: userId,
         planType: 'free',
-        dailyChatLimit: 3,
-        dailyScanLimit: 2,
+        dailyChatLimit: PlanLimits.free.dailyChats,
+        dailyScanLimit: PlanLimits.free.dailyScans,
         chatsUsedToday: 0,
         scansUsedToday: 0,
         lastResetDate: DateTime.now(),

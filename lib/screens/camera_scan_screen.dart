@@ -11,7 +11,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config/routes.dart';
 import '../core/di/service_locator.dart';
+import '../core/domain/entities/user_ai_limits_entity.dart';
 import '../core/domain/repositories/ai_quota_repository.dart';
+import '../core/services/entitlement_service.dart';
 import '../core/services/home_data_refresh_notifier.dart';
 import '../features/coach/widgets/ai_quota_exceeded_dialog.dart';
 import '../services/food_scan_service.dart';
@@ -49,6 +51,12 @@ class _CameraScanScreenState extends State<CameraScanScreen>
   String _selectedMealType = 'lunch';
   Map<String, double> _editedWeights = {};
 
+  /// Today's AI-scan allowance, shown in the pill above the shutter.
+  UserAiLimitsEntity? _limits;
+
+  AiQuotaRepository? get _quotaRepo =>
+      sl.isRegistered<AiQuotaRepository>() ? sl<AiQuotaRepository>() : null;
+
   @override
   void initState() {
     super.initState();
@@ -56,36 +64,57 @@ class _CameraScanScreenState extends State<CameraScanScreen>
       vsync: this,
       duration: const Duration(milliseconds: 2200),
     )..repeat(reverse: true);
+    unawaited(_loadLimits());
+    // Re-read the allowance as soon as the user subscribes (or expires).
+    if (sl.isRegistered<EntitlementService>()) {
+      sl<EntitlementService>().addListener(_onEntitlementChanged);
+    }
   }
 
   @override
   void dispose() {
+    if (sl.isRegistered<EntitlementService>()) {
+      sl<EntitlementService>().removeListener(_onEntitlementChanged);
+    }
     _laserController.dispose();
     super.dispose();
+  }
+
+  void _onEntitlementChanged() => unawaited(_loadLimits());
+
+  Future<void> _loadLimits() async {
+    final repo = _quotaRepo;
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (repo == null || userId == null) {
+      return;
+    }
+    try {
+      final limits = await repo.getLimits(userId);
+      if (mounted) {
+        setState(() => _limits = limits);
+      }
+    } on Object catch (_) {}
   }
 
   Future<void> _pickAndScan(ImageSource source) async {
     await HapticFeedback.mediumImpact();
     final userId = Supabase.instance.client.auth.currentUser?.id ?? 'guest';
-    final quotaRepo = sl.isRegistered<AiQuotaRepository>()
-        ? sl<AiQuotaRepository>()
-        : null;
+    final quotaRepo = _quotaRepo;
 
+    // 1. Non-consuming pre-check: out of free scans -> paywall immediately,
+    //    without opening the camera first.
     if (quotaRepo != null) {
-      final quota = await quotaRepo.checkAndConsumeQuota(
-        userId: userId,
-        quotaType: 'scan',
-      );
-      if (!quota.allowed) {
+      final limits = await quotaRepo.getLimits(userId);
+      if (limits.isScanLimitReached && !limits.isScanUnlimited) {
         if (!mounted) {
           return;
         }
         await AiQuotaExceededDialog.show(
           context,
           quotaType: 'scan',
-          usedToday: quota.usedToday,
-          dailyLimit: quota.dailyLimit,
-          planType: quota.planType,
+          usedToday: limits.scansUsedToday,
+          dailyLimit: limits.dailyScanLimit,
+          planType: limits.planType,
         );
         return;
       }
@@ -97,9 +126,42 @@ class _CameraScanScreenState extends State<CameraScanScreen>
         imageQuality: 88,
         maxWidth: 1440,
       );
+      // Cancelled picker = no scan used.
       if (image == null || !mounted) {
         return;
       }
+
+      // 2. A photo was really taken: now spend one scan, atomically.
+      if (quotaRepo != null) {
+        final quota = await quotaRepo.checkAndConsumeQuota(
+          userId: userId,
+          quotaType: 'scan',
+        );
+        if (!quota.allowed) {
+          if (!mounted) {
+            return;
+          }
+          await AiQuotaExceededDialog.show(
+            context,
+            quotaType: 'scan',
+            usedToday: quota.usedToday,
+            dailyLimit: quota.dailyLimit,
+            planType: quota.planType,
+          );
+          return;
+        }
+        if (mounted) {
+          setState(() {
+            _limits = (_limits ?? UserAiLimitsEntity.freeDefault(userId))
+                .copyWith(
+              planType: quota.planType,
+              scansUsedToday: quota.usedToday,
+              dailyScanLimit: quota.dailyLimit,
+            );
+          });
+        }
+      }
+
       final file = File(image.path);
       setState(() {
         _capturedImage = file;
@@ -596,9 +658,71 @@ class _CameraScanScreenState extends State<CameraScanScreen>
         ),
       );
 
+  /// "2 of 3 free scans left today" / "PRO · Unlimited AI scans".
+  Widget _buildScanQuotaPill() {
+    final limits = _limits;
+    if (limits == null) {
+      return const SizedBox.shrink();
+    }
+    final isUnlimited = limits.isScanUnlimited;
+    final reached = !isUnlimited && limits.isScanLimitReached;
+    final label = isUnlimited
+        ? 'PRO · Unlimited AI scans'
+        : reached
+            ? 'Free scans used today · Go Pro'
+            : '${limits.scansRemaining} of ${limits.dailyScanLimit} free scans left today';
+    final accent = isUnlimited
+        ? const Color(0xFFFBBF24)
+        : reached
+            ? _kRose
+            : _kAccentCyan;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: GestureDetector(
+        onTap: isUnlimited
+            ? null
+            : () {
+                unawaited(HapticFeedback.selectionClick());
+                context.push(AppRoutes.subscription);
+              },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: accent.withValues(alpha: 0.7)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                isUnlimited
+                    ? Icons.workspace_premium_rounded
+                    : Icons.bolt_rounded,
+                color: accent,
+                size: 15,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  color: accent,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildBottomShutterDeck() => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          _buildScanQuotaPill(),
           // Guidance Pill
           ClipRRect(
             borderRadius: BorderRadius.circular(20),

@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:fitfuel_ai/core/config/routes.dart';
+import 'package:fitfuel_ai/core/domain/entities/plan_limits.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -117,7 +118,9 @@ class AiQuotaExceededDialog extends StatelessWidget {
 
               // Subtitle
               Text(
-                "You've used $usedToday of $dailyLimit free ${isChat ? 'queries' : 'scans'} today. Upgrade to Premium for up to 100 queries daily and instant 24/7 coaching.",
+                isChat
+                    ? "You've used $usedToday of $dailyLimit free queries today. Upgrade to Pro for up to ${PlanLimits.pro.dailyChats} coach chats a day."
+                    : "You've used $usedToday of $dailyLimit free AI scans today. Upgrade to Pro for unlimited AI scans and full micronutrient insights.",
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontFamily: 'Inter',
@@ -140,20 +143,22 @@ class AiQuotaExceededDialog extends StatelessWidget {
                 child: Column(
                   children: [
                     _buildTierRow(
-                      tier: 'Free Tier',
-                      details: '3 chats · 2 scans / day',
-                      isCurrent: planType == 'free',
+                      tier: 'Free',
+                      details:
+                          '${PlanLimits.free.dailyChats} chats · ${PlanLimits.free.dailyScans} scans / day',
+                      isCurrent: !PlanLimits.isPaid(planType),
                     ),
                     const Divider(height: 16, color: Color(0xFFE3DEFF)),
                     _buildTierRow(
-                      tier: r'Annual Premium ($4.99/mo)',
-                      details: '100 chats · 30 scans / day',
+                      tier: r'Pro (from $4.99/mo)',
+                      details:
+                          '${PlanLimits.pro.dailyChats} chats · Unlimited scans',
                       isHighlighted: true,
                     ),
                     const Divider(height: 16, color: Color(0xFFE3DEFF)),
                     _buildTierRow(
-                      tier: r'Lifetime Legend ($99.99)',
-                      details: '50 chats · 20 scans / day',
+                      tier: 'Pro includes',
+                      details: 'Micronutrients & more',
                     ),
                   ],
                 ),
@@ -179,7 +184,7 @@ class AiQuotaExceededDialog extends StatelessWidget {
                     shadowColor: const Color(0xFF5B4BDB).withValues(alpha: 0.4),
                   ),
                   child: const Text(
-                    'Upgrade to Unlimited Access',
+                    'Upgrade to Pro',
                     style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 15,

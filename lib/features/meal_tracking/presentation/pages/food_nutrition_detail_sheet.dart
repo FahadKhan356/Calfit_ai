@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../models/food_result.dart';
 import '../../../../shared/theme/app_theme.dart';
+import '../../../../shared/widgets/pro_gate.dart';
 import 'meal_tracking_screen.dart';
 
 /// Full interactive food nutrition detail sheet displaying macro & micro nutrition.
@@ -805,7 +806,10 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
       );
     }
 
-    return Container(
+    return ProGate(
+      title: 'Micronutrients are a Pro feature',
+      subtitle: 'Fiber, sodium, potassium, calcium, iron & vitamin C for every food.',
+      child: Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: isDark ? AppDarkColors.surfaceAlt : const Color(0xFFF6F5FA),
@@ -914,6 +918,7 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
             textSecondary: textSecondary,
           ),
         ],
+      ),
       ),
     );
   }

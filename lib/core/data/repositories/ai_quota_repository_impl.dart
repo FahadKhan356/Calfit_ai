@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../domain/entities/plan_limits.dart';
 import '../../domain/entities/user_ai_limits_entity.dart';
 import '../../domain/repositories/ai_quota_repository.dart';
 import '../models/user_ai_limits_model.dart';
@@ -150,29 +151,13 @@ class AiQuotaRepositoryImpl implements AiQuotaRepository {
     required String userId,
     required String planType,
   }) async {
-    final int chatLimit;
-    final int scanLimit;
-
-    if (planType == 'monthly' ||
-        planType == 'premium_monthly' ||
-        planType == 'annual' ||
-        planType == 'premium_yearly' ||
-        planType == 'yearly') {
-      chatLimit = 100;
-      scanLimit = 30;
-    } else if (planType == 'lifetime' || planType == 'premium_lifetime') {
-      chatLimit = 50;
-      scanLimit = 20;
-    } else {
-      chatLimit = 3;
-      scanLimit = 2;
-    }
+    final limits = PlanLimits.forPlan(planType);
 
     final current = await _getLocalLimitsOrCompute(userId);
     final updated = current.copyWith(
-      planType: planType,
-      dailyChatLimit: chatLimit,
-      dailyScanLimit: scanLimit,
+      planType: PlanLimits.isPaid(planType) ? planType : 'free',
+      dailyChatLimit: limits.dailyChats,
+      dailyScanLimit: limits.dailyScans,
     );
     await _saveLocalLimits(updated);
 

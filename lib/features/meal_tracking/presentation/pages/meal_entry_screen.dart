@@ -10,6 +10,7 @@ import '../../../../core/di/service_locator.dart';
 import '../../../../features/food_search/data/datasources/nutrition_api_datasource.dart';
 import '../../../../models/food_result.dart';
 import '../../../../shared/theme/app_theme.dart';
+import '../../../../shared/widgets/pro_gate.dart';
 
 const _purple = Color(AppColors.authPurple);
 
@@ -1337,7 +1338,11 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    Container(
+                    ProGate(
+                      title: 'Micronutrients are a Pro feature',
+                      subtitle:
+                          'Fiber, sodium, potassium, calcium, iron & vitamin C for every food.',
+                      child: Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
                         color: _surfaceAlt,
@@ -1383,6 +1388,7 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                           ),
                         ],
                       ),
+                    ),
                     ),
                     const SizedBox(height: 16),
                   ],

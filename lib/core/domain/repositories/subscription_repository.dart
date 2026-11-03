@@ -6,4 +6,8 @@ abstract class SubscriptionRepository {
   Future<SubscriptionModel> purchasePackage(
       {required String userId, required String plan});
   Future<SubscriptionModel?> restorePurchases(String userId);
+
+  /// Debug-only: expires the (mock) subscription so the free tier can be
+  /// tested. Throws in release builds.
+  Future<void> debugResetToFree(String userId);
 }

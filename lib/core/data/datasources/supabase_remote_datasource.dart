@@ -423,7 +423,10 @@ class SupabaseRemoteDataSource {
   }
 
   Future<void> saveSubscription(Map<String, dynamic> data) async {
-    await _client.from('subscriptions').upsert(data);
+    // `user_id` is UNIQUE on public.subscriptions; without onConflict the
+    // upsert targets the primary key and a repeat purchase would hit a
+    // unique-violation instead of updating the existing row.
+    await _client.from('subscriptions').upsert(data, onConflict: 'user_id');
   }
 
   // ==================== NOTIFICATIONS ====================

@@ -1,5 +1,7 @@
 import 'package:fitfuel_ai/core/constants/app_colors.dart';
+import 'package:fitfuel_ai/core/domain/entities/plan_limits.dart';
 import 'package:fitfuel_ai/features/subscription/presentation/bloc/subscription_bloc.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -22,17 +24,55 @@ class _SubscriptionScreenState extends State<SubscriptionScreen>
   late final AnimationController _animController;
   String _selectedPlan = 'premium_yearly';
 
+  /// True only after the user pressed Buy / Restore, so merely opening the
+  /// screen as an existing Pro user does not trigger the "welcome" flow.
+  bool _actionInFlight = false;
+  String _actionLabel = 'purchase';
+
+  void _onSubscriptionState(BuildContext context, SubscriptionState state) {
+    if (!_actionInFlight) {
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    if (state is SubscriptionError) {
+      _actionInFlight = false;
+      final message =
+          state.message.replaceFirst('Bad state: ', '').replaceFirst('Exception: ', '');
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text(message),
+          behavior: SnackBarBehavior.floating,
+        ));
+    } else if (state is SubscriptionStatusLoaded) {
+      _actionInFlight = false;
+      if (state.isPremium) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(const SnackBar(
+            content: Text('You are Pro now. Enjoy unlimited AI scans!'),
+            behavior: SnackBarBehavior.floating,
+          ));
+        Navigator.of(context).maybePop();
+      } else if (_actionLabel == 'restore') {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(const SnackBar(
+            content: Text('No active subscription found to restore.'),
+            behavior: SnackBarBehavior.floating,
+          ));
+      }
+    }
+  }
+
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
   Color get _bg => _isDark ? AppDarkColors.background : const Color(0xFFF7F6FB);
-  Color get _surface => _isDark ? AppDarkColors.surface : Colors.white;
   Color get _purpleSoft =>
       _isDark ? AppDarkColors.surfaceAlt : const Color(0xFFEDEBFB);
   Color get _textPrimary =>
       _isDark ? AppDarkColors.textPrimary : const Color(0xFF1E1D2A);
   Color get _textSecondary =>
       _isDark ? AppDarkColors.textSecondary : const Color(0xFF6F6C7B);
-  Color get _border =>
-      _isDark ? AppDarkColors.border : const Color(0xFFE7E3EF);
 
   @override
   void initState() {
@@ -80,7 +120,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen>
   @override
   Widget build(BuildContext context) {
     final subscriptionState = context.watch<SubscriptionBloc>().state;
-    return Scaffold(
+    return BlocListener<SubscriptionBloc, SubscriptionState>(
+      listener: _onSubscriptionState,
+      child: Scaffold(
       backgroundColor: _bg,
       body: SafeArea(
         child: Column(
@@ -217,13 +259,14 @@ class _SubscriptionScreenState extends State<SubscriptionScreen>
                       start: 0.30,
                       end: 0.46,
                       offsetY: 24,
-                      child: const Row(
+                      child: Row(
                         children: [
                           Expanded(
                             child: _BenefitCard(
                               icon: Icons.bolt_rounded,
-                              title: 'Infinite Scanning',
-                              subtitle: 'No daily limits on food lookups',
+                              title: 'Unlimited AI Scans',
+                              subtitle:
+                                  'Free plan: ${PlanLimits.free.dailyScans} meal scans a day',
                             ),
                           ),
                           SizedBox(width: 12),
@@ -231,7 +274,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen>
                             child: _BenefitCard(
                               icon: Icons.auto_awesome_rounded,
                               title: 'Pro AI Coach',
-                              subtitle: '24/7 dedicated nutrition advice',
+                              subtitle:
+                                  'Up to ${PlanLimits.pro.dailyChats} coach chats a day',
                             ),
                           ),
                         ],
@@ -242,26 +286,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen>
                       start: 0.34,
                       end: 0.50,
                       offsetY: 24,
-                      child: const Row(
-                        children: [
-                          Expanded(
-                            child: _BenefitCard(
-                              icon: Icons.bar_chart_rounded,
-                              title: 'Advanced Stats',
-                              subtitle: 'Detailed micro & macro tracking',
-                            ),
-                          ),
-                          SizedBox(width: 12),
-                          Expanded(
-                            child: _BenefitCard(
-                              icon: Icons.smartphone_outlined,
-                              title: 'Offline Mode',
-                              subtitle:
-                                  'Scan meals without an internet connection',
-                            ),
-                          ),
-                        ],
-                      ),
+                      child: const _PlanComparisonCard(),
                     ),
                     const SizedBox(height: 30),
                     _staggered(
@@ -361,6 +386,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen>
                                               'Please sign in before starting a trial.')));
                                   return;
                                 }
+                                _actionInFlight = true;
+                                _actionLabel = 'purchase';
                                 context.read<SubscriptionBloc>().add(
                                     PurchasePlanRequested(
                                         userId: userId, plan: _selectedPlan));
@@ -385,7 +412,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen>
                                               is SubscriptionStatusLoaded &&
                                           subscriptionState.isPremium
                                       ? 'Premium Active'
-                                      : 'Start 7-Day Free Trial',
+                                      : _selectedPlan == 'premium_yearly'
+                                          ? 'Start 7-Day Free Trial'
+                                          : 'Continue',
                               style: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w800,
@@ -408,11 +437,39 @@ class _SubscriptionScreenState extends State<SubscriptionScreen>
                                 final userId = Supabase
                                     .instance.client.auth.currentUser?.id;
                                 if (userId == null) return;
+                                _actionInFlight = true;
+                                _actionLabel = 'restore';
                                 context
                                     .read<SubscriptionBloc>()
                                     .add(RestorePurchasesRequested(userId));
                               },
                         child: const Text('Restore purchases'),
+                      ),
+                      if (kDebugMode &&
+                          subscriptionState is SubscriptionStatusLoaded &&
+                          subscriptionState.isPremium)
+                        TextButton(
+                          onPressed: () {
+                            final userId =
+                                Supabase.instance.client.auth.currentUser?.id;
+                            if (userId == null) return;
+                            context
+                                .read<SubscriptionBloc>()
+                                .add(DebugResetToFreeRequested(userId));
+                          },
+                          child: const Text('DEBUG: switch back to Free'),
+                        ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          'Payment is charged to your App Store / Google Play account. Subscriptions renew automatically unless cancelled at least 24 hours before the current period ends. Manage or cancel anytime in your store account settings.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            height: 1.3,
+                            color: _textSecondary,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -421,6 +478,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen>
             ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -699,6 +757,119 @@ class _PlanCard extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _PlanComparisonCard extends StatelessWidget {
+  const _PlanComparisonCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surface = isDark ? AppDarkColors.surface : Colors.white;
+    final border = isDark ? AppDarkColors.border : const Color(0xFFE7E3EF);
+    final textPrimary =
+        isDark ? AppDarkColors.textPrimary : const Color(0xFF1E1D2A);
+    final textSecondary =
+        isDark ? AppDarkColors.textSecondary : const Color(0xFF6F6C7B);
+
+    Widget row(String feature, String free, String pro, {bool last = false}) {
+      Widget cell(String value, {required bool highlight}) {
+        if (value == '✓' || value == '✕') {
+          final ok = value == '✓';
+          return Icon(
+            ok ? Icons.check_circle_rounded : Icons.remove_circle_outline,
+            size: 20,
+            color: ok
+                ? (highlight ? _purple : const Color(0xFF10B981))
+                : textSecondary.withValues(alpha: 0.6),
+          );
+        }
+        return Text(
+          value,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: highlight ? FontWeight.w800 : FontWeight.w600,
+            color: highlight ? _purple : textSecondary,
+          ),
+        );
+      }
+
+      return Container(
+        padding: const EdgeInsets.symmetric(vertical: 11),
+        decoration: BoxDecoration(
+          border: last ? null : Border(bottom: BorderSide(color: border)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              flex: 5,
+              child: Text(
+                feature,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: textPrimary,
+                ),
+              ),
+            ),
+            Expanded(flex: 3, child: Center(child: cell(free, highlight: false))),
+            Expanded(flex: 3, child: Center(child: cell(pro, highlight: true))),
+          ],
+        ),
+      );
+    }
+
+    Widget header(String text, {bool highlight = false}) => Expanded(
+          flex: 3,
+          child: Center(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.6,
+                color: highlight ? _purple : textSecondary,
+              ),
+            ),
+          ),
+        );
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 14,
+            offset: const Offset(0, 7),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const Expanded(flex: 5, child: SizedBox.shrink()),
+              header('FREE'),
+              header('PRO', highlight: true),
+            ],
+          ),
+          const SizedBox(height: 6),
+          row('AI food scans', '${PlanLimits.free.dailyScans}/day', 'Unlimited'),
+          row('AI coach chats', '${PlanLimits.free.dailyChats}/day',
+              '${PlanLimits.pro.dailyChats}/day'),
+          row('Calories, protein, carbs & fat', '✓', '✓'),
+          row('Micronutrients & minerals', '✕', '✓'),
+          row('Food search & barcode', '✓', '✓'),
+          row('AI posture coach', '✓', '✓', last: true),
+        ],
       ),
     );
   }

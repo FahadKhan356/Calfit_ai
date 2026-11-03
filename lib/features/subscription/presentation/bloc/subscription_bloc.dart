@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/domain/repositories/ai_quota_repository.dart';
 import '../../../../core/domain/repositories/subscription_repository.dart';
+import '../../../../core/services/entitlement_service.dart';
 
 // ── Events ──
 abstract class SubscriptionEvent extends Equatable {
@@ -28,6 +29,14 @@ class PurchasePlanRequested extends SubscriptionEvent {
 
 class RestorePurchasesRequested extends SubscriptionEvent {
   const RestorePurchasesRequested(this.userId);
+  final String userId;
+  @override
+  List<Object?> get props => [userId];
+}
+
+/// Debug builds only: expire the mock subscription to test the Free tier.
+class DebugResetToFreeRequested extends SubscriptionEvent {
+  const DebugResetToFreeRequested(this.userId);
   final String userId;
   @override
   List<Object?> get props => [userId];
@@ -64,24 +73,31 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
   SubscriptionBloc({
     required SubscriptionRepository subscriptionRepository,
     AiQuotaRepository? aiQuotaRepository,
+    EntitlementService? entitlementService,
   })  : _subscriptionRepository = subscriptionRepository,
         _aiQuotaRepository = aiQuotaRepository,
+        _entitlementService = entitlementService,
         super(SubscriptionInitial()) {
     on<CheckSubscriptionStatus>(_onCheckSubscriptionStatus);
     on<PurchasePlanRequested>(_onPurchasePlanRequested);
     on<RestorePurchasesRequested>(_onRestorePurchasesRequested);
+    on<DebugResetToFreeRequested>(_onDebugResetToFreeRequested);
   }
 
   final SubscriptionRepository _subscriptionRepository;
   final AiQuotaRepository? _aiQuotaRepository;
+  final EntitlementService? _entitlementService;
 
   Future<void> _onCheckSubscriptionStatus(
       CheckSubscriptionStatus event, Emitter<SubscriptionState> emit) async {
     emit(SubscriptionLoading());
     try {
-      final isPremium =
-          await _subscriptionRepository.isSubscribed(event.userId);
-      emit(SubscriptionStatusLoaded(isPremium));
+      final subscription =
+          await _subscriptionRepository.getUserSubscription(event.userId);
+      final isPremium = subscription?.isActive ?? false;
+      await _entitlementService?.applySubscription(subscription);
+      emit(SubscriptionStatusLoaded(isPremium,
+          plan: isPremium ? subscription?.plan : null));
     } catch (e) {
       emit(SubscriptionError(e.toString()));
     }
@@ -93,6 +109,7 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
     try {
       final subscription = await _subscriptionRepository.purchasePackage(
           userId: event.userId, plan: event.plan);
+      await _entitlementService?.applySubscription(subscription);
       final quotaRepo = _aiQuotaRepository;
       if (subscription.isActive && quotaRepo != null) {
         try {
@@ -115,6 +132,9 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
     try {
       final subscription =
           await _subscriptionRepository.restorePurchases(event.userId);
+      if (subscription != null) {
+        await _entitlementService?.applySubscription(subscription);
+      }
       final quotaRepo = _aiQuotaRepository;
       if ((subscription?.isActive ?? false) && quotaRepo != null) {
         try {
@@ -126,6 +146,24 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
       }
       emit(SubscriptionStatusLoaded(subscription?.isActive ?? false,
           plan: subscription?.plan));
+    } catch (e) {
+      emit(SubscriptionError(e.toString()));
+    }
+  }
+
+  Future<void> _onDebugResetToFreeRequested(DebugResetToFreeRequested event,
+      Emitter<SubscriptionState> emit) async {
+    emit(SubscriptionLoading());
+    try {
+      await _subscriptionRepository.debugResetToFree(event.userId);
+      await _entitlementService?.applySubscription(null);
+      final quotaRepo = _aiQuotaRepository;
+      if (quotaRepo != null) {
+        try {
+          await quotaRepo.syncPlanTier(userId: event.userId, planType: 'free');
+        } catch (_) {}
+      }
+      emit(const SubscriptionStatusLoaded(false));
     } catch (e) {
       emit(SubscriptionError(e.toString()));
     }

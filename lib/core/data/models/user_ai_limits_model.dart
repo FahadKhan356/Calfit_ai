@@ -1,3 +1,4 @@
+import '../../domain/entities/plan_limits.dart';
 import '../../domain/entities/user_ai_limits_entity.dart';
 
 class UserAiLimitsModel extends UserAiLimitsEntity {
@@ -28,8 +29,10 @@ class UserAiLimitsModel extends UserAiLimitsEntity {
     return UserAiLimitsModel(
       userId: json['user_id']?.toString() ?? '',
       planType: json['plan_type']?.toString() ?? 'free',
-      dailyChatLimit: toInt(json['daily_chat_limit'], 3),
-      dailyScanLimit: toInt(json['daily_scan_limit'], 2),
+      dailyChatLimit:
+          toInt(json['daily_chat_limit'], PlanLimits.free.dailyChats),
+      dailyScanLimit:
+          toInt(json['daily_scan_limit'], PlanLimits.free.dailyScans),
       chatsUsedToday: toInt(json['chats_used_today'], 0),
       scansUsedToday: toInt(json['scans_used_today'], 0),
       lastResetDate: toDate(json['last_reset_date']),

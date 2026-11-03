@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fitfuel_ai/core/domain/entities/plan_limits.dart';
 import 'package:fitfuel_ai/core/domain/entities/user_ai_limits_entity.dart';
 import 'package:fitfuel_ai/core/data/models/user_ai_limits_model.dart';
 import 'package:fitfuel_ai/core/domain/repositories/ai_coach_repository.dart';
@@ -102,19 +103,11 @@ class FakeAiQuotaRepository implements AiQuotaRepository {
     required String planType,
   }) async {
     lastSyncedPlan = planType;
-    int chatLimit = 3;
-    int scanLimit = 2;
-    if (planType.contains('lifetime')) {
-      chatLimit = 50;
-      scanLimit = 20;
-    } else if (planType.contains('month') || planType.contains('year') || planType.contains('annual')) {
-      chatLimit = 100;
-      scanLimit = 30;
-    }
+    final planLimits = PlanLimits.forPlan(planType);
     limits = limits.copyWith(
       planType: planType,
-      dailyChatLimit: chatLimit,
-      dailyScanLimit: scanLimit,
+      dailyChatLimit: planLimits.dailyChats,
+      dailyScanLimit: planLimits.dailyScans,
     );
   }
 }
@@ -152,18 +145,22 @@ class FakeSubscriptionRepository implements SubscriptionRepository {
       expiresAt: DateTime.now().add(const Duration(days: 30)),
     );
   }
+
+  @override
+  Future<void> debugResetToFree(String userId) async {}
 }
 
 void main() {
   group('UserAiLimitsEntity Unit Tests', () {
-    test('Free tier defaults: 3 chats / 2 scans per day', () {
+    test('Free tier defaults: 3 chats / 3 scans per day', () {
       final freeLimits = UserAiLimitsEntity.freeDefault('user-123');
       expect(freeLimits.dailyChatLimit, 3);
-      expect(freeLimits.dailyScanLimit, 2);
+      expect(freeLimits.dailyScanLimit, 3);
       expect(freeLimits.chatsUsedToday, 0);
       expect(freeLimits.scansUsedToday, 0);
       expect(freeLimits.chatsRemaining, 3);
-      expect(freeLimits.scansRemaining, 2);
+      expect(freeLimits.scansRemaining, 3);
+      expect(freeLimits.isScanUnlimited, false);
       expect(freeLimits.isChatLimitReached, false);
       expect(freeLimits.isScanLimitReached, false);
       expect(freeLimits.isPremium, false);
@@ -231,7 +228,7 @@ void main() {
       expect(model.userId, 'fallback-user');
       expect(model.planType, 'free');
       expect(model.dailyChatLimit, 3);
-      expect(model.dailyScanLimit, 2);
+      expect(model.dailyScanLimit, 3);
     });
   });
 
@@ -270,19 +267,52 @@ void main() {
       expect(newDayResult.usedToday, 1);
     });
 
-    test('syncPlanTier updates limits to 100/30 for annual and 50/20 for lifetime', () async {
+    test('syncPlanTier: every paid plan gets 100 chats + unlimited scans', () async {
       final repo = AiQuotaRepositoryImpl();
 
       await repo.syncPlanTier(userId: 'u1', planType: 'premium_yearly');
       final limitsYearly = await repo.getLimits('u1');
       expect(limitsYearly.dailyChatLimit, 100);
-      expect(limitsYearly.dailyScanLimit, 30);
+      expect(limitsYearly.isScanUnlimited, true);
       expect(limitsYearly.isPremium, true);
 
       await repo.syncPlanTier(userId: 'u1', planType: 'premium_lifetime');
       final limitsLifetime = await repo.getLimits('u1');
-      expect(limitsLifetime.dailyChatLimit, 50);
-      expect(limitsLifetime.dailyScanLimit, 20);
+      expect(limitsLifetime.dailyChatLimit, 100);
+      expect(limitsLifetime.isScanUnlimited, true);
+    });
+
+    test('syncPlanTier back to free restores the 3/3 daily limits', () async {
+      final repo = AiQuotaRepositoryImpl();
+
+      await repo.syncPlanTier(userId: 'u2', planType: 'premium_monthly');
+      await repo.syncPlanTier(userId: 'u2', planType: 'free');
+      final limits = await repo.getLimits('u2');
+      expect(limits.planType, 'free');
+      expect(limits.dailyChatLimit, 3);
+      expect(limits.dailyScanLimit, 3);
+      expect(limits.isPremium, false);
+    });
+
+    test('free users get exactly 3 scans a day, the 4th is blocked', () async {
+      final repo = AiQuotaRepositoryImpl();
+      for (var i = 1; i <= 3; i++) {
+        final r = await repo.checkAndConsumeQuota(userId: 'scan-user', quotaType: 'scan');
+        expect(r.allowed, true);
+        expect(r.usedToday, i);
+      }
+      final blocked = await repo.checkAndConsumeQuota(userId: 'scan-user', quotaType: 'scan');
+      expect(blocked.allowed, false);
+      expect(blocked.dailyLimit, 3);
+    });
+
+    test('pro users are never blocked from scanning', () async {
+      final repo = AiQuotaRepositoryImpl();
+      await repo.syncPlanTier(userId: 'pro-user', planType: 'premium_yearly');
+      for (var i = 0; i < 25; i++) {
+        final r = await repo.checkAndConsumeQuota(userId: 'pro-user', quotaType: 'scan');
+        expect(r.allowed, true);
+      }
     });
   });
 
@@ -409,7 +439,7 @@ void main() {
 
       expect(fakeQuota.lastSyncedPlan, 'premium_yearly');
       expect(fakeQuota.limits.dailyChatLimit, 100);
-      expect(fakeQuota.limits.dailyScanLimit, 30);
+      expect(fakeQuota.limits.isScanUnlimited, true);
 
       await bloc.close();
     });

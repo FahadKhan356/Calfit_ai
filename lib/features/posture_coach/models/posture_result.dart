@@ -55,6 +55,40 @@ class PostureResult {
     this.isAtStart = false,
   });
 
+  /// Convenience: a result with good form.
+  factory PostureResult.good(
+    String feedback, {
+    double? angle,
+    double? formScore,
+    List<JointFeedback> joints = const [],
+  }) =>
+      PostureResult(
+        isCorrect: true,
+        feedback: feedback,
+        primaryAngle: angle,
+        formScore: formScore ?? 92,
+        jointBreakdown: joints,
+      );
+
+  /// Convenience: an injury-risk result (voice + haptic alert upstream).
+  factory PostureResult.injury(
+    String feedback, {
+    String? tip,
+    double? angle,
+    Set<PoseLandmarkType> problemJoints = const {},
+    List<JointFeedback> joints = const [],
+  }) =>
+      PostureResult(
+        isCorrect: false,
+        feedback: feedback,
+        tip: tip,
+        primaryAngle: angle,
+        severity: FormSeverity.high,
+        problemJoints: problemJoints,
+        formScore: 20,
+        jointBreakdown: joints,
+      );
+
   /// Color corresponding to current form severity
   Color get feedbackColor {
     switch (severity) {

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/data/models/nutrition_food.dart';
 import '../../../../core/di/service_locator.dart';
+import '../../../../core/services/food_serving_unit_resolver.dart';
 import '../../../../features/food_search/data/datasources/nutrition_api_datasource.dart';
 import '../../../../models/food_result.dart';
 import '../../../../shared/theme/app_theme.dart';
@@ -787,8 +788,10 @@ class FoodNutritionDetailSheet extends StatefulWidget {
 }
 
 class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
-  double servingGrams = 100;
-  late final TextEditingController _gramsController;
+  late final List<FoodServingUnit> _availableUnits;
+  late FoodServingUnit _selectedUnit;
+  late double _quantity;
+  late final TextEditingController _quantityController;
   late String selectedMealType;
 
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
@@ -805,28 +808,28 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
   @override
   void initState() {
     super.initState();
-    _gramsController = TextEditingController(text: '100');
+    _availableUnits = FoodServingUnitResolver.resolve(
+      widget.food.name,
+      category: widget.food.category,
+      baseServingLabel: widget.food.servingLabel,
+    );
+    _selectedUnit = _availableUnits.first;
+    _quantity = _selectedUnit.defaultAmount;
+    _quantityController = TextEditingController(
+      text: _selectedUnit.formatAmount(_quantity),
+    );
     selectedMealType = widget.initialMealType;
   }
 
   @override
   void dispose() {
-    _gramsController.dispose();
+    _quantityController.dispose();
     super.dispose();
   }
 
-  void _setGrams(double grams) {
-    HapticFeedback.selectionClick();
-    final clamped = grams.clamp(1.0, 2000.0);
-    setState(() {
-      servingGrams = clamped;
-      _gramsController.text = clamped == clamped.roundToDouble()
-          ? clamped.round().toString()
-          : clamped.toStringAsFixed(1);
-    });
-  }
+  double get totalGrams => _quantity * _selectedUnit.gramsPerUnit;
+  double get _multiplier => totalGrams / 100.0;
 
-  double get _multiplier => servingGrams / 100.0;
   int get calories => (widget.food.caloriesPer100g * _multiplier).round();
   double get protein => double.parse(
       (widget.food.proteinPer100g * _multiplier).toStringAsFixed(1));
@@ -846,9 +849,51 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
       (widget.food.vitaminCMgPer100g * _multiplier).toStringAsFixed(1));
   int get sodium => (widget.food.sodiumMgPer100g * _multiplier).round();
 
+  void _setQuantity(double qty) {
+    HapticFeedback.selectionClick();
+    final min = _selectedUnit.id == 'g' || _selectedUnit.id == 'ml' ? 1.0 : 0.25;
+    final max = _selectedUnit.id == 'g' || _selectedUnit.id == 'ml' ? 2000.0 : 30.0;
+    final clamped = qty.clamp(min, max);
+    setState(() {
+      _quantity = clamped;
+      _quantityController.text = _selectedUnit.formatAmount(clamped);
+    });
+  }
+
+  void _onStep(double delta) {
+    _setQuantity(_quantity + delta);
+  }
+
+  void _switchUnit(FoodServingUnit newUnit) {
+    if (newUnit.id == _selectedUnit.id) return;
+    HapticFeedback.lightImpact();
+
+    // Preserve equivalent weight/volume
+    final currentTotalGrams = totalGrams;
+    double newQty = currentTotalGrams / newUnit.gramsPerUnit;
+
+    if (newUnit.id != 'g' && newUnit.id != 'ml') {
+      newQty = (newQty * 2).round() / 2.0; // round to nearest 0.5
+      if (newQty <= 0) newQty = newUnit.defaultAmount;
+    } else {
+      newQty = newQty.roundToDouble();
+      if (newQty <= 0) newQty = 100.0;
+    }
+
+    setState(() {
+      _selectedUnit = newUnit;
+      _quantity = newQty;
+      _quantityController.text = newUnit.formatAmount(newQty);
+    });
+  }
+
   void _handleLogMeal() {
+    final foodTitle = _selectedUnit.id != 'g' && _selectedUnit.id != 'ml'
+        ? '${widget.food.name} (${_selectedUnit.formatAmount(_quantity)} ${_selectedUnit.getUnitLabel(_quantity)})'
+        : widget.food.name;
+
     widget.onMealAdded(
-      widget.food.name,
+      foodTitle,
       calories,
       protein,
       carbs,
@@ -1129,20 +1174,125 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 10),
+
+                    // Unit Selector Pills (e.g. 🥚 Egg (50g) | ⚖️ Grams)
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
+                      child: Row(
+                        children: _availableUnits.map((unit) {
+                          final isSelected = unit.id == _selectedUnit.id;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: GestureDetector(
+                              onTap: () => _switchUnit(unit),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 180),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isSelected ? _purple : _surfaceAlt,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: isSelected ? _purple : _border,
+                                    width: isSelected ? 1.5 : 1.0,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      unit.icon,
+                                      style: const TextStyle(fontSize: 15),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      unit.chipTitle,
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: isSelected
+                                            ? Colors.white
+                                            : _textPrimary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
                     const SizedBox(height: 12),
+
+                    // Real-world Weight & Calorie Conversion Banner
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 9,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _purple.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: _purple.withValues(alpha: 0.18),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.tune_rounded,
+                            size: 16,
+                            color: _purple,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _selectedUnit.id != 'g' && _selectedUnit.id != 'ml'
+                                  ? '${_selectedUnit.formatAmount(_quantity)} ${_selectedUnit.getUnitLabel(_quantity)} ≈ ${totalGrams.round()}${_selectedUnit.isLiquid ? 'ml' : 'g'} • $calories kcal'
+                                  : '${totalGrams.round()}g total • $calories kcal',
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: _purple,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Interactive Step & Input Row
                     Row(
                       children: [
                         _StepButton(
-                          label: '-5g',
-                          onTap: () => _setGrams(servingGrams - 5),
+                          label: _selectedUnit.id == 'g' || _selectedUnit.id == 'ml'
+                              ? '-10'
+                              : '-1',
+                          onTap: () => _onStep(
+                            _selectedUnit.id == 'g' || _selectedUnit.id == 'ml'
+                                ? -10
+                                : -1,
+                          ),
                           surfaceAlt: _surfaceAlt,
                           border: _border,
                           textPrimary: _textPrimary,
                         ),
                         const SizedBox(width: 8),
                         _StepButton(
-                          label: '-1g',
-                          onTap: () => _setGrams(servingGrams - 1),
+                          label: _selectedUnit.id == 'g' || _selectedUnit.id == 'ml'
+                              ? '-1'
+                              : '-0.5',
+                          onTap: () => _onStep(
+                            _selectedUnit.id == 'g' || _selectedUnit.id == 'ml'
+                                ? -1
+                                : -0.5,
+                          ),
                           surfaceAlt: _surfaceAlt,
                           border: _border,
                           textPrimary: _textPrimary,
@@ -1151,8 +1301,7 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                         Expanded(
                           child: Container(
                             height: 48,
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 12),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
                             decoration: BoxDecoration(
                               color: _surface,
                               borderRadius: BorderRadius.circular(12),
@@ -1163,7 +1312,7 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                               children: [
                                 Expanded(
                                   child: TextField(
-                                    controller: _gramsController,
+                                    controller: _quantityController,
                                     keyboardType:
                                         const TextInputType.numberWithOptions(
                                       decimal: true,
@@ -1183,17 +1332,17 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                                       final parsed = double.tryParse(val);
                                       if (parsed != null && parsed > 0) {
                                         setState(() {
-                                          servingGrams =
-                                              parsed.clamp(1.0, 2000.0);
+                                          _quantity = parsed.clamp(0.1, 2000.0);
                                         });
                                       }
                                     },
                                   ),
                                 ),
-                                const Text(
-                                  'g',
-                                  style: TextStyle(
-                                    fontSize: 15,
+                                const SizedBox(width: 4),
+                                Text(
+                                  _selectedUnit.getUnitLabel(_quantity),
+                                  style: const TextStyle(
+                                    fontSize: 14,
                                     fontWeight: FontWeight.w800,
                                     color: _purple,
                                   ),
@@ -1204,16 +1353,28 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                         ),
                         const SizedBox(width: 10),
                         _StepButton(
-                          label: '+1g',
-                          onTap: () => _setGrams(servingGrams + 1),
+                          label: _selectedUnit.id == 'g' || _selectedUnit.id == 'ml'
+                              ? '+1'
+                              : '+0.5',
+                          onTap: () => _onStep(
+                            _selectedUnit.id == 'g' || _selectedUnit.id == 'ml'
+                                ? 1
+                                : 0.5,
+                          ),
                           surfaceAlt: _surfaceAlt,
                           border: _border,
                           textPrimary: _textPrimary,
                         ),
                         const SizedBox(width: 8),
                         _StepButton(
-                          label: '+5g',
-                          onTap: () => _setGrams(servingGrams + 5),
+                          label: _selectedUnit.id == 'g' || _selectedUnit.id == 'ml'
+                              ? '+10'
+                              : '+1',
+                          onTap: () => _onStep(
+                            _selectedUnit.id == 'g' || _selectedUnit.id == 'ml'
+                                ? 10
+                                : 1,
+                          ),
                           surfaceAlt: _surfaceAlt,
                           border: _border,
                           textPrimary: _textPrimary,
@@ -1222,16 +1383,20 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                     ),
                     const SizedBox(height: 12),
 
-                    // Quick Amount Presets
+                    // Quick Portion Presets
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
-                      children: [10.0, 30.0, 50.0, 100.0, 150.0, 200.0, 250.0]
-                          .map((preset) {
-                        final isSelected = (servingGrams - preset).abs() < 0.5;
+                      children: _selectedUnit.presets.map((preset) {
+                        final isSelected = (_quantity - preset).abs() < 0.05;
+                        final label = _selectedUnit.id == 'g' || _selectedUnit.id == 'ml'
+                            ? '${preset.round()}${_selectedUnit.id}'
+                            : '${_selectedUnit.formatAmount(preset)} ${_selectedUnit.getUnitLabel(preset)}';
+
                         return GestureDetector(
-                          onTap: () => _setGrams(preset),
-                          child: Container(
+                          onTap: () => _setQuantity(preset),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 150),
                             padding: const EdgeInsets.symmetric(
                               horizontal: 13,
                               vertical: 7,
@@ -1244,12 +1409,11 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                               ),
                             ),
                             child: Text(
-                              '${preset.round()}g',
+                              label,
                               style: TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w700,
-                                color:
-                                    isSelected ? Colors.white : _textPrimary,
+                                color: isSelected ? Colors.white : _textPrimary,
                               ),
                             ),
                           ),
@@ -1257,14 +1421,25 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                       }).toList(),
                     ),
                     const SizedBox(height: 8),
+
+                    // Interactive Smooth Slider
                     Slider(
-                      value: servingGrams.clamp(1.0, 500.0),
-                      min: 1,
-                      max: 500,
-                      label: '${servingGrams.round()} g',
+                      value: _quantity.clamp(
+                        _selectedUnit.presets.first,
+                        _selectedUnit.presets.last,
+                      ),
+                      min: _selectedUnit.presets.first,
+                      max: _selectedUnit.presets.last,
+                      divisions: _selectedUnit.id == 'g' || _selectedUnit.id == 'ml'
+                          ? null
+                          : ((_selectedUnit.presets.last - _selectedUnit.presets.first) /
+                                  _selectedUnit.step)
+                              .round(),
+                      label:
+                          '${_selectedUnit.formatAmount(_quantity)} ${_selectedUnit.getUnitLabel(_quantity)}',
                       activeColor: _purple,
                       inactiveColor: _purple.withValues(alpha: 0.16),
-                      onChanged: _setGrams,
+                      onChanged: _setQuantity,
                     ),
                     const SizedBox(height: 12),
 
@@ -1328,7 +1503,7 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          'Per ${servingGrams.round()}g serving',
+                          'Per ${totalGrams.round()}${_selectedUnit.isLiquid ? 'ml' : 'g'} serving',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,

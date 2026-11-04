@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -14,12 +13,14 @@ class FoodNutritionDetailSheet extends StatefulWidget {
   final MealLog meal;
   final VoidCallback? onRemove;
   final int dailyCalorieGoal;
+  final bool isReadOnly;
 
   const FoodNutritionDetailSheet({
     super.key,
     required this.meal,
     this.onRemove,
     this.dailyCalorieGoal = 2000,
+    this.isReadOnly = true,
   });
 
   /// Helper to display this modal bottom sheet with modern styling.
@@ -28,6 +29,7 @@ class FoodNutritionDetailSheet extends StatefulWidget {
     required MealLog meal,
     VoidCallback? onRemove,
     int dailyCalorieGoal = 2000,
+    bool isReadOnly = true,
   }) {
     HapticFeedback.selectionClick();
     return showModalBottomSheet(
@@ -38,6 +40,7 @@ class FoodNutritionDetailSheet extends StatefulWidget {
         meal: meal,
         onRemove: onRemove,
         dailyCalorieGoal: dailyCalorieGoal,
+        isReadOnly: isReadOnly,
       ),
     );
   }
@@ -436,8 +439,14 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
     );
   }
 
-  /// Serving stepper allows user to scale food portions in real-time.
+  /// Serving display. Shows static locked portion for consumed history meals,
+  /// or interactive stepper if editable preview is enabled.
   Widget _buildServingStepper(bool isDark, Color textPrimary, Color textSecondary, Color border) {
+    final servingGrams = widget.meal.servingSize > 0
+        ? (widget.meal.servingSize * _servings).round()
+        : (_servings * 100).round();
+    final unit = widget.meal.servingUnit.isNotEmpty ? widget.meal.servingUnit : 'g';
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
@@ -452,17 +461,25 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Serving Size',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: textSecondary,
-                  ),
+                Row(
+                  children: [
+                    Text(
+                      widget.isReadOnly ? 'Consumed Portion' : 'Serving Size',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: textSecondary,
+                      ),
+                    ),
+                    if (widget.isReadOnly) ...[
+                      const SizedBox(width: 5),
+                      Icon(Icons.lock_rounded, size: 12, color: textSecondary),
+                    ],
+                  ],
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${(_servings * 100).round()} g · ${_servings.toStringAsFixed(1)} serving',
+                  '$servingGrams $unit · ${_servings.toStringAsFixed(1)} serving',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -475,31 +492,55 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
             ),
           ),
           const SizedBox(width: 8),
-          Row(
-            children: [
-              _stepperButton(
-                icon: Icons.remove_rounded,
-                onTap: _servings > 0.25 ? () => _updateServings(-0.25) : null,
-                isDark: isDark,
+          if (widget.isReadOnly)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: _purple.withValues(alpha: isDark ? 0.20 : 0.10),
+                borderRadius: BorderRadius.circular(10),
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text(
-                  '${_servings.toStringAsFixed(2).replaceAll('.00', '')}x',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: _purple,
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.check_circle_rounded, size: 14, color: _purple),
+                  SizedBox(width: 4),
+                  Text(
+                    'Logged',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: _purple,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            Row(
+              children: [
+                _stepperButton(
+                  icon: Icons.remove_rounded,
+                  onTap: _servings > 0.25 ? () => _updateServings(-0.25) : null,
+                  isDark: isDark,
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    '${_servings.toStringAsFixed(2).replaceAll('.00', '')}x',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: _purple,
+                    ),
                   ),
                 ),
-              ),
-              _stepperButton(
-                icon: Icons.add_rounded,
-                onTap: () => _updateServings(0.25),
-                isDark: isDark,
-              ),
-            ],
-          ),
+                _stepperButton(
+                  icon: Icons.add_rounded,
+                  onTap: () => _updateServings(0.25),
+                  isDark: isDark,
+                ),
+              ],
+            ),
         ],
       ),
     );

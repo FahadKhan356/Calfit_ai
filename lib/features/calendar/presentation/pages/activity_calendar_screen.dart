@@ -945,6 +945,7 @@ Widget _buildLegend() => Container(
               meal: meal,
               onRemove: null,
               dailyCalorieGoal: calTarget > 0 ? calTarget : 2000,
+              isReadOnly: true,
             );
           },
           borderRadius: BorderRadius.circular(16),

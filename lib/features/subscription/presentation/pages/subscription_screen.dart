@@ -352,7 +352,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen>
                       start: 0.62,
                       end: 0.76,
                       offsetY: 22,
-                      child: const _SocialProofCard(),
+                      child: const _TrustBadgeCard(),
                     ),
                     const SizedBox(height: 96),
                   ],
@@ -875,8 +875,8 @@ class _PlanComparisonCard extends StatelessWidget {
   }
 }
 
-class _SocialProofCard extends StatelessWidget {
-  const _SocialProofCard();
+class _TrustBadgeCard extends StatelessWidget {
+  const _TrustBadgeCard();
 
   @override
   Widget build(BuildContext context) {
@@ -886,122 +886,36 @@ class _SocialProofCard extends StatelessWidget {
     final textSecondary =
         isDark ? AppDarkColors.textSecondary : const Color(0xFF6F6C7B);
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
         color: surface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const _AvatarChip(
-                color: Color(0xFFF4D0C8),
-                initials: 'A',
+          const Icon(Icons.shield_outlined, size: 20, color: _purple),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Secure checkout. Cancel anytime in your store account settings. 7-day free trial applies to the Yearly plan.',
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                fontWeight: FontWeight.w500,
+                color: textSecondary,
               ),
-              const SizedBox(width: 6),
-              const _AvatarChip(
-                color: Color(0xFFD4C6FF),
-                initials: 'M',
-              ),
-              const SizedBox(width: 6),
-              const _AvatarChip(
-                color: Color(0xFFC7E6F3),
-                initials: 'K',
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Joined by 50k+ healthy users',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: textSecondary,
-                  ),
-                ),
-              ),
-              Row(
-                children: List.generate(
-                  5,
-                  (index) => const Padding(
-                    padding: EdgeInsets.only(left: 1),
-                    child: Icon(
-                      Icons.star_rounded,
-                      size: 13,
-                      color: Color(0xFFD8D8DF),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(Icons.shield_outlined, size: 18, color: _purple),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Secure checkout. Cancel anytime in your App Store settings. 7-day free trial applies to the Yearly plan.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.35,
-                    fontWeight: FontWeight.w500,
-                    color: textSecondary,
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _AvatarChip extends StatelessWidget {
-  const _AvatarChip({
-    required this.color,
-    required this.initials,
-  });
-
-  final Color color;
-  final String initials;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textPrimary =
-        isDark ? AppDarkColors.textPrimary : const Color(0xFF1E1D2A);
-    return Container(
-      width: 28,
-      height: 28,
-      decoration: BoxDecoration(
-        color: color,
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: isDark ? AppDarkColors.surface : Colors.white,
-          width: 1.6,
-        ),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        initials,
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
-          color: textPrimary,
-        ),
       ),
     );
   }

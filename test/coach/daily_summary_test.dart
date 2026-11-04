@@ -56,5 +56,49 @@ void main() {
 
       expect(notifier.summary.waterMl >= 250, isTrue);
     });
+
+    test('updateFromHomeCache updates all metrics and targets immediately', () {
+      final notifier = DailySummaryNotifier.instance;
+      notifier.updateFromHomeCache(
+        consumedCalories: 739,
+        targetCalories: 3011,
+        consumedWaterMl: 500,
+        targetWaterMl: 2800,
+        consumedProtein: 39.0,
+        targetProtein: 130.0,
+        consumedCarbs: 100.0,
+        targetCarbs: 435.0,
+        consumedFat: 22.0,
+        targetFat: 84.0,
+      );
+
+      final s = notifier.summary;
+      expect(s.caloriesConsumed, 739);
+      expect(s.caloriesGoal, 3011);
+      expect(s.waterMl, 500);
+      expect(s.waterGoalMl, 2800);
+      expect(s.proteinG, 39.0);
+      expect(s.proteinGoalG, 130.0);
+      expect(s.carbsG, 100.0);
+      expect(s.carbsGoalG, 435.0);
+      expect(s.fatsG, 22.0);
+      expect(s.fatsGoalG, 84.0);
+      expect(s.isSyncing, false);
+      expect(s.caloriePercent, 25);
+      expect(s.proteinPercent, 30);
+    });
+
+    test('refresh invokes registered fetcher', () async {
+      final notifier = DailySummaryNotifier.instance;
+      bool fetcherCalled = false;
+      notifier.fetcher = (userId) async {
+        fetcherCalled = true;
+        return DailySummary.initial().copyWith(caloriesConsumed: 999);
+      };
+
+      await notifier.refresh('test-user');
+      expect(fetcherCalled, isTrue);
+      expect(notifier.summary.caloriesConsumed, 999);
+    });
   });
 }

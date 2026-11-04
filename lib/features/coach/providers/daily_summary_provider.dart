@@ -136,6 +136,8 @@ class DailySummary {
   }
 }
 
+typedef DailySummaryFetcher = Future<DailySummary?> Function(String userId);
+
 /// Global provider singleton accessible across all tabs.
 class DailySummaryNotifier extends ChangeNotifier {
   DailySummaryNotifier._();
@@ -145,6 +147,8 @@ class DailySummaryNotifier extends ChangeNotifier {
   DailySummary get summary => _summary;
 
   DailySummary get value => _summary;
+
+  DailySummaryFetcher? fetcher;
 
   void update(DailySummary newSummary) {
     _summary = newSummary;
@@ -165,10 +169,58 @@ class DailySummaryNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> refresh() async {
-    // Triggers refresh through notifier
+  /// Updates live summary numbers directly from cache snapshot with 0ms latency.
+  void updateFromHomeCache({
+    required int consumedCalories,
+    int? targetCalories,
+    required int consumedWaterMl,
+    int? targetWaterMl,
+    required double consumedProtein,
+    double? targetProtein,
+    required double consumedCarbs,
+    double? targetCarbs,
+    required double consumedFat,
+    double? targetFat,
+  }) {
+    _summary = _summary.copyWith(
+      caloriesConsumed: consumedCalories,
+      caloriesGoal: (targetCalories != null && targetCalories > 0)
+          ? targetCalories
+          : _summary.caloriesGoal,
+      waterMl: consumedWaterMl,
+      waterGoalMl: (targetWaterMl != null && targetWaterMl > 0)
+          ? targetWaterMl
+          : _summary.waterGoalMl,
+      proteinG: consumedProtein,
+      proteinGoalG: (targetProtein != null && targetProtein > 0)
+          ? targetProtein
+          : _summary.proteinGoalG,
+      carbsG: consumedCarbs,
+      carbsGoalG: (targetCarbs != null && targetCarbs > 0)
+          ? targetCarbs
+          : _summary.carbsGoalG,
+      fatsG: consumedFat,
+      fatsGoalG: (targetFat != null && targetFat > 0)
+          ? targetFat
+          : _summary.fatsGoalG,
+      lastSyncedAt: DateTime.now(),
+      isSyncing: false,
+    );
+    notifyListeners();
+  }
+
+  Future<void> refresh([String? userId]) async {
     setSyncing(true);
-    await Future<void>.delayed(const Duration(milliseconds: 300));
+    if (fetcher != null && userId != null) {
+      try {
+        final res = await fetcher!(userId);
+        if (res != null) {
+          update(res);
+        }
+      } catch (_) {}
+    } else {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    }
     setSyncing(false);
   }
 }

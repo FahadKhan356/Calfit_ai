@@ -73,6 +73,10 @@ class _HomeScreenState extends State<HomeScreen> {
       _navIndex = index;
       _isNavVisible = true;
     });
+    if (index == 3) {
+      // Switched to Coach tab: trigger fresh sync with logged meals/water
+      HomeDataRefreshNotifier.instance.refresh();
+    }
   }
 
   void _toggleNav() {

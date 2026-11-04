@@ -17,7 +17,9 @@ class CoachRepository {
     SupabaseClient? client,
     GeminiService? geminiService,
   })  : _client = client ?? Supabase.instance.client,
-        _gemini = geminiService ?? (sl.isRegistered<GeminiService>() ? sl<GeminiService>() : GeminiService());
+        _gemini = geminiService ?? (sl.isRegistered<GeminiService>() ? sl<GeminiService>() : GeminiService()) {
+    dailySummaryProvider.fetcher = fetchDailySummary;
+  }
 
   final SupabaseClient _client;
   final GeminiService _gemini;
@@ -42,14 +44,41 @@ class CoachRepository {
       debugPrint('CoachRepository: RPC get_daily_summary unavailable ($e). Falling back to local resolution.');
     }
 
-    // 2. Fallback: Resolve using single source of truth resolvers and tables
+    // 2. Fallback: Resolve using single source of truth resolvers, cache, and database tables
     int caloriesConsumed = 0;
     int caloriesGoal = await CalorieGoalResolver.resolve(userId);
     int waterMl = 0;
     int waterGoalMl = await WaterGoalResolver.resolve(userId);
     double proteinG = 0;
+    double proteinGoalG = 140;
     double carbsG = 0;
+    double carbsGoalG = 250;
     double fatsG = 0;
+    double fatsGoalG = 65;
+
+    // Check goals from UserRepository
+    if (sl.isRegistered<UserRepository>()) {
+      try {
+        final userGoals = await sl<UserRepository>().getUserGoals(userId);
+        if (userGoals != null) {
+          if (userGoals.targetCalories > 0) {
+            caloriesGoal = userGoals.targetCalories;
+          }
+          if (userGoals.targetProtein > 0) {
+            proteinGoalG = userGoals.targetProtein;
+          }
+          if (userGoals.targetCarbs > 0) {
+            carbsGoalG = userGoals.targetCarbs;
+          }
+          if (userGoals.targetFat > 0) {
+            fatsGoalG = userGoals.targetFat;
+          }
+          if (userGoals.dailyWaterMl > 0) {
+            waterGoalMl = userGoals.dailyWaterMl;
+          }
+        }
+      } catch (_) {}
+    }
 
     // Check in-memory HomeDataCache
     final cached = HomeDataCache.getCached(userId);
@@ -59,19 +88,33 @@ class CoachRepository {
       waterMl = cached.consumedWaterMl;
       if (cached.targetWaterMl > 0) waterGoalMl = cached.targetWaterMl;
       proteinG = cached.consumedProtein;
+      if (cached.targetProtein > 0) proteinGoalG = cached.targetProtein;
       carbsG = cached.consumedCarbs;
+      if (cached.targetCarbs > 0) carbsGoalG = cached.targetCarbs;
       fatsG = cached.consumedFat;
+      if (cached.targetFat > 0) fatsGoalG = cached.targetFat;
     } else {
       // Query database tables directly
       try {
         final mealsRes = await _client
             .from('meals')
-            .select('total_calories, id')
+            .select('total_calories, id, meal_items(protein, carbs, fat, calories)')
             .eq('user_id', userId)
             .eq('date', localDateStr);
         if (mealsRes is List) {
           for (final m in mealsRes) {
-            caloriesConsumed += (m['total_calories'] as num?)?.toInt() ?? 0;
+            final mealMap = m as Map<String, dynamic>;
+            caloriesConsumed += (mealMap['total_calories'] as num?)?.toInt() ?? 0;
+            final items = mealMap['meal_items'];
+            if (items is List) {
+              for (final item in items) {
+                if (item is Map) {
+                  proteinG += (item['protein'] as num?)?.toDouble() ?? 0.0;
+                  carbsG += (item['carbs'] as num?)?.toDouble() ?? 0.0;
+                  fatsG += (item['fat'] as num?)?.toDouble() ?? 0.0;
+                }
+              }
+            }
           }
         }
 
@@ -79,12 +122,17 @@ class CoachRepository {
             .from('water_intake')
             .select('amount_ml')
             .eq('user_id', userId)
-            .eq('date', localDateStr)
-            .maybeSingle();
-        if (waterRes != null && waterRes['amount_ml'] != null) {
-          waterMl = (waterRes['amount_ml'] as num).toInt();
+            .eq('date', localDateStr);
+        if (waterRes is List) {
+          for (final w in waterRes) {
+            if (w is Map && w['amount_ml'] != null) {
+              waterMl += (w['amount_ml'] as num).toInt();
+            }
+          }
         }
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('CoachRepository: DB query fallback error: $e');
+      }
     }
 
     final fallbackSummary = DailySummary(
@@ -93,11 +141,11 @@ class CoachRepository {
       waterMl: waterMl,
       waterGoalMl: waterGoalMl > 0 ? waterGoalMl : 2500,
       proteinG: proteinG,
-      proteinGoalG: 140,
+      proteinGoalG: proteinGoalG,
       carbsG: carbsG,
-      carbsGoalG: 250,
+      carbsGoalG: carbsGoalG,
       fatsG: fatsG,
-      fatsGoalG: 65,
+      fatsGoalG: fatsGoalG,
       streakDays: 1,
       lastSyncedAt: DateTime.now(),
       isSyncing: false,

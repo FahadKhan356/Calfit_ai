@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../features/coach/providers/daily_summary_provider.dart';
+
 class HomeCachedData {
 
   HomeCachedData({
@@ -119,6 +121,18 @@ class HomeDataCache {
           return null;
         }
         _memoryCache[userId] = data;
+        DailySummaryNotifier.instance.updateFromHomeCache(
+          consumedCalories: data.consumedCalories,
+          targetCalories: data.targetCalories,
+          consumedWaterMl: data.consumedWaterMl,
+          targetWaterMl: data.targetWaterMl,
+          consumedProtein: data.consumedProtein,
+          targetProtein: data.targetProtein,
+          consumedCarbs: data.consumedCarbs,
+          targetCarbs: data.targetCarbs,
+          consumedFat: data.consumedFat,
+          targetFat: data.targetFat,
+        );
         return data;
       }
     } catch (_) {}
@@ -144,6 +158,19 @@ class HomeDataCache {
       savedAt: todayStr(),
     );
     _memoryCache[userId] = current;
+    // Synchronously update AI Coach daily summary with 0ms delay
+    DailySummaryNotifier.instance.updateFromHomeCache(
+      consumedCalories: current.consumedCalories,
+      targetCalories: current.targetCalories,
+      consumedWaterMl: current.consumedWaterMl,
+      targetWaterMl: current.targetWaterMl,
+      consumedProtein: current.consumedProtein,
+      targetProtein: current.targetProtein,
+      consumedCarbs: current.consumedCarbs,
+      targetCarbs: current.targetCarbs,
+      consumedFat: current.consumedFat,
+      targetFat: current.targetFat,
+    );
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('$_keyPrefix$userId', jsonEncode(current.toJson()));

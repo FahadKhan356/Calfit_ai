@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -6,6 +7,7 @@ import '../../../core/config/routes.dart';
 import '../../../core/di/service_locator.dart';
 import '../../../core/domain/entities/user_ai_limits_entity.dart';
 import '../../../core/domain/repositories/ai_quota_repository.dart';
+import '../../../core/services/home_data_cache.dart';
 import '../data/coach_repository.dart';
 import '../models/coach_response.dart';
 import '../widgets/ai_orb_background.dart';
@@ -93,11 +95,83 @@ class CoachController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void updateInitialGreetingWithSummary(DailySummary summary) {
+    if (_messages.length >= 2 && _messages[0].isUser && !_messages[1].isUser) {
+      // Only customize if it's the auto-generated initial greeting
+      if (_messages[0].userText == "How's my calorie balance today?") {
+        final remainingCals = math.max(0, summary.caloriesGoal - summary.caloriesConsumed);
+        final remainingProtein = math.max(0, summary.proteinGoalG - summary.proteinG).toInt();
+
+        String headline;
+        String summaryText;
+        if (summary.caloriesConsumed == 0) {
+          headline = "Start strong: Hit your macro goals!";
+          summaryText = "You have ${summary.proteinGoalG.toInt()}g protein and $remainingCals kcal remaining today.";
+        } else if (summary.proteinRatio >= 0.8) {
+          headline = "Great job! Protein goal almost reached.";
+          summaryText = "$remainingCals kcal and ${remainingProtein}g protein remaining.";
+        } else {
+          headline = "You're making progress today.";
+          summaryText = "$remainingCals kcal left. Aim for ${remainingProtein > 0 ? remainingProtein : 30}g protein to hit your target.";
+        }
+
+        _messages[1] = ChatUiMessage(
+          isUser: false,
+          timestamp: _messages[1].timestamp,
+          coachResponse: CoachResponse(
+            headline: headline,
+            summary: summaryText,
+            actions: [
+              const CoachActionItem(
+                label: 'Log 250 ml',
+                icon: 'water_drop',
+                action: CoachAction.logWater,
+                payload: {'ml': 250},
+              ),
+              CoachActionItem(
+                label: 'Plan meal',
+                icon: 'restaurant',
+                action: CoachAction.openMealPlanner,
+                payload: {'protein_g': remainingProtein > 0 ? remainingProtein : 40},
+              ),
+            ],
+            followups: const [
+              "What should I eat for dinner?",
+              "Show my weekly protein",
+            ],
+          ),
+        );
+        notifyListeners();
+      }
+    }
+  }
+
   Future<void> syncData() async {
     final userId = Supabase.instance.client.auth.currentUser?.id;
-    if (userId == null) return;
     dailySummaryProvider.setSyncing(true);
-    await _repository.fetchDailySummary(userId);
+    if (userId != null) {
+      // 1. Immediately apply cached data if valid for zero delay
+      final cached = HomeDataCache.getCached(userId);
+      if (cached != null && cached.isCurrent) {
+        dailySummaryProvider.updateFromHomeCache(
+          consumedCalories: cached.consumedCalories,
+          targetCalories: cached.targetCalories,
+          consumedWaterMl: cached.consumedWaterMl,
+          targetWaterMl: cached.targetWaterMl,
+          consumedProtein: cached.consumedProtein,
+          targetProtein: cached.targetProtein,
+          consumedCarbs: cached.consumedCarbs,
+          targetCarbs: cached.targetCarbs,
+          consumedFat: cached.consumedFat,
+          targetFat: cached.targetFat,
+        );
+        updateInitialGreetingWithSummary(dailySummaryProvider.summary);
+      }
+      // 2. Fetch full sync from repository
+      final summary = await _repository.fetchDailySummary(userId);
+      updateInitialGreetingWithSummary(summary);
+    }
+    dailySummaryProvider.setSyncing(false);
   }
 
   Future<void> ask(String question) async {
@@ -206,6 +280,25 @@ class CoachController extends ChangeNotifier {
   }
 
   Future<void> initialize() async {
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId != null) {
+      final cached = HomeDataCache.getCached(userId);
+      if (cached != null && cached.isCurrent) {
+        dailySummaryProvider.updateFromHomeCache(
+          consumedCalories: cached.consumedCalories,
+          targetCalories: cached.targetCalories,
+          consumedWaterMl: cached.consumedWaterMl,
+          targetWaterMl: cached.targetWaterMl,
+          consumedProtein: cached.consumedProtein,
+          targetProtein: cached.targetProtein,
+          consumedCarbs: cached.consumedCarbs,
+          targetCarbs: cached.targetCarbs,
+          consumedFat: cached.consumedFat,
+          targetFat: cached.targetFat,
+        );
+        updateInitialGreetingWithSummary(dailySummaryProvider.summary);
+      }
+    }
     await syncData();
   }
 

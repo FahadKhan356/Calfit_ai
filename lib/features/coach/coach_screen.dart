@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/services/home_data_refresh_notifier.dart';
 import 'providers/coach_controller.dart';
 import 'providers/daily_summary_provider.dart';
 import 'widgets/ai_orb_background.dart';
@@ -35,6 +36,7 @@ class _CoachScreenState extends State<CoachScreen> {
   @override
   void initState() {
     super.initState();
+    HomeDataRefreshNotifier.instance.addListener(_onExternalRefresh);
     _controller.onQuotaExceeded = (quota) {
       if (mounted) {
         AiQuotaExceededDialog.show(
@@ -49,8 +51,15 @@ class _CoachScreenState extends State<CoachScreen> {
     _controller.initialize();
   }
 
+  void _onExternalRefresh() {
+    if (mounted) {
+      _controller.syncData();
+    }
+  }
+
   @override
   void dispose() {
+    HomeDataRefreshNotifier.instance.removeListener(_onExternalRefresh);
     _controller.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -256,30 +265,43 @@ class _CoachScreenState extends State<CoachScreen> {
                   listenable: dailySummaryProvider,
                   builder: (context, _) {
                     final summary = dailySummaryProvider.value;
-                    final syncText = _controller.syncStatus.isNotEmpty
-                        ? _controller.syncStatus
-                        : (summary.isLoading
-                            ? 'Syncing…'
+                    final isSyncing = summary.isSyncing;
+                    final syncText = isSyncing
+                        ? 'Syncing…'
+                        : (_controller.syncStatus.isNotEmpty
+                            ? _controller.syncStatus
                             : _formatSyncTime(summary.lastSyncedAt));
 
                     return Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
-                          Icons.check_circle_rounded,
-                          size: 13,
-                          color: Color(0xFF16A34A),
-                        ),
+                        if (isSyncing)
+                          const SizedBox(
+                            width: 12,
+                            height: 12,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 1.8,
+                              valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF5B4BDB)),
+                            ),
+                          )
+                        else
+                          const Icon(
+                            Icons.check_circle_rounded,
+                            size: 13,
+                            color: Color(0xFF16A34A),
+                          ),
                         const SizedBox(width: 4),
                         Flexible(
                           child: Text(
                             syncText,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'Inter',
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
-                              color: Color(0xFF16A34A),
+                              color: isSyncing
+                                  ? const Color(0xFF5B4BDB)
+                                  : const Color(0xFF16A34A),
                               letterSpacing: -0.1,
                             ),
                           ),
@@ -442,15 +464,15 @@ class _CoachScreenState extends State<CoachScreen> {
                         color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF7A7699),
                       ),
                     ),
-                    onTap: () {
+                    onTap: () async {
                       Navigator.pop(ctx);
-                      dailySummaryProvider.refresh();
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Text('Syncing data with your logs…'),
                           duration: Duration(seconds: 1),
                         ),
                       );
+                      await _controller.syncData();
                     },
                   ),
                   ListTile(

@@ -2,6 +2,7 @@ import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import '../../../../core/domain/entities/food_item_entity.dart';
 import '../../../../core/domain/usecases/all_usecases.dart';
+import '../../../../core/utils/app_error_formatter.dart';
 
 // Events
 abstract class FoodSearchEvent extends Equatable {
@@ -69,7 +70,7 @@ class FoodSearchBloc extends Bloc<FoodSearchEvent, FoodSearchState> {
       final results = await _searchFoodUseCase(event.query.trim());
       emit(FoodSearchResults(results));
     } catch (e) {
-      emit(FoodSearchError(e.toString()));
+      emit(FoodSearchError(AppErrorFormatter.format(e)));
     }
   }
 

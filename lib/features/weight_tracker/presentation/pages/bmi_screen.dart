@@ -1,6 +1,7 @@
 import 'package:fitfuel_ai/core/constants/app_colors.dart';
 import 'package:fitfuel_ai/core/di/service_locator.dart';
 import 'package:fitfuel_ai/core/domain/usecases/all_usecases.dart';
+import 'package:fitfuel_ai/core/utils/app_error_formatter.dart';
 import 'package:fitfuel_ai/core/utils/bmi_calculator.dart';
 import 'package:fitfuel_ai/core/services/home_data_refresh_notifier.dart';
 import 'package:fitfuel_ai/shared/theme/app_theme.dart';
@@ -156,12 +157,9 @@ class _BmiScreenState extends State<BmiScreen>
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Could not save weight: $e'),
-          backgroundColor: Colors.redAccent,
-          behavior: SnackBarBehavior.floating,
-        ),
+      AppErrorFormatter.showFloatingSnackBar(
+        context,
+        error: e,
       );
     } finally {
       if (mounted) {

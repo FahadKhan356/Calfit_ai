@@ -10,6 +10,7 @@ import '../../../../core/di/service_locator.dart';
 import '../../../../core/domain/entities/water_entry_entity.dart';
 import '../../../../core/services/home_data_cache.dart';
 import '../../../../core/services/water_goal_resolver.dart';
+import '../../../../core/utils/app_error_formatter.dart';
 import '../bloc/water_tracker_bloc.dart';
 import '../../../../shared/theme/app_theme.dart';
 
@@ -216,11 +217,15 @@ class _WaterTrackerScreenState extends State<WaterTrackerScreen>
         child: BlocListener<WaterTrackerBloc, WaterTrackerState>(
           listener: (context, state) {
             if (state is WaterTrackerError) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Error: ${state.message}'),
-                  behavior: SnackBarBehavior.floating,
-                ),
+              AppErrorFormatter.showFloatingSnackBar(
+                context,
+                error: state.message,
+                onRetry: () {
+                  final userId = Supabase.instance.client.auth.currentUser?.id;
+                  if (userId != null) {
+                    _bloc.add(LoadWaterData(userId, DateTime.now(), initialTotalMl: _cachedIntake));
+                  }
+                },
               );
             }
           },

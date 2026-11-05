@@ -10,6 +10,7 @@ import '../../../../core/di/service_locator.dart';
 import '../../../../core/domain/repositories/meal_repository.dart';
 import '../../../../core/services/home_data_refresh_notifier.dart';
 import '../../../../core/services/local_notification_service.dart';
+import '../../../../core/utils/app_error_formatter.dart';
 import '../../../../screens/food_search_screen.dart';
 import '../../../food_search/data/datasources/nutrition_api_datasource.dart';
 import '../../../meal_tracking/presentation/pages/meal_entry_screen.dart';
@@ -95,11 +96,12 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
     } catch (e) {
       if (mounted) {
         Navigator.of(context, rootNavigator: true).pop(); // dismiss loading
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Lookup failed: $e'),
-            backgroundColor: Colors.redAccent,
-          ),
+        AppErrorFormatter.showFloatingSnackBar(
+          context,
+          error: e,
+          customMessage: AppErrorFormatter.isNetworkError(e)
+              ? AppErrorFormatter.noInternetMessage
+              : 'Product lookup failed. Please try again.',
         );
       }
     } finally {

@@ -1,24 +1,43 @@
-import 'package:fitfuel_ai/features/auth/presentation/pages/splash_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fitfuel_ai/shared/widgets/network_error_widget.dart';
 
 void main() {
-  testWidgets('App renders splash screen', (tester) async {
-    // Pump SplashScreen directly rather than the full FitFuelApp router.
-    //
-    // Rationale: FitFuelApp uses go_router and may deep-render screens (e.g.
-    // ActivityCalendarScreen) that call Supabase.instance in initState.
-    // Supabase.initialize() is only called in main(), so those screens crash
-    // in a test environment.
-    //
-    // SplashScreen is safe to test in isolation: its only Supabase call lives
-    // inside _resolveInitialRoute(), which is scheduled via a 3-second Timer.
-    // Pumping the widget and asserting immediately means the timer has not
-    // fired yet, so no Supabase access occurs during this test.
+  testWidgets('NetworkErrorWidget renders offline title and retry button', (tester) async {
+    bool retried = false;
     await tester.pumpWidget(
-      const MaterialApp(home: SplashScreen()),
+      MaterialApp(
+        home: Scaffold(
+          body: NetworkErrorWidget(
+            error: 'SocketException: Failed host lookup',
+            onRetry: () => retried = true,
+          ),
+        ),
+      ),
     );
 
-    expect(find.text('FITFUEL AI'), findsOneWidget);
+    expect(find.text('No Internet Connection'), findsOneWidget);
+    expect(find.text('Try Again'), findsOneWidget);
+
+    await tester.tap(find.text('Try Again'));
+    await tester.pump();
+    expect(retried, isTrue);
+  });
+
+  testWidgets('NetworkErrorWidget renders compact card layout correctly', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: NetworkErrorWidget(
+            compact: true,
+            title: 'Offline Mode',
+            message: 'Showing cached data',
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Offline Mode'), findsOneWidget);
+    expect(find.text('Showing cached data'), findsOneWidget);
   });
 }

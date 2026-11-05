@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/domain/entities/food_scan_result_entity.dart';
 import '../../../../core/domain/repositories/food_scan_repository.dart';
+import '../../../../core/utils/app_error_formatter.dart';
 
 // ── Events ──
 abstract class FoodScanEvent extends Equatable {
@@ -88,7 +89,7 @@ class FoodScanBloc extends Bloc<FoodScanEvent, FoodScanState> {
       );
       emit(ScanSaved(scan));
     } catch (e) {
-      emit(FoodScanError(e.toString()));
+      emit(FoodScanError(AppErrorFormatter.format(e)));
     }
   }
 
@@ -98,7 +99,7 @@ class FoodScanBloc extends Bloc<FoodScanEvent, FoodScanState> {
       final scans = await _foodScanRepository.getScanHistory(event.userId);
       emit(ScanHistoryLoaded(scans));
     } catch (e) {
-      emit(FoodScanError(e.toString()));
+      emit(FoodScanError(AppErrorFormatter.format(e)));
     }
   }
 }

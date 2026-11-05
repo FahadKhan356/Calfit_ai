@@ -6,8 +6,10 @@ import '../../../../core/di/service_locator.dart';
 import '../../../../core/domain/entities/goal_entity.dart';
 import '../../../../core/domain/entities/user_profile_entity.dart';
 import '../../../../core/domain/repositories/user_repository.dart';
-
+import '../../../../core/services/home_data_cache.dart';
+import '../../../../core/utils/app_error_formatter.dart';
 import '../../../../shared/theme/app_theme.dart';
+import '../../../../shared/widgets/network_error_widget.dart';
 
 const _purple = Color(AppColors.authPurple);
 
@@ -24,6 +26,7 @@ class _HealthGoalsScreenState extends State<HealthGoalsScreen> {
   GoalEntity? _goals;
   UserProfileEntity? _profile;
   bool _loading = true;
+  dynamic _error;
 
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
   Color get _bg => _isDark ? AppDarkColors.background : const Color(0xFFF7F6FB);
@@ -56,10 +59,30 @@ class _HealthGoalsScreenState extends State<HealthGoalsScreen> {
         _goals = goals;
         _profile = profile;
         _loading = false;
+        _error = null;
       });
     } catch (e) {
       debugPrint('HealthGoals load error: $e');
-      if (mounted) setState(() => _loading = false);
+      final cached = HomeDataCache.getCached(user.id);
+      GoalEntity? fallbackGoals;
+      if (cached != null && cached.targetCalories > 0) {
+        fallbackGoals = GoalEntity(
+          id: 'cached',
+          userId: user.id,
+          targetCalories: cached.targetCalories,
+          targetProtein: cached.targetProtein,
+          targetCarbs: cached.targetCarbs,
+          targetFat: cached.targetFat,
+          dailyWaterMl: cached.targetWaterMl,
+        );
+      }
+      if (mounted) {
+        setState(() {
+          _goals ??= fallbackGoals;
+          _error = e;
+          _loading = false;
+        });
+      }
     }
   }
 
@@ -102,9 +125,15 @@ class _HealthGoalsScreenState extends State<HealthGoalsScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: _purple))
           : _goals == null && _profile == null
-              ? Center(
-                  child: Text('No goal data found.',
-                      style: TextStyle(color: _textSecondary)),
+              ? NetworkErrorWidget(
+                  error: _error,
+                  onRetry: () {
+                    setState(() {
+                      _loading = true;
+                      _error = null;
+                    });
+                    _load();
+                  },
                 )
               : _buildContent(),
     );
@@ -120,6 +149,15 @@ class _HealthGoalsScreenState extends State<HealthGoalsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (_error != null && AppErrorFormatter.isNetworkError(_error)) ...[
+            NetworkErrorWidget(
+              error: _error,
+              compact: true,
+              onRetry: _load,
+              message: 'Showing cached goals. Tap to sync.',
+            ),
+            const SizedBox(height: 12),
+          ],
           _goalBanner(goalType, g),
           const SizedBox(height: 16),
           const _SectionLabel('DAILY TARGETS'),

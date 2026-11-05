@@ -1,5 +1,6 @@
 import 'package:fitfuel_ai/core/constants/app_colors.dart';
 import 'package:fitfuel_ai/core/domain/entities/plan_limits.dart';
+import 'package:fitfuel_ai/core/utils/app_error_formatter.dart';
 import 'package:fitfuel_ai/features/subscription/presentation/bloc/subscription_bloc.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -36,14 +37,10 @@ class _SubscriptionScreenState extends State<SubscriptionScreen>
     final messenger = ScaffoldMessenger.of(context);
     if (state is SubscriptionError) {
       _actionInFlight = false;
-      final message =
-          state.message.replaceFirst('Bad state: ', '').replaceFirst('Exception: ', '');
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-        ));
+      AppErrorFormatter.showFloatingSnackBar(
+        context,
+        error: state.message,
+      );
     } else if (state is SubscriptionStatusLoaded) {
       _actionInFlight = false;
       if (state.isPremium) {

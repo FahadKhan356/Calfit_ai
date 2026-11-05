@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/data/datasources/supabase_remote_datasource.dart';
 import '../../../../core/data/models/user_model.dart';
+import '../../../../core/utils/app_error_formatter.dart';
 import '../../../../core/utils/fitness_calculator.dart';
 import '../../domain/repositories/onboarding_repository.dart';
 import 'onboarding_event.dart';
@@ -168,7 +169,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
 
       emit(OnboardingSuccess(userModel: userModel));
     } catch (e) {
-      emit(OnboardingFailure(errorMessage: e.toString()));
+      emit(OnboardingFailure(errorMessage: AppErrorFormatter.format(e)));
     }
   }
 

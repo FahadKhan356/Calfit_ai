@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/routes.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/di/service_locator.dart';
+import '../../../../core/utils/app_error_formatter.dart';
 import '../bloc/onboarding_bloc.dart';
 import '../bloc/onboarding_event.dart';
 import '../bloc/onboarding_state.dart';
@@ -68,12 +69,9 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
             }
           } else if (state is OnboardingFailure) {
             setState(() => _isSubmitting = false);
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.errorMessage),
-                backgroundColor: const Color(AppColors.error),
-                behavior: SnackBarBehavior.floating,
-              ),
+            AppErrorFormatter.showFloatingSnackBar(
+              context,
+              error: state.errorMessage,
             );
           }
         },

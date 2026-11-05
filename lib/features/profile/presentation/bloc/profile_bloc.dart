@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../data/models/user_profile_model.dart';
 import '../../domain/repositories/profile_repository.dart';
+import '../../../../core/utils/app_error_formatter.dart';
 
 // ── Events ──
 abstract class ProfileEvent extends Equatable {
@@ -85,7 +86,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
       final user = await _profileRepository.fetchUserProfile(event.userId);
       emit(ProfileLoaded(user));
     } catch (e) {
-      emit(ProfileError(e.toString()));
+      emit(ProfileError(AppErrorFormatter.format(e)));
     }
   }
 
@@ -94,7 +95,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
       final updatedUser = await _profileRepository.updateUserProfile(event.updatedUser);
       emit(ProfileLoaded(updatedUser));
     } catch (e) {
-      emit(ProfileError(e.toString()));
+      emit(ProfileError(AppErrorFormatter.format(e)));
     }
   }
 

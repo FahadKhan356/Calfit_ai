@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/constants/app_colors.dart';
 import '../core/di/service_locator.dart';
 import '../core/services/local_notification_service.dart';
+import '../core/utils/app_error_formatter.dart';
 import '../features/food_search/data/datasources/nutrition_api_datasource.dart';
 import '../features/meal_tracking/presentation/pages/meal_entry_screen.dart'
     show FoodItem, FoodNutritionDetailSheet, kPopularFoods;
@@ -304,11 +305,12 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     } catch (e) {
       debugPrint('[FoodSearchScreen] Error logging food: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not save meal. Please try again.'),
-            backgroundColor: Colors.redAccent,
-          ),
+        AppErrorFormatter.showFloatingSnackBar(
+          context,
+          error: e,
+          customMessage: AppErrorFormatter.isNetworkError(e)
+              ? AppErrorFormatter.noInternetMessage
+              : 'Could not save meal. Please try again.',
         );
       }
     }

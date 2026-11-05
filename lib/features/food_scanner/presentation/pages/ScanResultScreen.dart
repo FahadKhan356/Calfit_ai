@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/utils/app_error_formatter.dart';
 
 // Import apka model class:
 // import 'package:yourapp/models/food_item_model.dart';
@@ -142,11 +143,9 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: $e'),
-            backgroundColor: Colors.red,
-          ),
+        AppErrorFormatter.showFloatingSnackBar(
+          context,
+          error: e,
         );
       }
     } finally {

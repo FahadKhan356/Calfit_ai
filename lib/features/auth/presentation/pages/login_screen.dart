@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/config/routes.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/utils/app_error_formatter.dart';
 import '../bloc/auth_bloc.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -32,11 +33,9 @@ class _LoginScreenState extends State<LoginScreen> {
       if (state is Authenticated && mounted) {
         _navigateAfterAuth();
       } else if (state is AuthError && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(state.message),
-            backgroundColor: Colors.red,
-          ),
+        AppErrorFormatter.showFloatingSnackBar(
+          context,
+          error: state.message,
         );
       }
     });

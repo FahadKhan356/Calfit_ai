@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/domain/entities/weight_entry_entity.dart';
 import '../../../../core/domain/repositories/weight_repository.dart';
+import '../../../../core/utils/app_error_formatter.dart';
 
 // ── Events ──
 abstract class WeightTrackerEvent extends Equatable {
@@ -85,7 +86,7 @@ class WeightTrackerBloc extends Bloc<WeightTrackerEvent, WeightTrackerState> {
         latestEntry: entries.isNotEmpty ? entries.first : null,
       ));
     } catch (e) {
-      emit(WeightTrackerError(e.toString()));
+      emit(WeightTrackerError(AppErrorFormatter.format(e)));
     }
   }
 
@@ -106,7 +107,7 @@ class WeightTrackerBloc extends Bloc<WeightTrackerEvent, WeightTrackerState> {
         latestEntry: entries.isNotEmpty ? entries.first : null,
       ));
     } catch (e) {
-      emit(WeightTrackerError(e.toString()));
+      emit(WeightTrackerError(AppErrorFormatter.format(e)));
     }
   }
 }

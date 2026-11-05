@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/domain/entities/barcode_product_entity.dart';
 import '../../../../core/domain/repositories/barcode_repository.dart';
+import '../../../../core/utils/app_error_formatter.dart';
 
 // ── Events ──
 abstract class BarcodeEvent extends Equatable {
@@ -80,7 +81,7 @@ class BarcodeBloc extends Bloc<BarcodeEvent, BarcodeState> {
         emit(BarcodeProductNotFound());
       }
     } catch (e) {
-      emit(BarcodeError(e.toString()));
+      emit(BarcodeError(AppErrorFormatter.format(e)));
     }
   }
 
@@ -89,7 +90,7 @@ class BarcodeBloc extends Bloc<BarcodeEvent, BarcodeState> {
       await _barcodeRepository.saveBarcodeProduct(event.product);
       emit(BarcodeProductSaved(event.product));
     } catch (e) {
-      emit(BarcodeError(e.toString()));
+      emit(BarcodeError(AppErrorFormatter.format(e)));
     }
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/config/routes.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/utils/app_error_formatter.dart';
 import '../bloc/auth_bloc.dart';
 
 class SignupScreen extends StatefulWidget {
@@ -32,11 +33,9 @@ class _SignupScreenState extends State<SignupScreen> {
       if (state is Authenticated && mounted) {
         context.go(AppRoutes.home);
       } else if (state is AuthError && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(state.message),
-            backgroundColor: Colors.red,
-          ),
+        AppErrorFormatter.showFloatingSnackBar(
+          context,
+          error: state.message,
         );
       }
     });

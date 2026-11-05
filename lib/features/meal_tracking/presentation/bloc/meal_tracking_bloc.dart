@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/domain/entities/meal_entity.dart';
 import '../../../../core/domain/repositories/meal_repository.dart';
+import '../../../../core/utils/app_error_formatter.dart';
 
 // ── Events ──
 abstract class MealTrackingEvent extends Equatable {
@@ -119,7 +120,7 @@ class MealTrackingBloc extends Bloc<MealTrackingEvent, MealTrackingState> {
       final meals = await _mealRepository.getMealsByDate(event.userId, event.date);
       emit(_buildLoadedState(event.date, meals));
     } catch (e) {
-      emit(MealTrackingError(e.toString()));
+      emit(MealTrackingError(AppErrorFormatter.format(e)));
     }
   }
 
@@ -143,7 +144,7 @@ class MealTrackingBloc extends Bloc<MealTrackingEvent, MealTrackingState> {
       final meals = await _mealRepository.getMealsByDate(event.userId, date);
       emit(_buildLoadedState(date, meals));
     } catch (e) {
-      emit(MealTrackingError(e.toString()));
+      emit(MealTrackingError(AppErrorFormatter.format(e)));
     }
   }
 
@@ -177,7 +178,7 @@ class MealTrackingBloc extends Bloc<MealTrackingEvent, MealTrackingState> {
       }).toList();
       emit(_buildLoadedState(currentState.selectedDate, meals));
     } catch (e) {
-      emit(MealTrackingError(e.toString()));
+      emit(MealTrackingError(AppErrorFormatter.format(e)));
     }
   }
 

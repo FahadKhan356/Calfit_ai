@@ -7,6 +7,7 @@ import '../../../../core/domain/repositories/water_repository.dart';
 import '../../../../core/services/home_data_cache.dart';
 import '../../../../core/services/home_data_refresh_notifier.dart';
 import '../../../../core/services/local_notification_service.dart';
+import '../../../../core/utils/app_error_formatter.dart';
 
 // ── Events ──
 abstract class WaterTrackerEvent extends Equatable {
@@ -108,7 +109,7 @@ class WaterTrackerBloc extends Bloc<WaterTrackerEvent, WaterTrackerState> {
       HomeDataCache.updateWater(event.userId, consumedWaterMl: totalMl);
     } catch (e) {
       if (state is! WaterDataLoaded) {
-        emit(WaterTrackerError(e.toString()));
+        emit(WaterTrackerError(AppErrorFormatter.format(e)));
       }
     }
   }
@@ -163,7 +164,7 @@ class WaterTrackerBloc extends Bloc<WaterTrackerEvent, WaterTrackerState> {
         HomeDataCache.updateWater(event.userId, consumedWaterMl: previousTotal);
         HomeDataRefreshNotifier.instance.refresh();
       }
-      emit(WaterTrackerError(e.toString()));
+      emit(WaterTrackerError(AppErrorFormatter.format(e)));
     }
   }
 
@@ -204,7 +205,7 @@ class WaterTrackerBloc extends Bloc<WaterTrackerEvent, WaterTrackerState> {
         HomeDataCache.updateWater(event.userId, consumedWaterMl: previousTotal);
         HomeDataRefreshNotifier.instance.refresh();
       }
-      emit(WaterTrackerError(e.toString()));
+      emit(WaterTrackerError(AppErrorFormatter.format(e)));
     }
   }
 }

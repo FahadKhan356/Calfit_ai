@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../data/models/notification_setting_model.dart';
 import '../../domain/repositories/notification_repository.dart';
+import '../../../../core/utils/app_error_formatter.dart';
 
 // ── Events ──
 abstract class NotificationsEvent extends Equatable {
@@ -69,7 +70,7 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
       final settings = await _notificationRepository.getNotificationSettings(event.userId);
       emit(NotificationSettingsLoaded(settings));
     } catch (e) {
-      emit(NotificationsError(e.toString()));
+      emit(NotificationsError(AppErrorFormatter.format(e)));
     }
   }
 
@@ -80,7 +81,7 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
       final settings = await _notificationRepository.getNotificationSettings(event.userId);
       emit(NotificationSettingsLoaded(settings));
     } catch (e) {
-      emit(NotificationsError(e.toString()));
+      emit(NotificationsError(AppErrorFormatter.format(e)));
     }
   }
 }

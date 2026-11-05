@@ -5,10 +5,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/services/avatar_uploader.dart';
+import '../../../../core/utils/app_error_formatter.dart';
 import '../../data/models/user_profile_model.dart';
 import '../../domain/repositories/profile_repository.dart';
 
 import '../../../../shared/theme/app_theme.dart';
+import '../../../../shared/widgets/network_error_widget.dart';
 
 const _purple = Color(AppColors.authPurple);
 
@@ -45,9 +47,11 @@ class PersonalInfoScreen extends StatefulWidget {
 }
 
 class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
+  final _formKey = GlobalKey<FormState>();
   UserProfileModel? _profile;
   bool _loading = true;
   bool _saving = false;
+  dynamic _error;
 
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
   Color get _bg => _isDark ? AppDarkColors.background : const Color(0xFFF7F6FB);
@@ -107,11 +111,17 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
       setState(() {
         _profile = profile;
         _loading = false;
+        _error = null;
         _populate(profile);
       });
     } catch (e) {
       debugPrint('PersonalInfo load error: $e');
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _error = e;
+          _loading = false;
+        });
+      }
     }
   }
 
@@ -178,12 +188,12 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
       }
       if (!mounted) return;
       setState(() => _uploading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not upload photo. Please try again.'),
-          backgroundColor: Color(0xFFEF4444),
-          behavior: SnackBarBehavior.floating,
-        ),
+      AppErrorFormatter.showFloatingSnackBar(
+        context,
+        error: e,
+        customMessage: AppErrorFormatter.isNetworkError(e)
+            ? AppErrorFormatter.noInternetMessage
+            : 'Could not upload photo. Please try again.',
       );
     }
   }
@@ -234,12 +244,12 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
       debugPrint('PersonalInfo save error: $e');
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not save. Please try again.'),
-          backgroundColor: Color(0xFFEF4444),
-          behavior: SnackBarBehavior.floating,
-        ),
+      AppErrorFormatter.showFloatingSnackBar(
+        context,
+        error: e,
+        customMessage: AppErrorFormatter.isNetworkError(e)
+            ? AppErrorFormatter.noInternetMessage
+            : 'Could not save personal information. Please try again.',
       );
     }
   }
@@ -305,37 +315,17 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
             ),
     );
 
-  Widget _buildError() => Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.error_outline_rounded,
-                color: Color(0xFFEF4444), size: 48),
-            const SizedBox(height: 12),
-            Text(
-              'Could not load your profile.',
-              style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: _textPrimary),
-            ),
-            const SizedBox(height: 14),
-            OutlinedButton(
-              onPressed: () {
-                setState(() {
-                  _loading = true;
-                  _profile = null;
-                });
-                _load();
-              },
-              child: const Text('Retry'),
-            ),
-          ],
-        ),
-      ),
-    );
+  Widget _buildError() => NetworkErrorWidget(
+        error: _error,
+        onRetry: () {
+          setState(() {
+            _loading = true;
+            _profile = null;
+            _error = null;
+          });
+          _load();
+        },
+      );
   Widget _buildForm() {
     final profile = _profile!;
     return SingleChildScrollView(
@@ -684,4 +674,3 @@ Row(
     );
   }
 }
-  final _formKey = GlobalKey<FormState>();

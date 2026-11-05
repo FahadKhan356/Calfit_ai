@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/domain/entities/calendar_tracking.dart';
 import '../../../../core/domain/usecases/all_usecases.dart';
+import '../../../../core/utils/app_error_formatter.dart';
 
 // Events
 abstract class AnalyticsEvent extends Equatable {
@@ -79,7 +80,7 @@ class AnalyticsBloc extends Bloc<AnalyticsEvent, AnalyticsState> {
       
       emit(AnalyticsLoaded(calendarData: calendarData, isWeekly: event.isWeekly));
     } catch (e) {
-      emit(AnalyticsError(e.toString()));
+      emit(AnalyticsError(AppErrorFormatter.format(e)));
     }
   }
 }

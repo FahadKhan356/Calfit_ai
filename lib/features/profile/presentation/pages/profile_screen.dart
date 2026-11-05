@@ -20,6 +20,7 @@ import '../../../../core/services/home_data_refresh_notifier.dart';
 import '../../../../core/services/water_goal_resolver.dart';
 import '../../../../core/services/streak_service.dart';
 import '../../../../core/theme/theme_controller.dart';
+import '../../../../core/utils/app_error_formatter.dart';
 import '../../../../core/utils/weight_progress_calculator.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../data/models/user_profile_model.dart';
@@ -648,12 +649,12 @@ class _ProfileScreenState extends State<ProfileScreen>
       }
       if (!mounted) return;
       setState(() => _changingPhoto = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not update photo. Please try again.'),
-          backgroundColor: Color(0xFFEF4444),
-          behavior: SnackBarBehavior.floating,
-        ),
+      AppErrorFormatter.showFloatingSnackBar(
+        context,
+        error: e,
+        customMessage: AppErrorFormatter.isNetworkError(e)
+            ? AppErrorFormatter.noInternetMessage
+            : 'Could not update photo. Please try again.',
       );
     }
   }

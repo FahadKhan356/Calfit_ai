@@ -168,8 +168,12 @@ class CoachController extends ChangeNotifier {
         updateInitialGreetingWithSummary(dailySummaryProvider.summary);
       }
       // 2. Fetch full sync from repository
-      final summary = await _repository.fetchDailySummary(userId);
-      updateInitialGreetingWithSummary(summary);
+      try {
+        final summary = await _repository.fetchDailySummary(userId);
+        updateInitialGreetingWithSummary(summary);
+      } catch (e) {
+        debugPrint('⚠️ [CoachController] syncData error: $e');
+      }
     }
     dailySummaryProvider.setSyncing(false);
   }

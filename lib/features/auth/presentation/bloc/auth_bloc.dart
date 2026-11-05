@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/domain/entities/user_entity.dart';
 import '../../../../core/domain/repositories/auth_repository.dart';
 import '../../../../core/domain/usecases/all_usecases.dart';
+import '../../../../core/utils/app_error_formatter.dart';
 
 // Events
 abstract class AuthEvent extends Equatable {
@@ -86,7 +87,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
       emit(Authenticated(user));
     } catch (e) {
-      emit(AuthError(e.toString()));
+      emit(AuthError(AppErrorFormatter.format(e)));
     }
   }
 
@@ -100,7 +101,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
       emit(Authenticated(user));
     } catch (e) {
-      emit(AuthError(e.toString()));
+      emit(AuthError(AppErrorFormatter.format(e)));
     }
   }
 
@@ -110,7 +111,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       await _authRepository.signOut();
       emit(Unauthenticated());
     } catch (e) {
-      emit(AuthError(e.toString()));
+      emit(AuthError(AppErrorFormatter.format(e)));
     }
   }
 

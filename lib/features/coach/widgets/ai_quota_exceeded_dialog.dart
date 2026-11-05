@@ -222,34 +222,33 @@ class AiQuotaExceededDialog extends StatelessWidget {
     bool isHighlighted = false,
   }) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Row(
-          children: [
-            Icon(
-              isHighlighted
-                  ? Icons.check_circle_rounded
-                  : (isCurrent ? Icons.circle_outlined : Icons.star_outline_rounded),
-              size: 16,
-              color: isHighlighted ? const Color(0xFF5B4BDB) : const Color(0xFF7A7699),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              tier,
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 12.5,
-                fontWeight: isHighlighted ? FontWeight.w700 : FontWeight.w600,
-                color: isHighlighted ? const Color(0xFF5B4BDB) : const Color(0xFF1E1B3A),
-              ),
-            ),
-          ],
+        Icon(
+          isHighlighted
+              ? Icons.check_circle_rounded
+              : (isCurrent ? Icons.circle_outlined : Icons.star_outline_rounded),
+          size: 16,
+          color: isHighlighted ? const Color(0xFF5B4BDB) : const Color(0xFF7A7699),
         ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            tier,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 12.5,
+              fontWeight: isHighlighted ? FontWeight.w700 : FontWeight.w600,
+              color: isHighlighted ? const Color(0xFF5B4BDB) : const Color(0xFF1E1B3A),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
         Text(
           details,
+          textAlign: TextAlign.end,
           style: TextStyle(
             fontFamily: 'Inter',
-            fontSize: 12,
+            fontSize: 11.5,
             fontWeight: isHighlighted ? FontWeight.w600 : FontWeight.w500,
             color: isHighlighted ? const Color(0xFF5B4BDB) : const Color(0xFF4A4670),
           ),

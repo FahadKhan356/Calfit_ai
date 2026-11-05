@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/domain/repositories/ai_quota_repository.dart';
 import '../../../../core/domain/repositories/subscription_repository.dart';
 import '../../../../core/services/entitlement_service.dart';
+import '../../../../core/utils/app_error_formatter.dart';
 
 // ── Events ──
 abstract class SubscriptionEvent extends Equatable {
@@ -99,7 +100,7 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
       emit(SubscriptionStatusLoaded(isPremium,
           plan: isPremium ? subscription?.plan : null));
     } catch (e) {
-      emit(SubscriptionError(e.toString()));
+      emit(SubscriptionError(AppErrorFormatter.format(e)));
     }
   }
 
@@ -122,7 +123,7 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
       emit(SubscriptionStatusLoaded(subscription.isActive,
           plan: subscription.plan));
     } catch (e) {
-      emit(SubscriptionError(e.toString()));
+      emit(SubscriptionError(AppErrorFormatter.format(e)));
     }
   }
 
@@ -147,7 +148,7 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
       emit(SubscriptionStatusLoaded(subscription?.isActive ?? false,
           plan: subscription?.plan));
     } catch (e) {
-      emit(SubscriptionError(e.toString()));
+      emit(SubscriptionError(AppErrorFormatter.format(e)));
     }
   }
 
@@ -165,7 +166,7 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
       }
       emit(const SubscriptionStatusLoaded(false));
     } catch (e) {
-      emit(SubscriptionError(e.toString()));
+      emit(SubscriptionError(AppErrorFormatter.format(e)));
     }
   }
 }

@@ -13,8 +13,10 @@ import '../../../../core/domain/repositories/water_repository.dart';
 import '../../../../core/domain/usecases/all_usecases.dart';
 import '../../../../core/services/home_data_refresh_notifier.dart';
 import '../../../../core/services/streak_service.dart';
+import '../../../../core/utils/app_error_formatter.dart';
 import '../../../../models/food_result.dart';
 import '../../../../shared/theme/app_theme.dart';
+import '../../../../shared/widgets/network_error_widget.dart';
 import '../../../meal_tracking/presentation/pages/food_nutrition_detail_sheet.dart';
 import '../../../meal_tracking/presentation/pages/meal_tracking_screen.dart'
     show MealLog;
@@ -192,6 +194,11 @@ class _ActivityCalendarScreenState extends State<ActivityCalendarScreen> {
         setState(() {
           _loadingDayHistory = false;
         });
+        AppErrorFormatter.showFloatingSnackBar(
+          context,
+          error: e,
+          onRetry: () => _loadDayHistory(date),
+        );
       }
     }
   }
@@ -253,7 +260,7 @@ class _ActivityCalendarScreenState extends State<ActivityCalendarScreen> {
       }
       if (_tracking == null) {
         setState(() {
-          _error = e.toString();
+          _error = AppErrorFormatter.format(e);
           _loading = false;
         });
       }
@@ -368,27 +375,10 @@ Widget _buildHeader() => Padding(
       ),
     );
 
-  Widget _buildError() => Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.cloud_off_rounded, size: 42, color: _textSecondary),
-          const SizedBox(height: 12),
-          Text(
-            'Could not load your activity.\n$_error',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: _textSecondary, fontSize: 14, height: 1.5),
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton(
-            onPressed: _load,
-            style: ElevatedButton.styleFrom(backgroundColor: _purple),
-            child: const Text('Retry'),
-          ),
-        ],
-      ),
-    );
+  Widget _buildError() => NetworkErrorWidget(
+        error: _error,
+        onRetry: _load,
+      );
 
   Widget _buildContent() => SingleChildScrollView(
       physics: const BouncingScrollPhysics(),

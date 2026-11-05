@@ -1974,7 +1974,9 @@ class _MacroCard extends StatelessWidget {
   final Color borderColor;
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return AnimatedBuilder(
       animation: animation,
       builder: (context, child) {
         final intervalStart = 0.22 + (index * 0.06);
@@ -2041,37 +2043,32 @@ class _MacroCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            Builder(
-              builder: (context) {
-                final isDark = Theme.of(context).brightness == Brightness.dark;
-                return FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: RichText(
-                    text: TextSpan(
-                      children: [
-                        TextSpan(
-                          text: current,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: isDark ? AppDarkColors.textPrimary : kHeadline,
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                        TextSpan(
-                          text: ' $total',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w500,
-                            color: isDark ? AppDarkColors.textSecondary : kBody,
-                          ),
-                        ),
-                      ],
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: RichText(
+                text: TextSpan(
+                  children: [
+                    TextSpan(
+                      text: current,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: isDark ? AppDarkColors.textPrimary : kHeadline,
+                        letterSpacing: -0.5,
+                      ),
                     ),
-                  ),
-                );
-              },
+                    TextSpan(
+                      text: ' $total',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w500,
+                        color: isDark ? AppDarkColors.textSecondary : kBody,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
             const SizedBox(height: 8),
             ClipRRect(
@@ -2100,6 +2097,7 @@ class _MacroCard extends StatelessWidget {
         ),
       ),
     );
+  }
 }
 
 // ─────────────────────────────────────────────

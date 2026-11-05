@@ -45,7 +45,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
   Color get _surfaceAlt =>
       _isDark ? AppDarkColors.surfaceAlt : const Color(0xFFF1F5F9);
   Color get _textPrimary =>
-      _isDark ? AppDarkColors.textPrimary : const Color(0xFFFAF4EE);
+      _isDark ? AppDarkColors.textPrimary : const Color(0xFF0F172A);
   Color get _textSecondary =>
       _isDark ? AppDarkColors.textSecondary : const Color(0xFF64748B);
   Color get _borderColor =>
@@ -253,7 +253,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
               ),
               Expanded(
                 child: _rangeTab(
-                  label: 'Monthly (${DateTime.now().day} Days)',
+                  label: 'This Month',
                   icon: Icons.calendar_month_rounded,
                   isActive: !isWeekly,
                   onTap: () {
@@ -1238,18 +1238,6 @@ class BarChartPainter extends CustomPainter {
         );
         startX += dashWidth + dashSpace;
       }
-
-      textPainter
-        ..text = TextSpan(
-          text: 'Goal ${targetLine.toInt()}',
-          style: const TextStyle(
-            fontSize: 9.5,
-            color: _kPrimary,
-            fontWeight: FontWeight.bold,
-          ),
-        )
-        ..layout()
-        ..paint(canvas, Offset(chartWidth - textPainter.width - 4, targetY - 14));
     }
 
     // Draw Bars

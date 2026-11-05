@@ -1905,8 +1905,8 @@ class _MacroRow extends StatelessWidget {
             progress: proteinTotal <= 0
                 ? 0.0
                 : (proteinCurrent / proteinTotal).clamp(0.0, 1.0),
-            bgColor: isDark ? AppDarkColors.surface : const Color(0xFFF8F7FF),
-            borderColor: isDark ? AppDarkColors.border : const Color(0xFFE0E7FF),
+            bgColor: isDark ? AppDarkColors.surface : Colors.white,
+            borderColor: isDark ? AppDarkColors.border : const Color(0xFFE2E8F0),
           ),
         ),
         const SizedBox(width: 10),
@@ -1915,15 +1915,15 @@ class _MacroRow extends StatelessWidget {
             animation: animation,
             index: 1,
             icon: Icons.restaurant_rounded,
-            iconColor: const Color(0xFFF59E0B),
+            iconColor: const Color(0xFF8B5CF6),
             label: 'CARBS',
             current: '${carbsCurrent.round()}g',
             total: '/ ${carbsTotal.round()}g',
             progress: carbsTotal <= 0
                 ? 0.0
                 : (carbsCurrent / carbsTotal).clamp(0.0, 1.0),
-            bgColor: isDark ? AppDarkColors.surface : const Color(0xFFFFFDF5),
-            borderColor: isDark ? const Color(0xFF4A381C) : const Color(0xFFFEF3C7),
+            bgColor: isDark ? AppDarkColors.surface : Colors.white,
+            borderColor: isDark ? AppDarkColors.border : const Color(0xFFE2E8F0),
           ),
         ),
         const SizedBox(width: 10),
@@ -1932,15 +1932,15 @@ class _MacroRow extends StatelessWidget {
             animation: animation,
             index: 2,
             icon: Icons.local_fire_department_rounded,
-            iconColor: const Color(0xFFF43F5E),
+            iconColor: const Color(0xFFA855F7),
             label: 'FATS',
             current: '${fatCurrent.round()}g',
             total: '/ ${fatTotal.round()}g',
             progress: fatTotal <= 0
                 ? 0.0
                 : (fatCurrent / fatTotal).clamp(0.0, 1.0),
-            bgColor: isDark ? AppDarkColors.surface : const Color(0xFFFFF5F6),
-            borderColor: isDark ? const Color(0xFF4E2429) : const Color(0xFFFFE4E6),
+            bgColor: isDark ? AppDarkColors.surface : Colors.white,
+            borderColor: isDark ? AppDarkColors.border : const Color(0xFFE2E8F0),
           ),
         ),
       ],
@@ -2033,7 +2033,7 @@ class _MacroCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 9.5,
                       fontWeight: FontWeight.w800,
-                      color: iconColor,
+                      color: isDark ? AppDarkColors.textSecondary : const Color(0xFF64748B),
                       letterSpacing: 0.8,
                     ),
                   ),
@@ -2153,14 +2153,14 @@ class _MealCard extends StatelessWidget {
                     height: 44,
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFFFB923C), Color(0xFFEA580C)],
+                        colors: [Color(0xFF7E70F6), Color(0xFF5B4EE8)],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
                       borderRadius: BorderRadius.circular(13),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFFEA580C).withValues(alpha: 0.28),
+                          color: const Color(0xFF5B4EE8).withValues(alpha: 0.28),
                           blurRadius: 8,
                           offset: const Offset(0, 3),
                         ),
@@ -2204,12 +2204,12 @@ class _MealCard extends StatelessWidget {
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 8.5),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFFF97316), Color(0xFFEA580C)],
+                    colors: [Color(0xFF6366F1), Color(0xFF4F46E5)],
                   ),
                   borderRadius: BorderRadius.circular(100),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFFEA580C).withValues(alpha: 0.3),
+                      color: const Color(0xFF4F46E5).withValues(alpha: 0.3),
                       blurRadius: 8,
                       offset: const Offset(0, 3),
                     ),
@@ -2285,17 +2285,17 @@ class _WaterCard extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: isDark ? AppDarkColors.surface : const Color(0xFFF0F9FF),
+                color: isDark ? AppDarkColors.surface : Colors.white,
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(
-                  color: isDark ? AppDarkColors.border : const Color(0xFFBAE6FD),
+                  color: isDark ? AppDarkColors.border : const Color(0xFFE2E8F0),
                   width: 1.2,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF0284C7).withValues(alpha: isDark ? 0.03 : 0.06),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
+                    color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.025),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
                   ),
                 ],
               ),
@@ -2410,19 +2410,19 @@ class _WaterCard extends StatelessWidget {
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       decoration: BoxDecoration(
-                        color: isDark ? AppDarkColors.surfaceAlt : const Color(0xFFE0F2FE),
+                        color: isDark ? AppDarkColors.surfaceAlt : const Color(0xFFF1F5F9),
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                          color: isDark ? AppDarkColors.border : const Color(0xFFBAE6FD),
+                          color: isDark ? AppDarkColors.border : const Color(0xFFE2E8F0),
                         ),
                       ),
-                      child: const Center(
+                      child: Center(
                         child: Text(
                           '+250ml',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFF0284C7),
+                            color: isDark ? AppDarkColors.textPrimary : const Color(0xFF0284C7),
                           ),
                         ),
                       ),

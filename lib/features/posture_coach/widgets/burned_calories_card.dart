@@ -79,7 +79,7 @@ class _BurnedCaloriesCardState extends State<BurnedCaloriesCard> {
         color: isDark ? AppDarkColors.surface : Colors.white,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isDark ? AppDarkColors.border : const Color(0xFFE8E6F5),
+          color: isDark ? AppDarkColors.border : const Color(0xFFE2E8F0),
           width: 1.2,
         ),
       ),
@@ -97,12 +97,12 @@ class _BurnedCaloriesCardState extends State<BurnedCaloriesCard> {
                     width: 42,
                     height: 42,
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF331A18) : const Color(0xFFFFEDE6),
+                      color: isDark ? const Color(0xFF261D3B) : const Color(0xFFEEF2FF),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(
+                    child: const Icon(
                       Icons.local_fire_department_rounded,
-                      color: isDark ? const Color(0xFFFF6B6B) : const Color(0xFFE53935),
+                      color: Color(0xFF6366F1),
                       size: 22,
                     ),
                   ),
@@ -228,8 +228,8 @@ class _BurnedCaloriesCardState extends State<BurnedCaloriesCard> {
                       ),
                       decoration: BoxDecoration(
                         color: isDark
-                            ? const Color(0xFF331A18)
-                            : const Color(0xFFFFEDE6),
+                            ? const Color(0xFF261D3B)
+                            : const Color(0xFFEEF2FF),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
@@ -238,8 +238,8 @@ class _BurnedCaloriesCardState extends State<BurnedCaloriesCard> {
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: isDark
-                              ? const Color(0xFFFF6B6B)
-                              : const Color(0xFFE53935),
+                              ? const Color(0xFF818CF8)
+                              : const Color(0xFF6366F1),
                         ),
                       ),
                     ),

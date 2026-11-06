@@ -95,8 +95,10 @@ class AiQuotaRepositoryImpl implements AiQuotaRepository {
             planType: result.planType,
             chatsUsedToday: quotaType == 'chat' ? result.usedToday : current.chatsUsedToday,
             scansUsedToday: quotaType == 'scan' ? result.usedToday : current.scansUsedToday,
+            postureUsedToday: quotaType == 'posture' ? result.usedToday : current.postureUsedToday,
             dailyChatLimit: quotaType == 'chat' ? result.dailyLimit : current.dailyChatLimit,
             dailyScanLimit: quotaType == 'scan' ? result.dailyLimit : current.dailyScanLimit,
+            dailyPostureLimit: quotaType == 'posture' ? result.dailyLimit : current.dailyPostureLimit,
             lastResetDate: DateTime.now(),
           );
           await _saveLocalLimits(updated);
@@ -111,14 +113,24 @@ class AiQuotaRepositoryImpl implements AiQuotaRepository {
     // 2. Resilient local quota evaluation
     final current = await _getLocalLimitsOrCompute(userId);
     final isChat = quotaType == 'chat';
-    final limit = isChat ? current.dailyChatLimit : current.dailyScanLimit;
-    final used = isChat ? current.chatsUsedToday : current.scansUsedToday;
+    final isPosture = quotaType == 'posture';
+    final limit = isChat
+        ? current.dailyChatLimit
+        : isPosture
+            ? current.dailyPostureLimit
+            : current.dailyScanLimit;
+    final used = isChat
+        ? current.chatsUsedToday
+        : isPosture
+            ? current.postureUsedToday
+            : current.scansUsedToday;
 
     if (used < limit) {
       final newUsed = used + 1;
       final updated = current.copyWith(
         chatsUsedToday: isChat ? newUsed : current.chatsUsedToday,
-        scansUsedToday: !isChat ? newUsed : current.scansUsedToday,
+        scansUsedToday: (!isChat && !isPosture) ? newUsed : current.scansUsedToday,
+        postureUsedToday: isPosture ? newUsed : current.postureUsedToday,
         lastResetDate: DateTime.now(),
       );
       await _saveLocalLimits(updated);
@@ -158,6 +170,7 @@ class AiQuotaRepositoryImpl implements AiQuotaRepository {
       planType: PlanLimits.isPaid(planType) ? planType : 'free',
       dailyChatLimit: limits.dailyChats,
       dailyScanLimit: limits.dailyScans,
+      dailyPostureLimit: limits.dailyPostureWorkouts,
     );
     await _saveLocalLimits(updated);
 
@@ -175,8 +188,10 @@ class AiQuotaRepositoryImpl implements AiQuotaRepository {
         'plan_type': entity.planType,
         'daily_chat_limit': entity.dailyChatLimit,
         'daily_scan_limit': entity.dailyScanLimit,
+        'daily_posture_limit': entity.dailyPostureLimit,
         'chats_used_today': entity.chatsUsedToday,
         'scans_used_today': entity.scansUsedToday,
+        'posture_used_today': entity.postureUsedToday,
         'last_reset_date': _localDateStr(),
       });
       await prefs.setString(key, jsonStr);
@@ -198,6 +213,7 @@ class AiQuotaRepositoryImpl implements AiQuotaRepository {
         if (lastReset != today) {
           map['chats_used_today'] = 0;
           map['scans_used_today'] = 0;
+          map['posture_used_today'] = 0;
           map['last_reset_date'] = today;
         }
 
@@ -217,8 +233,10 @@ class AiQuotaRepositoryImpl implements AiQuotaRepository {
         'plan_type': entity.planType,
         'daily_chat_limit': entity.dailyChatLimit,
         'daily_scan_limit': entity.dailyScanLimit,
+        'daily_posture_limit': entity.dailyPostureLimit,
         'chats_used_today': entity.chatsUsedToday,
         'scans_used_today': entity.scansUsedToday,
+        'posture_used_today': entity.postureUsedToday,
         'last_reset_date': _localDateStr(),
       }).then((_) {}).catchError((_) {});
     } catch (_) {}

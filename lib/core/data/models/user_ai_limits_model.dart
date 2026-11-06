@@ -10,6 +10,8 @@ class UserAiLimitsModel extends UserAiLimitsEntity {
     required super.chatsUsedToday,
     required super.scansUsedToday,
     required super.lastResetDate,
+    super.dailyPostureLimit = 3,
+    super.postureUsedToday = 0,
   });
 
   factory UserAiLimitsModel.fromJson(Map<String, dynamic> json) {
@@ -35,6 +37,9 @@ class UserAiLimitsModel extends UserAiLimitsEntity {
           toInt(json['daily_scan_limit'], PlanLimits.free.dailyScans),
       chatsUsedToday: toInt(json['chats_used_today'], 0),
       scansUsedToday: toInt(json['scans_used_today'], 0),
+      dailyPostureLimit:
+          toInt(json['daily_posture_limit'], PlanLimits.free.dailyPostureWorkouts),
+      postureUsedToday: toInt(json['posture_used_today'], 0),
       lastResetDate: toDate(json['last_reset_date']),
     );
   }
@@ -46,6 +51,8 @@ class UserAiLimitsModel extends UserAiLimitsEntity {
         'daily_scan_limit': dailyScanLimit,
         'chats_used_today': chatsUsedToday,
         'scans_used_today': scansUsedToday,
+        'daily_posture_limit': dailyPostureLimit,
+        'posture_used_today': postureUsedToday,
         'last_reset_date': lastResetDate.toIso8601String().split('T').first,
       };
 }

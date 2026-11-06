@@ -5,11 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 /// Glassmorphic Paywall / Quota Exceeded Bottom Sheet shown when
-/// free or tier daily AI quotas (Chat or Food Scan) are exhausted.
+/// free or tier daily AI quotas (Chat, Food Scan, or Posture Coach) are exhausted.
 class AiQuotaExceededDialog extends StatelessWidget {
   const AiQuotaExceededDialog({
     super.key,
-    required this.quotaType, // 'chat' or 'scan'
+    required this.quotaType, // 'chat', 'scan', or 'posture'
     required this.usedToday,
     required this.dailyLimit,
     required this.planType,
@@ -43,7 +43,18 @@ class AiQuotaExceededDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isChat = quotaType == 'chat';
-    final typeName = isChat ? 'AI Coach Chat' : 'Food Scan';
+    final isPosture = quotaType == 'posture';
+    final typeName = isChat
+        ? 'AI Coach Chat'
+        : isPosture
+            ? 'AI Posture Coach'
+            : 'Food Scan';
+
+    final subtitle = isChat
+        ? "You've used $usedToday of $dailyLimit free queries today. Upgrade to Pro for up to ${PlanLimits.pro.dailyChats} coach chats a day."
+        : isPosture
+            ? "You've used $usedToday of $dailyLimit free AI posture sessions today. Upgrade to Pro for unlimited AI exercise tracking, rep counting & form corrections."
+            : "You've used $usedToday of $dailyLimit free AI scans today. Upgrade to Pro for unlimited AI scans and full micronutrient insights.";
 
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
@@ -118,9 +129,7 @@ class AiQuotaExceededDialog extends StatelessWidget {
 
               // Subtitle
               Text(
-                isChat
-                    ? "You've used $usedToday of $dailyLimit free queries today. Upgrade to Pro for up to ${PlanLimits.pro.dailyChats} coach chats a day."
-                    : "You've used $usedToday of $dailyLimit free AI scans today. Upgrade to Pro for unlimited AI scans and full micronutrient insights.",
+                subtitle,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontFamily: 'Inter',
@@ -145,20 +154,20 @@ class AiQuotaExceededDialog extends StatelessWidget {
                     _buildTierRow(
                       tier: 'Free',
                       details:
-                          '${PlanLimits.free.dailyChats} chats · ${PlanLimits.free.dailyScans} scans / day',
+                          '${PlanLimits.free.dailyChats} chats · ${PlanLimits.free.dailyScans} scans · ${PlanLimits.free.dailyPostureWorkouts} workouts / day',
                       isCurrent: !PlanLimits.isPaid(planType),
                     ),
                     const Divider(height: 16, color: Color(0xFFE3DEFF)),
                     _buildTierRow(
                       tier: r'Pro (from $4.99/mo)',
                       details:
-                          '${PlanLimits.pro.dailyChats} chats · Unlimited scans',
+                          '${PlanLimits.pro.dailyChats} chats · Unlimited scans & workouts',
                       isHighlighted: true,
                     ),
                     const Divider(height: 16, color: Color(0xFFE3DEFF)),
                     _buildTierRow(
                       tier: 'Pro includes',
-                      details: 'Micronutrients & more',
+                      details: 'Live rep tracking, form checks, macros & more',
                     ),
                   ],
                 ),
@@ -202,7 +211,7 @@ class AiQuotaExceededDialog extends StatelessWidget {
                   'Maybe Later',
                   style: TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 13.5,
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: Color(0xFF7A7699),
                   ),
@@ -223,34 +232,59 @@ class AiQuotaExceededDialog extends StatelessWidget {
   }) {
     return Row(
       children: [
-        Icon(
-          isHighlighted
-              ? Icons.check_circle_rounded
-              : (isCurrent ? Icons.circle_outlined : Icons.star_outline_rounded),
-          size: 16,
-          color: isHighlighted ? const Color(0xFF5B4BDB) : const Color(0xFF7A7699),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            tier,
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 12.5,
-              fontWeight: isHighlighted ? FontWeight.w700 : FontWeight.w600,
-              color: isHighlighted ? const Color(0xFF5B4BDB) : const Color(0xFF1E1B3A),
+        if (isCurrent)
+          Container(
+            margin: const EdgeInsets.only(right: 8),
+            width: 16,
+            height: 16,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFF7A7699), width: 1.5),
             ),
+          )
+        else if (isHighlighted)
+          Container(
+            margin: const EdgeInsets.only(right: 8),
+            width: 16,
+            height: 16,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              color: Color(0xFF5B4BDB),
+            ),
+            child: const Icon(Icons.check, size: 10, color: Colors.white),
+          )
+        else
+          const Padding(
+            padding: EdgeInsets.only(right: 8),
+            child: Icon(Icons.star_rounded, size: 16, color: Color(0xFF7A7699)),
           ),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          details,
-          textAlign: TextAlign.end,
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 11.5,
-            fontWeight: isHighlighted ? FontWeight.w600 : FontWeight.w500,
-            color: isHighlighted ? const Color(0xFF5B4BDB) : const Color(0xFF4A4670),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tier,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 13,
+                  fontWeight: isHighlighted ? FontWeight.w800 : FontWeight.w700,
+                  color: isHighlighted
+                      ? const Color(0xFF5B4BDB)
+                      : const Color(0xFF1E1B3A),
+                ),
+              ),
+              Text(
+                details,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w400,
+                  color: isHighlighted
+                      ? const Color(0xFF5B4BDB)
+                      : const Color(0xFF7A7699),
+                ),
+              ),
+            ],
           ),
         ),
       ],

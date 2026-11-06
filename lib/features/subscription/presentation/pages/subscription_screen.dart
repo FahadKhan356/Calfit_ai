@@ -256,24 +256,35 @@ class _SubscriptionScreenState extends State<SubscriptionScreen>
                       start: 0.30,
                       end: 0.46,
                       offsetY: 24,
-                      child: Row(
+                      child: Column(
                         children: [
-                          Expanded(
-                            child: _BenefitCard(
-                              icon: Icons.bolt_rounded,
-                              title: 'Unlimited AI Scans',
-                              subtitle:
-                                  'Free plan: ${PlanLimits.free.dailyScans} meal scans a day',
-                            ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _BenefitCard(
+                                  icon: Icons.bolt_rounded,
+                                  title: 'Unlimited AI Scans',
+                                  subtitle:
+                                      'Free plan: ${PlanLimits.free.dailyScans} meal scans a day',
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _BenefitCard(
+                                  icon: Icons.auto_awesome_rounded,
+                                  title: 'Pro AI Coach',
+                                  subtitle:
+                                      'Up to ${PlanLimits.pro.dailyChats} coach chats a day',
+                                ),
+                              ),
+                            ],
                           ),
-                          SizedBox(width: 12),
-                          Expanded(
-                            child: _BenefitCard(
-                              icon: Icons.auto_awesome_rounded,
-                              title: 'Pro AI Coach',
-                              subtitle:
-                                  'Up to ${PlanLimits.pro.dailyChats} coach chats a day',
-                            ),
+                          const SizedBox(height: 10),
+                          _BenefitCard(
+                            icon: Icons.fitness_center_rounded,
+                            title: 'Unlimited AI Posture Coach',
+                            subtitle:
+                                'Free plan: ${PlanLimits.free.dailyPostureWorkouts} workouts/day · Pro: Unlimited rep counts & live form checks',
                           ),
                         ],
                       ),
@@ -862,10 +873,10 @@ class _PlanComparisonCard extends StatelessWidget {
           row('AI food scans', '${PlanLimits.free.dailyScans}/day', 'Unlimited'),
           row('AI coach chats', '${PlanLimits.free.dailyChats}/day',
               '${PlanLimits.pro.dailyChats}/day'),
+          row('AI posture coach', '${PlanLimits.free.dailyPostureWorkouts}/day', 'Unlimited'),
           row('Calories, protein, carbs & fat', '✓', '✓'),
           row('Micronutrients & minerals', '✕', '✓'),
-          row('Food search & barcode', '✓', '✓'),
-          row('AI posture coach', '✓', '✓', last: true),
+          row('Food search & barcode', '✓', '✓', last: true),
         ],
       ),
     );

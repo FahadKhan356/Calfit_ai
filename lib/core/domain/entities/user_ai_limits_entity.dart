@@ -12,6 +12,8 @@ class UserAiLimitsEntity extends Equatable {
     required this.chatsUsedToday,
     required this.scansUsedToday,
     required this.lastResetDate,
+    this.dailyPostureLimit = 3,
+    this.postureUsedToday = 0,
   });
 
   final String userId;
@@ -21,15 +23,22 @@ class UserAiLimitsEntity extends Equatable {
   final int chatsUsedToday;
   final int scansUsedToday;
   final DateTime lastResetDate;
+  final int dailyPostureLimit;
+  final int postureUsedToday;
 
   int get chatsRemaining => (dailyChatLimit - chatsUsedToday).clamp(0, dailyChatLimit);
   int get scansRemaining => (dailyScanLimit - scansUsedToday).clamp(0, dailyScanLimit);
+  int get postureRemaining => (dailyPostureLimit - postureUsedToday).clamp(0, dailyPostureLimit);
 
   bool get isChatLimitReached => chatsUsedToday >= dailyChatLimit;
   bool get isScanLimitReached => scansUsedToday >= dailyScanLimit;
+  bool get isPostureLimitReached => postureUsedToday >= dailyPostureLimit;
 
   /// True when the plan has no daily cap on AI food scans (Pro).
   bool get isScanUnlimited => dailyScanLimit >= kUnlimitedQuota;
+
+  /// True when the plan has no daily cap on AI posture coach workouts (Pro).
+  bool get isPostureUnlimited => dailyPostureLimit >= kUnlimitedQuota;
 
   bool get isPremium => PlanLimits.isPaid(planType);
 
@@ -41,6 +50,8 @@ class UserAiLimitsEntity extends Equatable {
     int? chatsUsedToday,
     int? scansUsedToday,
     DateTime? lastResetDate,
+    int? dailyPostureLimit,
+    int? postureUsedToday,
   }) {
     return UserAiLimitsEntity(
       userId: userId ?? this.userId,
@@ -50,6 +61,8 @@ class UserAiLimitsEntity extends Equatable {
       chatsUsedToday: chatsUsedToday ?? this.chatsUsedToday,
       scansUsedToday: scansUsedToday ?? this.scansUsedToday,
       lastResetDate: lastResetDate ?? this.lastResetDate,
+      dailyPostureLimit: dailyPostureLimit ?? this.dailyPostureLimit,
+      postureUsedToday: postureUsedToday ?? this.postureUsedToday,
     );
   }
 
@@ -58,8 +71,10 @@ class UserAiLimitsEntity extends Equatable {
         planType: 'free',
         dailyChatLimit: PlanLimits.free.dailyChats,
         dailyScanLimit: PlanLimits.free.dailyScans,
+        dailyPostureLimit: PlanLimits.free.dailyPostureWorkouts,
         chatsUsedToday: 0,
         scansUsedToday: 0,
+        postureUsedToday: 0,
         lastResetDate: DateTime.now(),
       );
 
@@ -72,6 +87,8 @@ class UserAiLimitsEntity extends Equatable {
         chatsUsedToday,
         scansUsedToday,
         lastResetDate,
+        dailyPostureLimit,
+        postureUsedToday,
       ];
 }
 
@@ -87,7 +104,7 @@ class QuotaCheckResult extends Equatable {
   });
 
   final bool allowed;
-  final String quotaType; // 'chat' or 'scan'
+  final String quotaType; // 'chat', 'scan', or 'posture'
   final int usedToday;
   final int dailyLimit;
   final int remaining;

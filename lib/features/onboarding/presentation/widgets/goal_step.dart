@@ -9,7 +9,6 @@ class GoalStep extends StatefulWidget {
     this.initialGoal,
     super.key,
   });
-
   final ValueChanged<Map<String, dynamic>> onContinue;
   final String? initialGoal;
 
@@ -85,28 +84,28 @@ class _GoalStepState extends State<GoalStep> {
 
   @override
   Widget build(BuildContext context) => OnboardingStepScaffold(
-      title: 'What’s your primary goal?',
-      subtitle: 'This helps us personalize your calorie & macro targets.',
-      showBack: false,
-      buttonLabel: 'Continue',
-      onBack: () {},
-      onPrimary: _continue,
-      child: Column(
-        children: [
-          for (final goal in _goals) ...[
-            _GoalCard(
-              option: goal,
-              isSelected: _selectedGoal == goal.id,
-              onTap: () {
-                HapticFeedback.selectionClick();
-                setState(() => _selectedGoal = goal.id);
-              },
-            ),
-            const SizedBox(height: 12),
+        title: 'What’s your primary goal?',
+        subtitle: 'This helps us personalize your calorie & macro targets.',
+        showBack: false,
+        buttonLabel: 'Continue',
+        onBack: () {},
+        onPrimary: _continue,
+        child: Column(
+          children: [
+            for (final goal in _goals) ...[
+              _GoalCard(
+                option: goal,
+                isSelected: _selectedGoal == goal.id,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _selectedGoal = goal.id);
+                },
+              ),
+              const SizedBox(height: 12),
+            ],
           ],
-        ],
-      ),
-    );
+        ),
+      );
 }
 
 class _GoalOption {
@@ -138,82 +137,83 @@ class _GoalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOut,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          gradient: isSelected
-              ? LinearGradient(
-                  colors: [
-                    option.color.withValues(alpha: 0.20),
-                    option.color.withValues(alpha: 0.05),
-                  ],
-                )
-              : null,
-          color: Colors.white.withValues(alpha: isSelected ? 0.5 : 0.35),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: isSelected
-                ? option.color.withValues(alpha: 0.8)
-                : Colors.white.withValues(alpha: 0.6),
-            width: isSelected ? 2 : 1.2,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: isSelected
+                ? LinearGradient(
+                    colors: [
+                      option.color.withValues(alpha: 0.20),
+                      option.color.withValues(alpha: 0.05),
+                    ],
+                  )
+                : null,
+            color: Colors.white.withValues(alpha: isSelected ? 0.5 : 0.35),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: isSelected
+                  ? option.color.withValues(alpha: 0.8)
+                  : Colors.white.withValues(alpha: 0.6),
+              width: isSelected ? 2 : 1.2,
+            ),
           ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: option.color.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(16),
+          child: Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: option.color.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(option.icon, color: option.color, size: 26),
               ),
-              child: Icon(option.icon, color: option.color, size: 26),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    option.title,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF14142B),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      option.title,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF14142B),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    option.subtitle,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: Color(0xFF8A8A9A),
+                    const SizedBox(height: 3),
+                    Text(
+                      option.subtitle,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: Color(0xFF8A8A9A),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              width: 26,
-              height: 26,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isSelected ? option.color : Colors.transparent,
-                border: Border.all(
-                  color: isSelected ? option.color : const Color(0xFFC9C7DF),
-                  width: 2,
+                  ],
                 ),
               ),
-              child: isSelected
-                  ? const Icon(Icons.check_rounded, color: Colors.white, size: 16)
-                  : null,
-            ),
-          ],
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isSelected ? option.color : Colors.transparent,
+                  border: Border.all(
+                    color: isSelected ? option.color : const Color(0xFFC9C7DF),
+                    width: 2,
+                  ),
+                ),
+                child: isSelected
+                    ? const Icon(Icons.check_rounded,
+                        color: Colors.white, size: 16)
+                    : null,
+              ),
+            ],
+          ),
         ),
-      ),
-    );
+      );
 }

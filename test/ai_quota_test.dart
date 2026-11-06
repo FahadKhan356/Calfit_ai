@@ -74,6 +74,26 @@ class FakeAiQuotaRepository implements AiQuotaRepository {
         remaining: limits.chatsRemaining,
         planType: limits.planType,
       );
+    } else if (quotaType == 'posture') {
+      if (limits.postureUsedToday >= limits.dailyPostureLimit) {
+        return QuotaCheckResult(
+          allowed: false,
+          quotaType: quotaType,
+          usedToday: limits.postureUsedToday,
+          dailyLimit: limits.dailyPostureLimit,
+          remaining: 0,
+          planType: limits.planType,
+        );
+      }
+      limits = limits.copyWith(postureUsedToday: limits.postureUsedToday + 1);
+      return QuotaCheckResult(
+        allowed: true,
+        quotaType: quotaType,
+        usedToday: limits.postureUsedToday,
+        dailyLimit: limits.dailyPostureLimit,
+        remaining: limits.postureRemaining,
+        planType: limits.planType,
+      );
     } else {
       if (limits.scansUsedToday >= limits.dailyScanLimit) {
         return QuotaCheckResult(
@@ -108,6 +128,7 @@ class FakeAiQuotaRepository implements AiQuotaRepository {
       planType: planType,
       dailyChatLimit: planLimits.dailyChats,
       dailyScanLimit: planLimits.dailyScans,
+      dailyPostureLimit: planLimits.dailyPostureWorkouts,
     );
   }
 }
@@ -442,6 +463,71 @@ void main() {
       expect(fakeQuota.limits.isScanUnlimited, true);
 
       await bloc.close();
+    });
+  });
+
+  group('AI Posture Coach Quota & Limits', () {
+    test('Free plan defaults to 3 posture workouts per day', () {
+      final limits = UserAiLimitsEntity.freeDefault('user-test');
+      expect(limits.dailyPostureLimit, 3);
+      expect(limits.postureUsedToday, 0);
+      expect(limits.postureRemaining, 3);
+      expect(limits.isPostureLimitReached, false);
+      expect(limits.isPostureUnlimited, false);
+    });
+
+    test('Pro plans provide unlimited posture workouts', () {
+      final pro = PlanLimits.pro;
+      final monthly = PlanLimits.forPlan('monthly');
+      final yearly = PlanLimits.forPlan('yearly');
+      expect(pro.dailyPostureWorkouts, kUnlimitedQuota);
+      expect(pro.hasUnlimitedPosture, true);
+      expect(monthly.dailyPostureWorkouts, kUnlimitedQuota);
+      expect(monthly.hasUnlimitedPosture, true);
+      expect(yearly.dailyPostureWorkouts, kUnlimitedQuota);
+      expect(yearly.hasUnlimitedPosture, true);
+    });
+
+    test('checkAndConsumeQuota consumes posture quota until reached', () async {
+      final fakeQuota = FakeAiQuotaRepository(
+        limits: UserAiLimitsEntity.freeDefault('user-test'),
+      );
+
+      // Consume 1st
+      var res = await fakeQuota.checkAndConsumeQuota(
+        userId: 'user-test',
+        quotaType: 'posture',
+      );
+      expect(res.allowed, true);
+      expect(res.usedToday, 1);
+      expect(res.remaining, 2);
+
+      // Consume 2nd
+      res = await fakeQuota.checkAndConsumeQuota(
+        userId: 'user-test',
+        quotaType: 'posture',
+      );
+      expect(res.allowed, true);
+      expect(res.usedToday, 2);
+      expect(res.remaining, 1);
+
+      // Consume 3rd
+      res = await fakeQuota.checkAndConsumeQuota(
+        userId: 'user-test',
+        quotaType: 'posture',
+      );
+      expect(res.allowed, true);
+      expect(res.usedToday, 3);
+      expect(res.remaining, 0);
+
+      // 4th must be blocked
+      res = await fakeQuota.checkAndConsumeQuota(
+        userId: 'user-test',
+        quotaType: 'posture',
+      );
+      expect(res.allowed, false);
+      expect(res.usedToday, 3);
+      expect(res.remaining, 0);
     });
   });
 }

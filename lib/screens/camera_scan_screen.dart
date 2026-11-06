@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
 
@@ -13,8 +12,11 @@ import '../core/config/routes.dart';
 import '../core/di/service_locator.dart';
 import '../core/domain/entities/user_ai_limits_entity.dart';
 import '../core/domain/repositories/ai_quota_repository.dart';
+import '../core/domain/repositories/meal_repository.dart';
 import '../core/services/entitlement_service.dart';
 import '../core/services/home_data_refresh_notifier.dart';
+import '../core/services/local_notification_service.dart';
+import '../core/utils/app_error_formatter.dart';
 import '../features/coach/widgets/ai_quota_exceeded_dialog.dart';
 import '../services/food_scan_service.dart';
 
@@ -234,50 +236,67 @@ class _CameraScanScreenState extends State<CameraScanScreen>
       _showMessage('Please sign in to log a meal.');
       return;
     }
+    if (_results.isEmpty) {
+      _showMessage('No food items detected to log.');
+      return;
+    }
     try {
-      final client = Supabase.instance.client;
-      final meal = await client
-          .from('meals')
-          .insert({
-            'user_id': user.id,
-            'date': DateTime.now().toIso8601String().substring(0, 10),
-            'meal_type': _selectedMealType,
-            'total_calories': _total((item) => item.calories).round(),
-          })
-          .select('id')
-          .single();
-      final mealId = meal['id'];
-      await client.from('meal_items').insert(_results.map((item) {
+      final mealRepo = sl<MealRepository>();
+      final now = DateTime.now();
+
+      for (final item in _results) {
         final scale = _scaleFor(item);
-        return {
-          'meal_id': mealId,
-          'food_name': item.name,
-          'calories': (item.calories * scale).round(),
-          'protein': item.proteinG * scale,
-          'carbs': item.carbsG * scale,
-          'fat': item.fatG * scale,
-          'serving_size': _weightFor(item),
-          'serving_unit': 'g',
-        };
-      }).toList());
+        final calories = (item.calories * scale).round();
+        final protein = item.proteinG * scale;
+        final carbs = item.carbsG * scale;
+        final fat = item.fatG * scale;
+        final servingSize = _weightFor(item);
 
-      final confidence = _results.isEmpty
-          ? 0.0
-          : _results.fold<double>(0, (sum, item) => sum + item.confidence) /
-              _results.length;
+        await mealRepo.addFoodToMeal(
+          userId: user.id,
+          mealType: _selectedMealType.toLowerCase(),
+          foodName: item.name,
+          calories: calories,
+          protein: protein,
+          carbs: carbs,
+          fat: fat,
+          servingSize: servingSize,
+          servingUnit: 'g',
+          date: now,
+        );
+      }
 
-      await client.from('food_scans').insert({
-        'user_id': user.id,
-        'scan_result':
-            jsonEncode(_results.map((item) => item.toJson()).toList()),
-        'confidence': confidence,
-        'scan_type': 'Gemini',
-      });
+      // Record food scan result into food_scans table (best-effort, non-fatal)
+      try {
+        final confidence = _results.fold<double>(0, (sum, item) => sum + item.confidence) /
+            _results.length;
+        await Supabase.instance.client.from('food_scans').insert({
+          'user_id': user.id,
+          'scan_result': {
+            'items': _results.map((item) => item.toJson()).toList(),
+            'total_calories': _total((item) => item.calories).round(),
+          },
+          'confidence': confidence,
+          'scan_type': 'Gemini',
+        });
+      } catch (scanError) {
+        debugPrint('Non-fatal: could not log scan history to food_scans: $scanError');
+      }
+
+      // Trigger local notification
+      final totalCalories = _total((item) => item.calories).round();
+      final summaryNames = _results.map((e) => e.name).take(3).join(', ');
+      LocalNotificationService.instance.triggerMealLoggedNotification(
+        mealType: _selectedMealType,
+        foodName: summaryNames,
+        calories: totalCalories,
+      );
+
+      HomeDataRefreshNotifier.instance.refresh();
 
       if (!mounted) {
         return;
       }
-      HomeDataRefreshNotifier.instance.refresh();
       _showMessage('Meal logged successfully to your daily diary!');
 
       if (widget.embedded) {
@@ -285,9 +304,12 @@ class _CameraScanScreenState extends State<CameraScanScreen>
       } else {
         Navigator.of(context).pop();
       }
-    } on Object catch (_) {
+    } on Object catch (e) {
       if (mounted) {
-        _showMessage('Could not save meal. Try again.');
+        _showMessage(AppErrorFormatter.format(
+          e,
+          defaultMessage: 'Could not save meal. Please try again.',
+        ));
       }
     }
   }

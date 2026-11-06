@@ -18,6 +18,72 @@ import '../../../meal_tracking/presentation/pages/meal_entry_screen.dart';
 class BarcodeScannerScreen extends StatefulWidget {
   const BarcodeScannerScreen({super.key});
 
+  /// Parses a raw scanner capture (1D barcode, QR code URL, GS1, or text)
+  /// into either a candidate numeric barcode or a food search query.
+  static ({String? barcode, String? searchQuery}) parseScannedCode(String raw) {
+    final text = raw.trim();
+    if (text.isEmpty) {
+      return (barcode: null, searchQuery: null);
+    }
+
+    // 1. Direct standard numeric barcode (8 to 14 digits)
+    final pureDigitsRegex = RegExp(r'^\d{8,14}$');
+    if (pureDigitsRegex.hasMatch(text)) {
+      return (barcode: text, searchQuery: null);
+    }
+
+    // 2. GS1 Application Identifier prefix: e.g. (01)05449000000996 or 0105449000000996
+    final gs1Regex = RegExp(r'(?:\(01\)|01)(\d{13,14})');
+    final gs1Match = gs1Regex.firstMatch(text);
+    if (gs1Match != null) {
+      return (barcode: gs1Match.group(1), searchQuery: null);
+    }
+
+    // 3. QR Code with URL (e.g. OpenFoodFacts link, product portal, or query parameters)
+    if (text.startsWith('http://') || text.startsWith('https://')) {
+      try {
+        final uri = Uri.parse(text);
+        // Check query parameters like ?code=, ?barcode=, ?gtin=, ?id=
+        for (final param in ['code', 'barcode', 'gtin', 'ean', 'upc', 'id']) {
+          final val = uri.queryParameters[param];
+          if (val != null && pureDigitsRegex.hasMatch(val.trim())) {
+            return (barcode: val.trim(), searchQuery: null);
+          }
+        }
+        // Check path segments for 8-14 consecutive digits (e.g. /product/3017620422003)
+        for (final segment in uri.pathSegments) {
+          if (pureDigitsRegex.hasMatch(segment)) {
+            return (barcode: segment, searchQuery: null);
+          }
+        }
+        // Check for any 8-14 digit sequence in the URL
+        final inUrlDigits = RegExp(r'(\d{8,14})').firstMatch(text);
+        if (inUrlDigits != null) {
+          return (barcode: inUrlDigits.group(1), searchQuery: null);
+        }
+
+        // If URL has no digits, use the last path segment as search query
+        if (uri.pathSegments.isNotEmpty) {
+          final lastSegment = uri.pathSegments.last;
+          final cleanSegment =
+              lastSegment.replaceAll(RegExp(r'[-_]'), ' ').trim();
+          if (cleanSegment.isNotEmpty) {
+            return (barcode: null, searchQuery: cleanSegment);
+          }
+        }
+      } on Exception catch (_) {}
+    }
+
+    // 4. Any 8-14 consecutive digits in text (e.g. "EAN: 3017620422003")
+    final anyDigits = RegExp(r'\b\d{8,14}\b').firstMatch(text);
+    if (anyDigits != null) {
+      return (barcode: anyDigits.group(0), searchQuery: null);
+    }
+
+    // 5. Otherwise, treat the scanned QR code content as a food search query
+    return (barcode: null, searchQuery: text);
+  }
+
   @override
   State<BarcodeScannerScreen> createState() => _BarcodeScannerScreenState();
 }
@@ -71,27 +137,56 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
   }
 
   Future<void> _handleBarcodeDetected(String barcode) async {
-    final cleanCode = barcode.trim();
-    if (cleanCode.isEmpty || _isProcessing) return;
+    final parsed = BarcodeScannerScreen.parseScannedCode(barcode);
+    final barcodeToLookup = parsed.barcode;
+    final searchFallback = parsed.searchQuery;
+
+    if ((barcodeToLookup == null && searchFallback == null) || _isProcessing) {
+      return;
+    }
 
     setState(() => _isProcessing = true);
     unawaited(HapticFeedback.heavyImpact());
 
+    // Pause scanner camera while displaying sheet/dialog
+    try {
+      await _controller.stop();
+    } on Exception catch (_) {}
+
+    final displayLabel = barcodeToLookup ?? searchFallback ?? barcode.trim();
+
     // Show loading modal/indicator
-    if (!mounted) return;
-    _showLoadingDialog(cleanCode);
+    if (!mounted) {
+      return;
+    }
+    _showLoadingDialog(displayLabel);
 
     try {
       final api = sl<NutritionApiDataSource>();
-      final food = await api.getProductByBarcode(cleanCode);
+      NutritionFood? food;
 
-      if (!mounted) return;
+      // 1. First attempt: barcode lookup if numeric code is extracted
+      if (barcodeToLookup != null) {
+        food = await api.getProductByBarcode(barcodeToLookup);
+      }
+
+      // 2. Second attempt: search food query if QR code was text or barcode lookup returned null
+      if (food == null && searchFallback != null && searchFallback.isNotEmpty) {
+        final searchResults = await api.searchFoods(searchFallback);
+        if (searchResults.isNotEmpty) {
+          food = searchResults.first;
+        }
+      }
+
+      if (!mounted) {
+        return;
+      }
       Navigator.of(context, rootNavigator: true).pop(); // dismiss loading
 
       if (food != null) {
-        await _showProductFoundSheet(food, cleanCode);
+        await _showProductFoundSheet(food, displayLabel);
       } else {
-        await _showProductNotFoundSheet(cleanCode);
+        await _showProductNotFoundSheet(displayLabel);
       }
     } catch (e) {
       if (mounted) {
@@ -107,6 +202,10 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
     } finally {
       if (mounted) {
         setState(() => _isProcessing = false);
+        // Resume scanner camera for next scan
+        try {
+          await _controller.start();
+        } on Exception catch (_) {}
       }
     }
   }
@@ -456,10 +555,11 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                 : MobileScanner(
                     controller: _controller,
                     onDetect: (capture) {
+                      if (_isProcessing) return;
                       final barcodes = capture.barcodes;
                       for (final barcode in barcodes) {
-                        final raw = barcode.rawValue;
-                        if (raw != null && raw.isNotEmpty) {
+                        final raw = barcode.rawValue ?? barcode.displayValue;
+                        if (raw != null && raw.trim().isNotEmpty) {
                           _handleBarcodeDetected(raw);
                           break;
                         }
@@ -527,16 +627,16 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Scan Barcode',
+                            'Scan Barcode or QR Code',
                             style: TextStyle(
                               color: Colors.white,
-                              fontSize: 19,
+                              fontSize: 18,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
                           SizedBox(height: 2),
                           Text(
-                            'Point camera at packaged food',
+                            'Point camera at food packaging or QR code',
                             style: TextStyle(
                               color: Color(0xFFD1C7BD),
                               fontSize: 12,

@@ -88,7 +88,7 @@ class WelcomeScreen extends StatelessWidget {
                           text: const TextSpan(
                             children: [
                               TextSpan(
-                                text: 'NutriLens ',
+                                text: 'FitFuel ',
                                 style: TextStyle(
                                   color: text,
                                   fontSize: 26,
@@ -110,7 +110,7 @@ class WelcomeScreen extends StatelessWidget {
                         const SizedBox(height: 6),
 
                         const Text(
-                          'VISIONARY NUTRITION',
+                          'VISIONARY FITNESS & NUTRITION',
                           style: TextStyle(
                             color: secondary,
                             letterSpacing: 1.8,

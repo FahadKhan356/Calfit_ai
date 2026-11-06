@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide AuthState;
 
 import '../../../../core/config/routes.dart';
 import '../../../../core/constants/app_colors.dart';
@@ -10,7 +13,7 @@ import '../../../../core/utils/app_error_formatter.dart';
 import '../bloc/auth_bloc.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({Key? key}) : super(key: key);
+  const LoginScreen({super.key});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -20,6 +23,12 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
+  bool _isLoading = false;
+  StreamSubscription<AuthState>? _authSubscription;
+
+  static final RegExp _emailRegex = RegExp(
+    r'^[a-zA-Z0-9.!#$%&’*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$',
+  );
 
   @override
   void initState() {
@@ -29,10 +38,17 @@ class _LoginScreenState extends State<LoginScreen> {
 
   void _listenToAuthState() {
     final authBloc = context.read<AuthBloc>();
-    authBloc.stream.listen((state) {
-      if (state is Authenticated && mounted) {
+    _authSubscription = authBloc.stream.listen((state) {
+      if (!mounted) {
+        return;
+      }
+      if (state is AuthLoading) {
+        setState(() => _isLoading = true);
+      } else if (state is Authenticated) {
+        setState(() => _isLoading = false);
         _navigateAfterAuth();
-      } else if (state is AuthError && mounted) {
+      } else if (state is AuthError) {
+        setState(() => _isLoading = false);
         AppErrorFormatter.showFloatingSnackBar(
           context,
           error: state.message,
@@ -53,8 +69,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!hasCompletedOnboarding) {
       // Check DB — user may have completed onboarding before reinstall
       try {
-        final currentUser =
-            Supabase.instance.client.auth.currentUser;
+        final currentUser = Supabase.instance.client.auth.currentUser;
         if (currentUser != null) {
           final response = await Supabase.instance.client
               .from('user_profiles')
@@ -66,9 +81,12 @@ class _LoginScreenState extends State<LoginScreen> {
             hasCompletedOnboarding = true;
           }
         }
-      } catch (_) {}
+      } on Exception catch (_) {}
     }
 
+    if (!mounted) {
+      return;
+    }
     if (!hasCompletedOnboarding) {
       context.go(AppRoutes.onboarding);
     } else {
@@ -76,25 +94,54 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  void _handleBack() {
+    HapticFeedback.lightImpact();
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRoutes.onboarding);
+    }
+  }
+
   Future<void> _handleSignIn() async {
+    if (_isLoading) {
+      return;
+    }
+
     final email = _emailController.text.trim();
     final password = _passwordController.text;
 
-    if (email.isEmpty || password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please fill all fields'),
-          backgroundColor: Colors.red,
-        ),
+    if (email.isEmpty) {
+      AppErrorFormatter.showFloatingSnackBar(
+        context,
+        error: 'Please enter your email',
       );
       return;
     }
 
+    if (!_emailRegex.hasMatch(email)) {
+      AppErrorFormatter.showFloatingSnackBar(
+        context,
+        error: 'Please enter a valid email address',
+      );
+      return;
+    }
+
+    if (password.isEmpty) {
+      AppErrorFormatter.showFloatingSnackBar(
+        context,
+        error: 'Please enter your password',
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
     context.read<AuthBloc>().add(SignInRequested(email, password));
   }
 
   @override
   void dispose() {
+    _authSubscription?.cancel();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -118,7 +165,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                     // ── Back button ──
                     GestureDetector(
-                      onTap: () => context.canPop() ? context.pop() : null,
+                      onTap: _handleBack,
                       child: Container(
                         width: 38,
                         height: 38,
@@ -296,6 +343,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     // ── Sign In button ──
                     _AuthButton(
                       label: 'Sign In',
+                      isLoading: _isLoading,
                       onTap: _handleSignIn,
                     ),
 
@@ -379,10 +427,15 @@ class _LoginScreenState extends State<LoginScreen> {
 
 // ── Auth Button ──
 class _AuthButton extends StatelessWidget {
+  const _AuthButton({
+    required this.label,
+    required this.onTap,
+    this.isLoading = false,
+  });
 
-  const _AuthButton({required this.label, required this.onTap});
   final String label;
   final VoidCallback onTap;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -411,17 +464,26 @@ class _AuthButton extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
           splashColor: Colors.white.withValues(alpha: 0.12),
-          onTap: onTap,
+          onTap: isLoading ? null : onTap,
           child: Center(
-            child: Text(
-              label,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 16.5,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.2,
-              ),
-            ),
+            child: isLoading
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    ),
+                  )
+                : Text(
+                    label,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
           ),
         ),
       ),
@@ -430,12 +492,12 @@ class _AuthButton extends StatelessWidget {
 
 // ── Social Button ──
 class _SocialButton extends StatelessWidget {
-
   const _SocialButton({
     required this.icon,
     required this.label,
     required this.onTap,
   });
+
   final IconData icon;
   final String label;
   final VoidCallback onTap;

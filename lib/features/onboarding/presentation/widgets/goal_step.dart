@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'onboarding_step_scaffold.dart';
 
 /// Step 1 — Primary Goal Selection.
 class GoalStep extends StatefulWidget {
+  const GoalStep({
+    required this.onContinue,
+    this.initialGoal,
+    super.key,
+  });
 
-  const GoalStep({required this.onContinue, super.key});
   final ValueChanged<Map<String, dynamic>> onContinue;
+  final String? initialGoal;
 
   @override
   State<GoalStep> createState() => _GoalStepState();
@@ -13,6 +19,20 @@ class GoalStep extends StatefulWidget {
 
 class _GoalStepState extends State<GoalStep> {
   String? _selectedGoal;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedGoal = widget.initialGoal;
+  }
+
+  @override
+  void didUpdateWidget(covariant GoalStep oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialGoal != null && widget.initialGoal != _selectedGoal) {
+      _selectedGoal = widget.initialGoal;
+    }
+  }
 
   static const _goals = [
     _GoalOption(
@@ -77,7 +97,10 @@ class _GoalStepState extends State<GoalStep> {
             _GoalCard(
               option: goal,
               isSelected: _selectedGoal == goal.id,
-              onTap: () => setState(() => _selectedGoal = goal.id),
+              onTap: () {
+                HapticFeedback.selectionClick();
+                setState(() => _selectedGoal = goal.id);
+              },
             ),
             const SizedBox(height: 12),
           ],
@@ -87,7 +110,6 @@ class _GoalStepState extends State<GoalStep> {
 }
 
 class _GoalOption {
-
   const _GoalOption({
     required this.id,
     required this.title,
@@ -95,6 +117,7 @@ class _GoalOption {
     required this.icon,
     required this.color,
   });
+
   final String id;
   final String title;
   final String subtitle;
@@ -103,12 +126,12 @@ class _GoalOption {
 }
 
 class _GoalCard extends StatelessWidget {
-
   const _GoalCard({
     required this.option,
     required this.isSelected,
     required this.onTap,
   });
+
   final _GoalOption option;
   final bool isSelected;
   final VoidCallback onTap;

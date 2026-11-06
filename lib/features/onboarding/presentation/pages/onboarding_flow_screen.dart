@@ -23,7 +23,7 @@ import '../widgets/target_timeline_step.dart';
 /// - Step 3: Target & Timeline (target weight, pace, date)
 /// - Step 4: Activity & Diet Preference
 class OnboardingFlowScreen extends StatefulWidget {
-  const OnboardingFlowScreen({Key? key}) : super(key: key);
+  const OnboardingFlowScreen({super.key});
 
   @override
   State<OnboardingFlowScreen> createState() => _OnboardingFlowScreenState();
@@ -34,6 +34,7 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
   late final OnboardingBloc _onboardingBloc = sl<OnboardingBloc>();
 
   bool _isSubmitting = false;
+  Map<String, dynamic> _formData = {};
 
   @override
   void dispose() {
@@ -42,19 +43,24 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
   }
 
   void _goToPage(int index) {
-    _pageController.animateToPage(
-      index,
-      duration: const Duration(milliseconds: 400),
-      curve: Curves.easeOutCubic,
-    );
+    if (_pageController.hasClients) {
+      _pageController.animateToPage(
+        index,
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeOutCubic,
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) => BlocProvider.value(
       value: _onboardingBloc,
-          child: BlocListener<OnboardingBloc, OnboardingState>(
+      child: BlocListener<OnboardingBloc, OnboardingState>(
         listener: (context, state) {
           if (state is OnboardingStepState) {
+            setState(() {
+              _formData = Map<String, dynamic>.from(state.formData);
+            });
             _goToPage(state.stepIndex);
           } else if (state is OnboardingSubmitting) {
             setState(() => _isSubmitting = true);
@@ -64,7 +70,7 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
             if (currentUser != null) {
               context.go(AppRoutes.welcome);
             } else {
-              context.go(AppRoutes.login);
+              context.go(AppRoutes.signup);
             }
           } else if (state is OnboardingFailure) {
             setState(() => _isSubmitting = false);
@@ -82,45 +88,53 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
                     ? state.stepIndex
                     : 0;
 
-            return Scaffold(
-              extendBodyBehindAppBar: true,
-              body: Stack(
-                children: [
-                  const OnboardingBackground(),
-                  SafeArea(
-                    child: Column(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(24, 16, 24, 4),
-                          child: OnboardingProgressBar(
-                            stepIndex: stepIndex,
-                            totalSteps: 4,
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Text(
-                            'Step ${stepIndex + 1} of 4',
-                            style: const TextStyle(
-                              color: Color(0xFF8A8A9A),
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 1.2,
+            return PopScope(
+              canPop: stepIndex == 0,
+              onPopInvokedWithResult: (didPop, _) {
+                if (!didPop && stepIndex > 0) {
+                  _onboardingBloc.add(const PreviousStepRequested());
+                }
+              },
+              child: Scaffold(
+                extendBodyBehindAppBar: true,
+                body: Stack(
+                  children: [
+                    const OnboardingBackground(),
+                    SafeArea(
+                      child: Column(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(24, 16, 24, 4),
+                            child: OnboardingProgressBar(
+                              stepIndex: stepIndex,
+                              totalSteps: 4,
                             ),
                           ),
-                        ),
-                        Expanded(
-                          child: PageView.builder(
-                            controller: _pageController,
-                            physics: const NeverScrollableScrollPhysics(),
-                            itemCount: 4,
-                            itemBuilder: (context, index) => _buildStep(index),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Text(
+                              'Step ${stepIndex + 1} of 4',
+                              style: const TextStyle(
+                                color: Color(0xFF8A8A9A),
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 1.2,
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
+                          Expanded(
+                            child: PageView.builder(
+                              controller: _pageController,
+                              physics: const NeverScrollableScrollPhysics(),
+                              itemCount: 4,
+                              itemBuilder: (context, index) => _buildStep(index),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           },
@@ -132,12 +146,14 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
     switch (index) {
       case 0:
         return GoalStep(
+          initialGoal: _formData['goal_type'] as String?,
           onContinue: (data) => _onboardingBloc.add(
             NextStepRequested(stepData: data),
           ),
         );
       case 1:
         return MetricsStep(
+          initialData: _formData,
           onBack: () => _onboardingBloc.add(const PreviousStepRequested()),
           onContinue: (data) => _onboardingBloc.add(
             NextStepRequested(stepData: data),
@@ -145,6 +161,7 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
         );
       case 2:
         return TargetTimelineStep(
+          initialData: _formData,
           onBack: () => _onboardingBloc.add(const PreviousStepRequested()),
           onContinue: (data) => _onboardingBloc.add(
             NextStepRequested(stepData: data),
@@ -152,11 +169,13 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
         );
       case 3:
         return ActivityDietStep(
+          initialData: _formData,
           isSubmitting: _isSubmitting,
           onBack: () => _onboardingBloc.add(const PreviousStepRequested()),
           onSubmit: (data) {
-            _onboardingBloc.add(NextStepRequested(stepData: data));
-            _onboardingBloc.add(const SubmitOnboardingRequested());
+            _onboardingBloc
+              ..add(NextStepRequested(stepData: data))
+              ..add(const SubmitOnboardingRequested());
           },
         );
       default:

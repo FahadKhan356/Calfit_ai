@@ -1,16 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../../../core/constants/app_colors.dart';
 import 'onboarding_step_scaffold.dart';
 
 /// Step 4 — Activity Level & Diet Preference.
 class ActivityDietStep extends StatefulWidget {
-
   const ActivityDietStep({
-    required this.isSubmitting, required this.onBack, required this.onSubmit, super.key,
+    required this.isSubmitting,
+    required this.onBack,
+    required this.onSubmit,
+    this.initialData,
+    super.key,
   });
+
   final bool isSubmitting;
   final VoidCallback onBack;
   final ValueChanged<Map<String, dynamic>> onSubmit;
+  final Map<String, dynamic>? initialData;
 
   @override
   State<ActivityDietStep> createState() => _ActivityDietStepState();
@@ -55,6 +61,48 @@ class _ActivityDietStepState extends State<ActivityDietStep> {
     _DietOption(id: 'vegan', title: 'Vegan', icon: Icons.eco_rounded),
   ];
 
+  @override
+  void initState() {
+    super.initState();
+    final data = widget.initialData;
+    if (data != null) {
+      final act = data['activity_level'];
+      if (act is String) {
+        _activityLevel = act;
+      }
+      final diet = data['diet_preference'];
+      if (diet is String) {
+        _dietPreference = diet;
+      }
+      final wf = data['workout_frequency'];
+      if (wf is num) {
+        _workoutFrequency = wf.toInt().clamp(0, 7);
+      }
+    }
+    _activityLevel ??= 'lightly_active';
+    _dietPreference ??= 'balanced';
+  }
+
+  @override
+  void didUpdateWidget(covariant ActivityDietStep oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final data = widget.initialData;
+    if (data != null && data != oldWidget.initialData) {
+      final act = data['activity_level'];
+      if (act is String) {
+        _activityLevel = act;
+      }
+      final diet = data['diet_preference'];
+      if (diet is String) {
+        _dietPreference = diet;
+      }
+      final wf = data['workout_frequency'];
+      if (wf is num) {
+        _workoutFrequency = wf.toInt().clamp(0, 7);
+      }
+    }
+  }
+
   void _submit() {
     if (_activityLevel == null || _dietPreference == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -66,6 +114,7 @@ class _ActivityDietStepState extends State<ActivityDietStep> {
       );
       return;
     }
+    HapticFeedback.lightImpact();
     widget.onSubmit({
       'activity_level': _activityLevel,
       'diet_preference': _dietPreference,
@@ -80,7 +129,10 @@ class _ActivityDietStepState extends State<ActivityDietStep> {
       showBack: true,
       buttonLabel: 'Calculate & Get Started',
       isSubmitting: widget.isSubmitting,
-      onBack: widget.onBack,
+      onBack: () {
+        HapticFeedback.lightImpact();
+        widget.onBack();
+      },
       onPrimary: _submit,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -92,7 +144,10 @@ class _ActivityDietStepState extends State<ActivityDietStep> {
                 _ActivityCard(
                   option: activity,
                   isSelected: _activityLevel == activity.id,
-                  onTap: () => setState(() => _activityLevel = activity.id),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _activityLevel = activity.id);
+                  },
                 ),
                 if (activity != _activities.last) const SizedBox(height: 10),
               ],
@@ -109,7 +164,10 @@ class _ActivityDietStepState extends State<ActivityDietStep> {
                 _DietChip(
                   option: diet,
                   isSelected: _dietPreference == diet.id,
-                  onTap: () => setState(() => _dietPreference = diet.id),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _dietPreference = diet.id);
+                  },
                 ),
             ],
           ),
@@ -119,12 +177,18 @@ class _ActivityDietStepState extends State<ActivityDietStep> {
           _StepperField(
             value: _workoutFrequency,
             unit: 'days/wk',
-            onDecrement: () => setState(
-              () => _workoutFrequency = (_workoutFrequency - 1).clamp(0, 7),
-            ),
-            onIncrement: () => setState(
-              () => _workoutFrequency = (_workoutFrequency + 1).clamp(0, 7),
-            ),
+            onDecrement: () {
+              HapticFeedback.selectionClick();
+              setState(
+                () => _workoutFrequency = (_workoutFrequency - 1).clamp(0, 7),
+              );
+            },
+            onIncrement: () {
+              HapticFeedback.selectionClick();
+              setState(
+                () => _workoutFrequency = (_workoutFrequency + 1).clamp(0, 7),
+              );
+            },
           ),
         ],
       ),
@@ -150,13 +214,13 @@ class _FieldLabel extends StatelessWidget {
 }
 
 class _ActivityOption {
-
   const _ActivityOption({
     required this.id,
     required this.title,
     required this.subtitle,
     required this.icon,
   });
+
   final String id;
   final String title;
   final String subtitle;
@@ -164,12 +228,12 @@ class _ActivityOption {
 }
 
 class _ActivityCard extends StatelessWidget {
-
   const _ActivityCard({
     required this.option,
     required this.isSelected,
     required this.onTap,
   });
+
   final _ActivityOption option;
   final bool isSelected;
   final VoidCallback onTap;
@@ -245,24 +309,24 @@ class _ActivityCard extends StatelessWidget {
 }
 
 class _DietOption {
-
   const _DietOption({
     required this.id,
     required this.title,
     required this.icon,
   });
+
   final String id;
   final String title;
   final IconData icon;
 }
 
 class _DietChip extends StatelessWidget {
-
   const _DietChip({
     required this.option,
     required this.isSelected,
     required this.onTap,
   });
+
   final _DietOption option;
   final bool isSelected;
   final VoidCallback onTap;
@@ -316,13 +380,13 @@ class _DietChip extends StatelessWidget {
 }
 
 class _StepperField extends StatelessWidget {
-
   const _StepperField({
     required this.value,
     required this.unit,
     required this.onDecrement,
     required this.onIncrement,
   });
+
   final int value;
   final String unit;
   final VoidCallback onDecrement;

@@ -498,7 +498,7 @@ class _CameraScanScreenState extends State<CameraScanScreen>
               Positioned(
                 left: 20,
                 right: 20,
-                bottom: widget.embedded ? 88 : 28,
+                bottom: widget.embedded ? 136 : 28,
                 child: _buildBottomShutterDeck(),
               ),
           ],
@@ -1293,6 +1293,7 @@ class _ResultsSheet extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(height: 120),
           ],
         ),
       ),

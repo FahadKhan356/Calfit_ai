@@ -144,7 +144,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                             _buildAICoachInsight(calendarData),
                             const SizedBox(height: 20),
                             _buildWeightTrackerShortcut(),
-                            const SizedBox(height: 40),
+                            const SizedBox(height: 140),
                           ],
                         ),
                       ),

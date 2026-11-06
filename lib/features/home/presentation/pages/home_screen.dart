@@ -808,7 +808,7 @@ class _HomeContentState extends State<_HomeContent>
               ),
               const SizedBox(height: 14),
               const BurnedCaloriesCard(),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               _MacroRow(
                 animation: _entryController,
                 proteinCurrent: _proteinConsumed,
@@ -819,32 +819,35 @@ class _HomeContentState extends State<_HomeContent>
                 fatTotal: _fatTarget,
               ),
               const SizedBox(height: 14),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: _WaterCard(
-                      animation: _entryController,
-                      totalMl: _waterTotalMl,
-                      targetMl: _waterTargetMl,
-                      onReload: _loadData,
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _WaterCard(
+                        animation: _entryController,
+                        totalMl: _waterTotalMl,
+                        targetMl: _waterTargetMl,
+                        onReload: _loadData,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _AICoachCard(
-                      animation: _entryController,
-                      onTap: () {
-                        if (widget.onNavigateToCoach != null) {
-                          widget.onNavigateToCoach!();
-                        } else {
-                          context.push(AppRoutes.aiCoach);
-                        }
-                      },
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _AICoachCard(
+                        animation: _entryController,
+                        onTap: () {
+                          if (widget.onNavigateToCoach != null) {
+                            widget.onNavigateToCoach!();
+                          } else {
+                            context.push(AppRoutes.aiCoach);
+                          }
+                        },
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
+              const SizedBox(height: 14),
             ],
             AnimatedBuilder(
               animation: _entryController,
@@ -964,7 +967,7 @@ class _HomeContentState extends State<_HomeContent>
                 ),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             // AI Posture Coach Card
             AnimatedBuilder(
               animation: _entryController,
@@ -2281,6 +2284,7 @@ class _WaterCard extends StatelessWidget {
               onReload();
             },
             child: Container(
+              height: double.infinity,
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: isDark ? AppDarkColors.surface : Colors.white,
@@ -2299,104 +2303,111 @@ class _WaterCard extends StatelessWidget {
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF0284C7).withValues(alpha: isDark ? 0.2 : 0.12),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Center(
-                          child: Icon(
-                            Icons.water_drop_rounded,
-                            size: 20,
-                            color: Color(0xFF0284C7),
-                          ),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3.5),
-                        decoration: BoxDecoration(
-                          color: isDark ? AppDarkColors.surfaceAlt : const Color(0xFFE0F2FE),
-                          borderRadius: BorderRadius.circular(100),
-                        ),
-                        child: Text(
-                          '$percent% DONE',
-                          style: const TextStyle(
-                            fontSize: 8.5,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF0284C7),
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    'WATER',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: isDark ? AppDarkColors.textSecondary : const Color(0xFF64748B),
-                      letterSpacing: 1.1,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: RichText(
-                      text: TextSpan(
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          TextSpan(
-                            text: (totalMl / 1000.0).toStringAsFixed(1),
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                              color: isDark ? AppDarkColors.textPrimary : kHeadline,
-                              letterSpacing: -0.5,
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF0284C7).withValues(alpha: isDark ? 0.2 : 0.12),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Center(
+                              child: Icon(
+                                Icons.water_drop_rounded,
+                                size: 20,
+                                color: Color(0xFF0284C7),
+                              ),
                             ),
                           ),
-                          TextSpan(
-                            text: ' / ${(targetMl / 1000.0).toStringAsFixed(1)}L',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: isDark ? AppDarkColors.textSecondary : kBody,
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3.5),
+                            decoration: BoxDecoration(
+                              color: isDark ? AppDarkColors.surfaceAlt : const Color(0xFFE0F2FE),
+                              borderRadius: BorderRadius.circular(100),
+                            ),
+                            child: Text(
+                              '$percent% DONE',
+                              style: const TextStyle(
+                                fontSize: 8.5,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF0284C7),
+                                letterSpacing: 0.5,
+                              ),
                             ),
                           ),
                         ],
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Stack(
-                      children: [
-                        Container(
-                          height: 4,
-                          width: double.infinity,
-                          color: const Color(0xFFBAE6FD).withValues(alpha: 0.5),
+                      const SizedBox(height: 10),
+                      Text(
+                        'WATER',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: isDark ? AppDarkColors.textSecondary : const Color(0xFF64748B),
+                          letterSpacing: 1.1,
                         ),
-                        FractionallySizedBox(
-                          widthFactor: progress,
-                          child: Container(
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF0284C7),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
+                      ),
+                      const SizedBox(height: 3),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: RichText(
+                          text: TextSpan(
+                            children: [
+                              TextSpan(
+                                text: (totalMl / 1000.0).toStringAsFixed(1),
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800,
+                                  color: isDark ? AppDarkColors.textPrimary : kHeadline,
+                                  letterSpacing: -0.5,
+                                ),
+                              ),
+                              TextSpan(
+                                text: ' / ${(targetMl / 1000.0).toStringAsFixed(1)}L',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: isDark ? AppDarkColors.textSecondary : kBody,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 8),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Stack(
+                          children: [
+                            Container(
+                              height: 4,
+                              width: double.infinity,
+                              color: const Color(0xFFBAE6FD).withValues(alpha: 0.5),
+                            ),
+                            FractionallySizedBox(
+                              widthFactor: progress,
+                              child: Container(
+                                height: 4,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF0284C7),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 10),
                   GestureDetector(
@@ -2675,6 +2686,7 @@ class _AICoachCardState extends State<_AICoachCard>
                 },
                 onTapCancel: () => _pressController.reverse(),
                 child: Container(
+                  height: double.infinity,
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
@@ -2730,116 +2742,125 @@ class _AICoachCardState extends State<_AICoachCard>
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      // Top Row: Animated Badge + Info Button
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          // Breathing Glow Bolt Badge
-                          Transform.scale(
-                            scale: 1.0 + (0.07 * idle),
-                            child: Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  colors: [
-                                    Color(0xFF7E70F6),
-                                    Color(0xFF5B4BDB),
-                                  ],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                ),
-                                borderRadius: BorderRadius.circular(10),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: const Color(0xFF5B4BDB).withValues(
-                                      alpha: 0.28 + (0.24 * idle),
+                          // Top Row: Animated Badge + Info Button
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              // Breathing Glow Bolt Badge
+                              Transform.scale(
+                                scale: 1.0 + (0.07 * idle),
+                                child: Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(
+                                      colors: [
+                                        Color(0xFF7E70F6),
+                                        Color(0xFF5B4BDB),
+                                      ],
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
                                     ),
-                                    blurRadius: 8 + (5 * idle),
-                                    offset: const Offset(0, 2),
+                                    borderRadius: BorderRadius.circular(10),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: const Color(0xFF5B4BDB).withValues(
+                                          alpha: 0.28 + (0.24 * idle),
+                                        ),
+                                        blurRadius: 8 + (5 * idle),
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
-                              child: const Center(
-                                child: Icon(
-                                  Icons.bolt_rounded,
-                                  size: 20,
-                                  color: Colors.white,
+                                  child: const Center(
+                                    child: Icon(
+                                      Icons.bolt_rounded,
+                                      size: 20,
+                                      color: Colors.white,
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
+                              // Info Button
+                              GestureDetector(
+                                onTap: () => _showInfoSheet(context),
+                                child: Container(
+                                  width: 28,
+                                  height: 28,
+                                  decoration: BoxDecoration(
+                                    color: isDark ? AppDarkColors.surfaceAlt : const Color(0xFFF6F4FF),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: isDark ? AppDarkColors.border : const Color(0xFFE5E1FA),
+                                      width: 1,
+                                    ),
+                                  ),
+                                  child: Center(
+                                    child: Icon(
+                                      Icons.info_outline_rounded,
+                                      size: 14,
+                                      color: isDark ? AppDarkColors.textSecondary : const Color(0xFF7A7699),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                          // Info Button
-                          GestureDetector(
-                            onTap: () => _showInfoSheet(context),
-                            child: Container(
-                              width: 28,
-                              height: 28,
-                              decoration: BoxDecoration(
-                                color: isDark ? AppDarkColors.surfaceAlt : const Color(0xFFF6F4FF),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: isDark ? AppDarkColors.border : const Color(0xFFE5E1FA),
-                                  width: 1,
+                          const SizedBox(height: 10),
+
+                          // Label with live pulsing status dot
+                          Row(
+                            children: [
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  color: Color.lerp(
+                                    const Color(0xFF16A34A),
+                                    const Color(0xFF5B4BDB),
+                                    idle,
+                                  ),
+                                  shape: BoxShape.circle,
                                 ),
                               ),
-                              child: Center(
-                                child: Icon(
-                                  Icons.info_outline_rounded,
-                                  size: 14,
+                              const SizedBox(width: 5),
+                              Text(
+                                'AI COACH',
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w700,
                                   color: isDark ? AppDarkColors.textSecondary : const Color(0xFF7A7699),
+                                  letterSpacing: 1.2,
                                 ),
                               ),
+                            ],
+                          ),
+                          const SizedBox(height: 5),
+
+                          // Dynamic Context-Aware Prompt
+                          Text(
+                            _getCoachPrompt(),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: isDark ? AppDarkColors.textPrimary : const Color(0xFF1E1B3A),
+                              height: 1.35,
+                              letterSpacing: -0.2,
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 10),
-
-                      // Label with live pulsing status dot
-                      Row(
-                        children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              color: Color.lerp(
-                                const Color(0xFF16A34A),
-                                const Color(0xFF5B4BDB),
-                                idle,
-                              ),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            'AI COACH',
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w700,
-                              color: isDark ? AppDarkColors.textSecondary : const Color(0xFF7A7699),
-                              letterSpacing: 1.2,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 5),
-
-                      // Dynamic Context-Aware Prompt
-                      Text(
-                        _getCoachPrompt(),
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: isDark ? AppDarkColors.textPrimary : const Color(0xFF1E1B3A),
-                          height: 1.35,
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
 
                       // Animated "ASK NOW →" button with bounce & shimmer
                       Row(

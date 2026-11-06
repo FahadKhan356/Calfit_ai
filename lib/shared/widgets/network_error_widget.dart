@@ -1,20 +1,13 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:fitfuel_ai/core/constants/app_colors.dart';
 import 'package:fitfuel_ai/core/utils/app_error_formatter.dart';
 import 'package:fitfuel_ai/shared/theme/app_theme.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// A reusable, polished error widget designed for network disconnections and failures.
 ///
 /// Ensures an abstract, user-friendly UI instead of technical stack traces.
 class NetworkErrorWidget extends StatelessWidget {
-  final dynamic error;
-  final VoidCallback? onRetry;
-  final String? title;
-  final String? message;
-  final String retryLabel;
-  final bool compact;
-
   const NetworkErrorWidget({
     super.key,
     this.error,
@@ -24,6 +17,13 @@ class NetworkErrorWidget extends StatelessWidget {
     this.retryLabel = 'Try Again',
     this.compact = false,
   });
+
+  final dynamic error;
+  final VoidCallback? onRetry;
+  final String? title;
+  final String? message;
+  final String retryLabel;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +58,7 @@ class NetworkErrorWidget extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: purple.withOpacity(0.1),
+                  color: purple.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
@@ -128,10 +128,10 @@ class NetworkErrorWidget extends StatelessWidget {
               width: 84,
               height: 84,
               decoration: BoxDecoration(
-                color: purple.withOpacity(0.08),
+                color: purple.withValues(alpha: 0.08),
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: purple.withOpacity(0.15),
+                  color: purple.withValues(alpha: 0.15),
                   width: 1.5,
                 ),
               ),

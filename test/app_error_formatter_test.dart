@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter_test/flutter_test.dart';
 import 'package:fitfuel_ai/core/utils/app_error_formatter.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('AppErrorFormatter.isNetworkError', () {

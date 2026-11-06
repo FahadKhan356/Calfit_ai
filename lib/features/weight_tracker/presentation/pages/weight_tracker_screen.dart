@@ -49,11 +49,8 @@ class _WeightTrackerScreenState extends State<WeightTrackerScreen>
 
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
   Color get _bg => _isDark ? AppDarkColors.background : const Color(0xFFF7F6FB);
-  Color get _surface => _isDark ? AppDarkColors.surface : Colors.white;
-  Color get _purpleSoft => _isDark ? AppDarkColors.surfaceAlt : const Color(0xFFF0EDFF);
   Color get _textPrimary => _isDark ? AppDarkColors.textPrimary : const Color(0xFF1E1D2A);
   Color get _textSecondary => _isDark ? AppDarkColors.textSecondary : const Color(0xFF706D7B);
-  Color get _border => _isDark ? AppDarkColors.border : const Color(0xFFE8E4EF);
 
   // ── In-memory static cache for instant 0ms screen opening ──
   static double? _cachedCurrentWeight;

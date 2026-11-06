@@ -73,7 +73,6 @@ class _MealTrackingScreenState extends State<MealTrackingScreen> {
   int calorieGoal = 0;
   double totalProtein = 0, totalCarbs = 0, totalFat = 0;
   List<MealLog> todaysMeals = [];
-  bool _hasLoaded = false;
   String _selectedFilter = 'all'; // 'all', 'breakfast', 'lunch', 'dinner', 'snack'
 
   // Dynamic targets based on calorie goal
@@ -107,7 +106,6 @@ class _MealTrackingScreenState extends State<MealTrackingScreen> {
         totalProtein = cached.consumedProtein;
         totalCarbs = cached.consumedCarbs;
         totalFat = cached.consumedFat;
-        _hasLoaded = true;
       }
     }
   }
@@ -156,7 +154,6 @@ class _MealTrackingScreenState extends State<MealTrackingScreen> {
         totalCarbs = carbs;
         totalFat = fat;
         todaysMeals = meals;
-        _hasLoaded = true;
       });
 
       if (user != null) {
@@ -171,9 +168,6 @@ class _MealTrackingScreenState extends State<MealTrackingScreen> {
       }
     } catch (e) {
       debugPrint('MealTracking _loadData error: $e');
-      if (mounted) {
-        setState(() => _hasLoaded = true);
-      }
     }
   }
 

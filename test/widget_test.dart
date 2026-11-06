@@ -1,10 +1,10 @@
+import 'package:fitfuel_ai/shared/widgets/network_error_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fitfuel_ai/shared/widgets/network_error_widget.dart';
 
 void main() {
   testWidgets('NetworkErrorWidget renders offline title and retry button', (tester) async {
-    bool retried = false;
+    var retried = false;
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(

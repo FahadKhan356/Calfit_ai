@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:fitfuel_ai/core/config/routes.dart';
-import 'package:fitfuel_ai/core/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -27,7 +26,6 @@ import '../../data/models/user_profile_model.dart';
 
 const Color _kPrimary = Color(0xFF6366F1);
 const Color _bg = Color(0xFFF8F9FE);
-const Color _surface = Colors.white;
 const Color _textPrimary = Color(0xFF0F172A);
 const Color _textSecondary = Color(0xFF64748B);
 const Color _border = Color(0xFFE2E8F0);

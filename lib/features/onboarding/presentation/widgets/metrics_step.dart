@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../shared/theme/app_theme.dart';
 import 'onboarding_step_scaffold.dart';
 
 /// Step 2 — Biological Metrics (age, gender, height, weight).
@@ -410,18 +411,17 @@ class _NameField extends StatelessWidget {
           fontWeight: FontWeight.w600,
           color: Color(0xFF14142B),
         ),
-        decoration: const InputDecoration(
+        decoration: AppTheme.borderlessDecoration(
           hintText: 'e.g. Alex',
-          hintStyle: TextStyle(
+          hintStyle: const TextStyle(
             color: Color(0xFF8A8A9A),
             fontWeight: FontWeight.w400,
           ),
-          prefixIcon: Icon(
+          prefixIcon: const Icon(
             Icons.person_outline_rounded,
             color: Color(AppColors.authPurple),
           ),
-          border: InputBorder.none,
-          contentPadding: EdgeInsets.symmetric(
+          contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
             vertical: 14,
           ),

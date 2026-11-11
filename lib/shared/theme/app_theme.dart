@@ -363,6 +363,38 @@ class AppTheme {
           elevation: 0,
         ),
       );
+
+  /// Returns an [InputDecoration] that clears [ThemeData.inputDecorationTheme]
+  /// fills and borders so a [TextField] inside a custom pill or container renders
+  /// clean and spacious without a nested inner box.
+  static InputDecoration borderlessDecoration({
+    String? hintText,
+    TextStyle? hintStyle,
+    Widget? prefixIcon,
+    Widget? suffixIcon,
+    String? suffixText,
+    TextStyle? suffixStyle,
+    EdgeInsetsGeometry contentPadding = EdgeInsets.zero,
+    bool isDense = false,
+  }) =>
+      InputDecoration(
+        hintText: hintText,
+        hintStyle: hintStyle,
+        prefixIcon: prefixIcon,
+        suffixIcon: suffixIcon,
+        suffixText: suffixText,
+        suffixStyle: suffixStyle,
+        filled: false,
+        fillColor: Colors.transparent,
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
+        disabledBorder: InputBorder.none,
+        errorBorder: InputBorder.none,
+        focusedErrorBorder: InputBorder.none,
+        isDense: isDense,
+        contentPadding: contentPadding,
+      );
 }
 
 /// Cohesive Dark Brown luxury color tokens for dark mode throughout FitFuel AI.

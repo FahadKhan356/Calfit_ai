@@ -1,6 +1,8 @@
 import 'package:fitfuel_ai/features/coach/providers/daily_summary_provider.dart';
 import 'package:fitfuel_ai/features/coach/widgets/ai_orb_background.dart';
+import 'package:fitfuel_ai/features/coach/widgets/chat_input_bar.dart';
 import 'package:fitfuel_ai/features/coach/widgets/snapshot_strip.dart';
+import 'package:fitfuel_ai/shared/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -69,6 +71,75 @@ void main() {
       await tester.tap(find.text('411 kcal'));
       expect(tappedQuery, isNotNull);
       expect(tappedQuery, contains('calorie'));
+    });
+
+    testWidgets(
+      'ChatInputBar clears global InputDecorationTheme borders and stays uncrowded',
+      (tester) async {
+        String? submittedText;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(
+              useMaterial3: true,
+              inputDecorationTheme: InputDecorationTheme(
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+            home: Scaffold(
+              body: ChatInputBar(
+                onSend: (value) => submittedText = value,
+              ),
+            ),
+          ),
+        );
+
+        final textField = tester.widget<TextField>(find.byType(TextField));
+        final decoration = textField.decoration!;
+        expect(decoration.filled, isFalse);
+        expect(decoration.border, InputBorder.none);
+        expect(decoration.enabledBorder, InputBorder.none);
+        expect(decoration.focusedBorder, InputBorder.none);
+        expect(decoration.disabledBorder, InputBorder.none);
+        expect(textField.minLines, 1);
+        expect(textField.maxLines, 4);
+
+        final pillSize = tester.getSize(find.byType(AnimatedContainer));
+        expect(pillSize.height, greaterThanOrEqualTo(54));
+
+        await tester.enterText(
+          find.byType(TextField),
+          '  Plan my high protein dinner  ',
+        );
+        await tester.tap(find.byIcon(Icons.send_rounded));
+        await tester.pump();
+
+        expect(submittedText, 'Plan my high protein dinner');
+        expect(textField.controller!.text, isEmpty);
+      },
+    );
+
+    test('AppTheme.borderlessDecoration overrides theme fill and borders', () {
+      final decoration = AppTheme.borderlessDecoration(hintText: 'Search');
+      expect(decoration.hintText, 'Search');
+      expect(decoration.filled, isFalse);
+      expect(decoration.fillColor, Colors.transparent);
+      expect(decoration.border, InputBorder.none);
+      expect(decoration.enabledBorder, InputBorder.none);
+      expect(decoration.focusedBorder, InputBorder.none);
+      expect(decoration.disabledBorder, InputBorder.none);
+      expect(decoration.errorBorder, InputBorder.none);
+      expect(decoration.focusedErrorBorder, InputBorder.none);
     });
   });
 }

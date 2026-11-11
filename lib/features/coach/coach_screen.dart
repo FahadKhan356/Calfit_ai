@@ -197,13 +197,16 @@ class _CoachScreenState extends State<CoachScreen> {
 
                   Builder(
                     builder: (ctx) {
-                      final keyboardOpen =
-                          MediaQuery.of(ctx).viewInsets.bottom > 0;
-                      return SizedBox(
-                        height: keyboardOpen
-                            ? 8.0
-                            : (8.0 + widget.bottomPadding),
-                      );
+                      final mq = MediaQuery.of(ctx);
+                      final keyboardOpen = mq.viewInsets.bottom > 0;
+                      final double spacerHeight;
+                      if (widget.bottomPadding > 0) {
+                        spacerHeight = keyboardOpen ? 6.0 : widget.bottomPadding;
+                      } else {
+                        spacerHeight =
+                            keyboardOpen ? 8.0 : (mq.padding.bottom + 8.0);
+                      }
+                      return SizedBox(height: spacerHeight);
                     },
                   ),
                 ],

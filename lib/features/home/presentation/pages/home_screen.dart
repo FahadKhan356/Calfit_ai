@@ -85,6 +85,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final mediaQuery = MediaQuery.of(context);
+    final isKeyboardOpen = mediaQuery.viewInsets.bottom > 0;
+    final safeBottom = mediaQuery.padding.bottom;
+    final coachBottomPadding = isKeyboardOpen
+        ? 4.0
+        : (_isNavVisible ? safeBottom + 116.0 : safeBottom + 60.0);
+
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       extendBody: true,
@@ -99,13 +106,14 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const AnalyticsScreen(),
               const CameraScanScreen(embedded: true),
-              AiCoachScreen(bottomPadding: _isNavVisible ? 124.0 : 12.0),
+              AiCoachScreen(bottomPadding: coachBottomPadding),
               const ProfileScreen(),
             ],
           ),
 
-          // ── Bottom Navigation Overlay (Always present, smoothly transitions between Bar and Menu pill) ──
-          Positioned(
+          // ── Bottom Navigation Overlay (Hidden while typing so it never crowds inputs) ──
+          if (!isKeyboardOpen)
+            Positioned(
             left: 0,
             right: 0,
             bottom: 0,

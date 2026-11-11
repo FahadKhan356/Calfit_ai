@@ -1323,10 +1323,12 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                                       fontWeight: FontWeight.w800,
                                       color: _textPrimary,
                                     ),
-                                    decoration: const InputDecoration(
-                                      border: InputBorder.none,
+                                    decoration: AppTheme.borderlessDecoration(
                                       isDense: true,
-                                      contentPadding: EdgeInsets.zero,
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                        vertical: 8,
+                                      ),
                                     ),
                                     onChanged: (val) {
                                       final parsed = double.tryParse(val);

@@ -396,12 +396,13 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
                       }
                     },
                     textInputAction: TextInputAction.search,
+                    textAlignVertical: TextAlignVertical.center,
                     style: TextStyle(
                       color: _textPrimary,
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                     ),
-                    decoration: InputDecoration(
+                    decoration: AppTheme.borderlessDecoration(
                       hintText: 'Search food (e.g. Aloo Paratha, Rice, Chicken)',
                       hintStyle: TextStyle(
                         color: _textSecondary.withValues(alpha: 0.75),
@@ -437,7 +438,6 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
                                   },
                                 )
                               : null),
-                      border: InputBorder.none,
                       contentPadding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                   ),
@@ -803,12 +803,11 @@ class _FoodResultCardState extends State<_FoodResultCard> {
                     fontWeight: FontWeight.w800,
                     color: widget.textPrimary,
                   ),
-                  decoration: const InputDecoration(
-                    border: InputBorder.none,
+                  decoration: AppTheme.borderlessDecoration(
                     isDense: true,
-                    contentPadding: EdgeInsets.symmetric(vertical: 8),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 8),
                     suffixText: 'g',
-                    suffixStyle: TextStyle(
+                    suffixStyle: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: kPurple,

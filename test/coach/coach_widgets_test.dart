@@ -1,10 +1,42 @@
+import 'dart:async';
+
+import 'package:fitfuel_ai/features/coach/coach_screen.dart';
+import 'package:fitfuel_ai/features/coach/data/coach_repository.dart';
+import 'package:fitfuel_ai/features/coach/models/coach_response.dart';
+import 'package:fitfuel_ai/features/coach/providers/coach_controller.dart';
 import 'package:fitfuel_ai/features/coach/providers/daily_summary_provider.dart';
 import 'package:fitfuel_ai/features/coach/widgets/ai_orb_background.dart';
 import 'package:fitfuel_ai/features/coach/widgets/chat_input_bar.dart';
+import 'package:fitfuel_ai/features/coach/widgets/coach_message_card.dart';
 import 'package:fitfuel_ai/features/coach/widgets/snapshot_strip.dart';
 import 'package:fitfuel_ai/shared/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+class _FakeCoachRepository implements CoachRepository {
+  Completer<CoachResponse> nextReply = Completer<CoachResponse>();
+  int askCount = 0;
+
+  @override
+  Future<CoachResponse> askCoach({
+    required String userId,
+    required String question,
+  }) {
+    askCount++;
+    return nextReply.future;
+  }
+
+  @override
+  Future<DailySummary> fetchDailySummary(String userId) async =>
+      DailySummary.initial();
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchWeeklySummary(String userId) async =>
+      const [];
+
+  @override
+  Future<void> logWater({required String userId, required int ml}) async {}
+}
 
 void main() {
   group('Coach Screen UI Components', () {
@@ -141,5 +173,66 @@ void main() {
       expect(decoration.errorBorder, InputBorder.none);
       expect(decoration.focusedErrorBorder, InputBorder.none);
     });
+
+    testWidgets(
+      'CoachScreen shows exactly one CoachThinkingBubble per query and ignores concurrent asks',
+      (tester) async {
+        final fakeRepo = _FakeCoachRepository();
+        final controller = CoachController(
+          repository: fakeRepo,
+          userIdProvider: () => 'test-user',
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: CoachScreen(
+              showBackButton: false,
+              controller: controller,
+            ),
+          ),
+        );
+
+        expect(find.byType(CoachThinkingBubble), findsNothing);
+
+        await tester.enterText(
+          find.byType(TextField),
+          'How much protein do I need?',
+        );
+        await tester.tap(find.byIcon(Icons.send_rounded));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 16));
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 16));
+
+        expect(controller.isThinking, isTrue);
+        expect(controller.messages.where((m) => m.isLoading), hasLength(1));
+        expect(find.byType(CoachThinkingBubble), findsOneWidget);
+        expect(fakeRepo.askCount, 1);
+
+        // Concurrent query while thinking should be ignored cleanly.
+        await controller.ask('Second concurrent query');
+        await tester.pump();
+        expect(fakeRepo.askCount, 1);
+        expect(controller.messages.where((m) => m.isLoading), hasLength(1));
+        expect(find.byType(CoachThinkingBubble), findsOneWidget);
+
+        fakeRepo.nextReply.complete(
+          const CoachResponse(
+            headline: 'Aim for 140 g protein today.',
+            summary: 'Split across 3–4 balanced meals.',
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 1500));
+
+        expect(controller.isThinking, isFalse);
+        expect(controller.messages.where((m) => m.isLoading), isEmpty);
+        expect(find.byType(CoachThinkingBubble), findsNothing);
+        expect(find.text('Aim for 140 g protein today.'), findsOneWidget);
+
+        controller.dispose();
+      },
+    );
   });
 }

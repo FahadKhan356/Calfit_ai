@@ -16,26 +16,34 @@ import '../../shared/theme/app_theme.dart';
 
 /// Complete AI Coach screen matching Image A and user specifications.
 class CoachScreen extends StatefulWidget {
-  final bool showBackButton;
-  final double bottomPadding;
-
   const CoachScreen({
     super.key,
     this.showBackButton = true,
     this.bottomPadding = 0.0,
+    this.controller,
   });
+
+  final bool showBackButton;
+  final double bottomPadding;
+  final CoachController? controller;
 
   @override
   State<CoachScreen> createState() => _CoachScreenState();
 }
 
 class _CoachScreenState extends State<CoachScreen> {
-  final CoachController _controller = CoachController();
+  late final CoachController _controller;
+  late final bool _ownsController;
   final ScrollController _scrollController = ScrollController();
+  int _lastMessageCount = 0;
 
   @override
   void initState() {
     super.initState();
+    _ownsController = widget.controller == null;
+    _controller = widget.controller ?? CoachController();
+    _lastMessageCount = _controller.messages.length;
+    _controller.addListener(_onMessagesChanged);
     HomeDataRefreshNotifier.instance.addListener(_onExternalRefresh);
     _controller.onQuotaExceeded = (quota) {
       if (mounted) {
@@ -48,19 +56,35 @@ class _CoachScreenState extends State<CoachScreen> {
         );
       }
     };
-    _controller.initialize();
+    if (_ownsController) {
+      _controller.initialize();
+    }
+  }
+
+  void _onMessagesChanged() {
+    if (!mounted) {
+      return;
+    }
+    final count = _controller.messages.length;
+    if (count != _lastMessageCount) {
+      _lastMessageCount = count;
+      _scrollToBottom();
+    }
   }
 
   void _onExternalRefresh() {
-    if (mounted) {
+    if (mounted && _ownsController) {
       _controller.syncData();
     }
   }
 
   @override
   void dispose() {
+    _controller.removeListener(_onMessagesChanged);
     HomeDataRefreshNotifier.instance.removeListener(_onExternalRefresh);
-    _controller.dispose();
+    if (_ownsController) {
+      _controller.dispose();
+    }
     _scrollController.dispose();
     super.dispose();
   }
@@ -78,8 +102,15 @@ class _CoachScreenState extends State<CoachScreen> {
   }
 
   void _sendQuery(String text) {
+    if (_controller.isThinking) {
+      return;
+    }
     HapticFeedback.lightImpact();
-    _controller.sendMessage(text);
+    _controller.sendMessage(text).then((_) {
+      if (mounted) {
+        _scrollToBottom();
+      }
+    });
     _scrollToBottom();
   }
 
@@ -138,7 +169,6 @@ class _CoachScreenState extends State<CoachScreen> {
                       listenable: _controller,
                       builder: (context, _) {
                         final messages = _controller.messages;
-                        final isThinking = _controller.isThinking;
 
                         return ListView.separated(
                           controller: _scrollController,
@@ -147,13 +177,10 @@ class _CoachScreenState extends State<CoachScreen> {
                             horizontal: 16,
                             vertical: 8,
                           ),
-                          itemCount: messages.length + (isThinking ? 1 : 0),
+                          itemCount: messages.length,
                           separatorBuilder: (_, __) =>
                               const SizedBox(height: 14),
                           itemBuilder: (context, index) {
-                            if (index == messages.length && isThinking) {
-                              return const CoachThinkingBubble();
-                            }
                             final msg = messages[index];
                             return CoachMessageCard(
                               message: msg,

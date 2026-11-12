@@ -27,7 +27,7 @@ class CoachMessageCard extends StatelessWidget {
     }
 
     if (message.isLoading) {
-      return _buildTypingIndicator(context);
+      return const CoachThinkingBubble();
     }
 
     return _buildCoachReplyCard(context);
@@ -324,48 +324,6 @@ class CoachMessageCard extends StatelessWidget {
                 fontSize: 11.5,
                 fontWeight: FontWeight.w500,
                 color: isDark ? const Color(0xFFC4B8FF) : const Color(0xFF5B4BDB),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// 3-dot typing indicator inside a glass card while waiting.
-  Widget _buildTypingIndicator(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 8),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? const Color(0xFF1E1714).withValues(alpha: 0.25)
-                    : Colors.white.withValues(alpha: 0.25),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: isDark
-                      ? AppDarkColors.border.withValues(alpha: 0.38)
-                      : Colors.white.withValues(alpha: 0.60),
-                  width: 1.0,
-                ),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _PulsingDot(delay: 0),
-                  SizedBox(width: 5),
-                  _PulsingDot(delay: 180),
-                  SizedBox(width: 5),
-                  _PulsingDot(delay: 360),
-                ],
               ),
             ),
           ),

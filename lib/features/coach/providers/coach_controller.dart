@@ -33,21 +33,38 @@ class CoachController extends ChangeNotifier {
   CoachController({
     CoachRepository? repository,
     AiQuotaRepository? quotaRepository,
+    String? Function()? userIdProvider,
   })  : _repository = repository ?? CoachRepository(),
-        _quotaRepository = quotaRepository {
+        _quotaRepository = quotaRepository,
+        _userIdProvider = userIdProvider {
     _initInitialState();
   }
 
   final CoachRepository _repository;
   final AiQuotaRepository? _quotaRepository;
+  final String? Function()? _userIdProvider;
   ValueChanged<QuotaCheckResult>? onQuotaExceeded;
   final List<ChatUiMessage> _messages = [];
   List<ChatUiMessage> get messages => List.unmodifiable(_messages);
 
   OrbState _orbState = OrbState.idle;
   OrbState get orbState => _orbState;
-  bool get isThinking => _orbState == OrbState.thinking;
+  bool _isAsking = false;
+  bool _isDisposed = false;
+  bool get isThinking => _isAsking || _orbState == OrbState.thinking;
   String get syncStatus => dailySummaryProvider.summary.syncStatusText;
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    super.dispose();
+  }
+
+  void _safeNotify() {
+    if (!_isDisposed) {
+      notifyListeners();
+    }
+  }
 
   bool _isInitialized = false;
   bool get isInitialized => _isInitialized;
@@ -180,67 +197,77 @@ class CoachController extends ChangeNotifier {
 
   Future<void> ask(String question) async {
     final text = question.trim();
-    if (text.isEmpty) return;
-
-    final userId = Supabase.instance.client.auth.currentUser?.id ?? 'guest';
-
-    // 1. Add user message
-    _messages.add(
-      ChatUiMessage(
-        isUser: true,
-        userText: text,
-        timestamp: DateTime.now(),
-      ),
-    );
-
-    // Check daily quota limits
-    final quotaRepo = _quotaRepository ??
-        (sl.isRegistered<AiQuotaRepository>() ? sl<AiQuotaRepository>() : null);
-    if (quotaRepo != null) {
-      final quota = await quotaRepo.checkAndConsumeQuota(
-        userId: userId,
-        quotaType: 'chat',
-      );
-      if (!quota.allowed) {
-        _messages.add(
-          ChatUiMessage(
-            isUser: false,
-            timestamp: DateTime.now(),
-            coachResponse: CoachResponse(
-              headline: 'Daily limit reached (${quota.dailyLimit}/${quota.dailyLimit} used).',
-              summary: 'Upgrade to Unlimited Access to get up to 100 queries daily and 24/7 personalized coaching.',
-              actions: const [
-                CoachActionItem(
-                  label: 'Upgrade to Unlimited',
-                  icon: 'workspace_premium',
-                  action: CoachAction.unknown,
-                  payload: {'route': '/subscription'},
-                ),
-              ],
-              followups: const ['Why upgrade to Premium?'],
-            ),
-            isLoading: false,
-          ),
-        );
-        _orbState = OrbState.idle;
-        notifyListeners();
-        onQuotaExceeded?.call(quota);
-        return;
-      }
+    if (text.isEmpty || isThinking) {
+      return;
     }
 
-    // 2. Add loading placeholder for coach
-    final loadingMsg = ChatUiMessage(
-      isUser: false,
-      timestamp: DateTime.now(),
-      isLoading: true,
-    );
-    _messages.add(loadingMsg);
-
-    _orbState = OrbState.thinking;
-    notifyListeners();
-
+    _isAsking = true;
+    ChatUiMessage? loadingMsg;
     try {
+      final userId = _userIdProvider?.call() ??
+          Supabase.instance.client.auth.currentUser?.id ??
+          'guest';
+
+      // 1. Add user message
+      _messages.add(
+        ChatUiMessage(
+          isUser: true,
+          userText: text,
+          timestamp: DateTime.now(),
+        ),
+      );
+
+      // Check daily quota limits
+      final quotaRepo = _quotaRepository ??
+          (sl.isRegistered<AiQuotaRepository>()
+              ? sl<AiQuotaRepository>()
+              : null);
+      if (quotaRepo != null) {
+        final quota = await quotaRepo.checkAndConsumeQuota(
+          userId: userId,
+          quotaType: 'chat',
+        );
+        if (!quota.allowed) {
+          _messages.add(
+            ChatUiMessage(
+              isUser: false,
+              timestamp: DateTime.now(),
+              coachResponse: CoachResponse(
+                headline:
+                    'Daily limit reached (${quota.dailyLimit}/${quota.dailyLimit} used).',
+                summary:
+                    'Upgrade to Unlimited Access to get up to 100 queries daily and 24/7 personalized coaching.',
+                actions: const [
+                  CoachActionItem(
+                    label: 'Upgrade to Unlimited',
+                    icon: 'workspace_premium',
+                    action: CoachAction.unknown,
+                    payload: {'route': '/subscription'},
+                  ),
+                ],
+                followups: const ['Why upgrade to Premium?'],
+              ),
+              isLoading: false,
+            ),
+          );
+          _orbState = OrbState.idle;
+          _safeNotify();
+          onQuotaExceeded?.call(quota);
+          return;
+        }
+      }
+
+      // 2. Add a single loading placeholder for coach
+      loadingMsg = ChatUiMessage(
+        isUser: false,
+        timestamp: DateTime.now(),
+        isLoading: true,
+      );
+      _messages.add(loadingMsg);
+
+      _orbState = OrbState.thinking;
+      _safeNotify();
+
       final response = await _repository.askCoach(
         userId: userId,
         question: text,
@@ -257,29 +284,36 @@ class CoachController extends ChangeNotifier {
         );
       }
       _orbState = OrbState.speaking;
-      notifyListeners();
+      _safeNotify();
 
       // Return orb to idle after reply arrives
       Future.delayed(const Duration(milliseconds: 1400), () {
+        if (_isDisposed) {
+          return;
+        }
         _orbState = OrbState.idle;
-        notifyListeners();
+        _safeNotify();
       });
     } catch (_) {
-      final index = _messages.indexOf(loadingMsg);
-      if (index != -1) {
-        _messages[index] = ChatUiMessage(
-          isUser: false,
-          timestamp: DateTime.now(),
-          coachResponse: const CoachResponse(
-            headline: "Couldn't reach AI Coach right now.",
-            summary: "Please check your network connection and try again.",
-            followups: ["Retry"],
-          ),
-          isLoading: false,
-        );
+      if (loadingMsg != null) {
+        final index = _messages.indexOf(loadingMsg);
+        if (index != -1) {
+          _messages[index] = ChatUiMessage(
+            isUser: false,
+            timestamp: DateTime.now(),
+            coachResponse: const CoachResponse(
+              headline: "Couldn't reach AI Coach right now.",
+              summary: 'Please check your network connection and try again.',
+              followups: ['Retry'],
+            ),
+            isLoading: false,
+          );
+        }
       }
       _orbState = OrbState.idle;
-      notifyListeners();
+      _safeNotify();
+    } finally {
+      _isAsking = false;
     }
   }
 

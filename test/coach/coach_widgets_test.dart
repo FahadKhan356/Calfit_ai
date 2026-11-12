@@ -5,6 +5,7 @@ import 'package:fitfuel_ai/features/coach/data/coach_repository.dart';
 import 'package:fitfuel_ai/features/coach/models/coach_response.dart';
 import 'package:fitfuel_ai/features/coach/providers/coach_controller.dart';
 import 'package:fitfuel_ai/features/coach/providers/daily_summary_provider.dart';
+import 'package:fitfuel_ai/features/coach/services/coach_voice_service.dart';
 import 'package:fitfuel_ai/features/coach/widgets/ai_orb_background.dart';
 import 'package:fitfuel_ai/features/coach/widgets/chat_input_bar.dart';
 import 'package:fitfuel_ai/features/coach/widgets/coach_message_card.dart';
@@ -36,6 +37,92 @@ class _FakeCoachRepository implements CoachRepository {
 
   @override
   Future<void> logWater({required String userId, required int ml}) async {}
+}
+
+class _FakeCoachVoiceService implements CoachVoiceService {
+  VoiceAvailability availability = VoiceAvailability.ready;
+  bool _listening = false;
+  bool _speaking = false;
+
+  ValueChanged<String>? _onPartial;
+  ValueChanged<String>? _onFinal;
+  VoidCallback? _onStopped;
+  VoidCallback? _onSpeakDone;
+
+  final List<String> spokenTexts = [];
+  int stopSpeakCalls = 0;
+
+  @override
+  bool get isListening => _listening;
+
+  @override
+  bool get isSpeaking => _speaking;
+
+  @override
+  Future<VoiceAvailability> ensurePermissions() async => availability;
+
+  @override
+  Future<bool> startListening({
+    required ValueChanged<String> onPartialResult,
+    required ValueChanged<String> onFinalResult,
+    ValueChanged<double>? onSoundLevel,
+    ValueChanged<String>? onError,
+    VoidCallback? onListeningStopped,
+  }) async {
+    if (availability != VoiceAvailability.ready) {
+      return false;
+    }
+    _listening = true;
+    _onPartial = onPartialResult;
+    _onFinal = onFinalResult;
+    _onStopped = onListeningStopped;
+    return true;
+  }
+
+  void emitPartial(String words) => _onPartial?.call(words);
+
+  void emitFinal(String words) {
+    _listening = false;
+    _onFinal?.call(words);
+  }
+
+  @override
+  Future<void> stopListening() async {
+    _listening = false;
+    _onStopped?.call();
+  }
+
+  @override
+  Future<void> cancelListening() async {
+    _listening = false;
+    _onStopped?.call();
+  }
+
+  @override
+  Future<void> speak(String text, {VoidCallback? onDone}) async {
+    _speaking = true;
+    spokenTexts.add(text);
+    _onSpeakDone = onDone;
+  }
+
+  void finishSpeaking() {
+    _speaking = false;
+    final cb = _onSpeakDone;
+    _onSpeakDone = null;
+    cb?.call();
+  }
+
+  @override
+  Future<void> stopSpeaking() async {
+    stopSpeakCalls++;
+    finishSpeaking();
+  }
+
+  @override
+  Future<void> dispose() async {
+    _listening = false;
+    _speaking = false;
+  }
 }
 
 void main() {
@@ -230,6 +317,152 @@ void main() {
         expect(controller.messages.where((m) => m.isLoading), isEmpty);
         expect(find.byType(CoachThinkingBubble), findsNothing);
         expect(find.text('Aim for 140 g protein today.'), findsOneWidget);
+
+        controller.dispose();
+      },
+    );
+
+    test('CoachResponse.spokenText joins headline and summary cleanly', () {
+      const noDot = CoachResponse(
+        headline: 'Protein boost needed',
+        summary: 'Add 30 g protein at dinner.',
+      );
+      expect(noDot.spokenText, 'Protein boost needed. Add 30 g protein at dinner.');
+
+      const withDot = CoachResponse(
+        headline: 'Great job!',
+        summary: 'You hit your target.',
+      );
+      expect(withDot.spokenText, 'Great job! You hit your target.');
+    });
+
+    testWidgets(
+      'CoachScreen supports mic voice input and AI Coach TTS voice reply',
+      (tester) async {
+        final fakeRepo = _FakeCoachRepository();
+        final fakeVoice = _FakeCoachVoiceService();
+        final controller = CoachController(
+          repository: fakeRepo,
+          userIdProvider: () => 'test-user',
+          voiceService: fakeVoice,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: CoachScreen(
+              showBackButton: false,
+              controller: controller,
+            ),
+          ),
+        );
+
+        // Tap mic button to start listening.
+        await tester.tap(find.byIcon(Icons.mic_none_rounded));
+        await tester.pump();
+
+        expect(controller.isListening, isTrue);
+        expect(controller.orbState, OrbState.listening);
+        expect(find.text('Listening… speak your question'), findsOneWidget);
+
+        // Stream partial speech into the text input bar.
+        fakeVoice.emitPartial('How much water');
+        await tester.pump();
+        final field = tester.widget<TextField>(find.byType(TextField));
+        expect(field.controller!.text, 'How much water');
+
+        // Finalize speech -> auto-sends query to AI Coach.
+        fakeVoice.emitFinal('How much water should I drink?');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 16));
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 16));
+
+        expect(controller.isListening, isFalse);
+        expect(fakeRepo.askCount, 1);
+        expect(find.byType(CoachThinkingBubble), findsOneWidget);
+
+        // Deliver Coach response -> AI Coach speaks reply via TTS.
+        fakeRepo.nextReply.complete(
+          const CoachResponse(
+            headline: 'Drink 3 liters today.',
+            summary: 'Have 500 ml now.',
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 16));
+        await tester.pump(const Duration(milliseconds: 400));
+
+        expect(
+          fakeVoice.spokenTexts,
+          ['Drink 3 liters today. Have 500 ml now.'],
+        );
+        expect(controller.isSpeaking, isTrue);
+        expect(controller.orbState, OrbState.speaking);
+        expect(find.text('AI Coach is speaking…'), findsOneWidget);
+
+        // Finish TTS -> returns orb to idle.
+        fakeVoice.finishSpeaking();
+        await tester.pump();
+        expect(controller.isSpeaking, isFalse);
+        expect(controller.orbState, OrbState.idle);
+
+        // Header speaker mute toggle disables auto-speak on next query.
+        await tester.tap(find.byIcon(Icons.volume_up_rounded).first);
+        await tester.pump();
+        expect(controller.voiceRepliesEnabled, isFalse);
+        expect(find.byIcon(Icons.volume_off_rounded), findsOneWidget);
+
+        fakeRepo.nextReply = Completer<CoachResponse>();
+        final secondAsk = controller.ask('Dinner ideas?');
+        await tester.pump();
+        fakeRepo.nextReply.complete(
+          const CoachResponse(
+            headline: 'Grilled salmon salad',
+            summary: 'High protein and light.',
+          ),
+        );
+        await secondAsk;
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 1500));
+
+        expect(fakeVoice.spokenTexts, hasLength(1));
+
+        controller.dispose();
+      },
+    );
+
+    testWidgets(
+      'CoachScreen shows permission snackbar when mic permission is denied',
+      (tester) async {
+        final fakeRepo = _FakeCoachRepository();
+        final fakeVoice = _FakeCoachVoiceService()
+          ..availability = VoiceAvailability.permissionPermanentlyDenied;
+        final controller = CoachController(
+          repository: fakeRepo,
+          userIdProvider: () => 'test-user',
+          voiceService: fakeVoice,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: CoachScreen(
+              showBackButton: false,
+              controller: controller,
+            ),
+          ),
+        );
+
+        await tester.tap(find.byIcon(Icons.mic_none_rounded));
+        await tester.pump();
+
+        expect(controller.isListening, isFalse);
+        expect(
+          find.text(
+            'Please allow microphone and speech access to talk with AI Coach.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Settings'), findsOneWidget);
 
         controller.dispose();
       },

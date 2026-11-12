@@ -58,7 +58,9 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>FitFuel needs photo library access to select food images</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>FitFuel AI needs microphone access for optional voice input.</string>
+	<string>FitFuel AI needs microphone access for voice conversations with AI Coach.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>FitFuel AI uses speech recognition to transcribe your voice questions for AI Coach.</string>
 	<key>UIStatusBarStyle</key>
 	<string></string>
 	<key>UISupportedInterfaceOrientations</key>

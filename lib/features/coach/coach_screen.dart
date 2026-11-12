@@ -2,10 +2,12 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../../core/services/home_data_refresh_notifier.dart';
 import 'providers/coach_controller.dart';
 import 'providers/daily_summary_provider.dart';
+import 'services/coach_voice_service.dart';
 import 'widgets/ai_orb_background.dart';
 import 'widgets/ai_quota_exceeded_dialog.dart';
 import 'widgets/chat_input_bar.dart';
@@ -56,9 +58,46 @@ class _CoachScreenState extends State<CoachScreen> {
         );
       }
     };
+    _controller.onVoiceUnavailable = _handleVoiceUnavailable;
+    _controller.onVoiceError = _handleVoiceError;
     if (_ownsController) {
       _controller.initialize();
     }
+  }
+
+  void _handleVoiceUnavailable(VoiceAvailability availability) {
+    if (!mounted) {
+      return;
+    }
+    final isPermanent =
+        availability == VoiceAvailability.permissionPermanentlyDenied;
+    final message = availability == VoiceAvailability.unavailable
+        ? 'Voice input is not available on this device right now.'
+        : 'Please allow microphone and speech access to talk with AI Coach.';
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        action: isPermanent
+            ? SnackBarAction(
+                label: 'Settings',
+                onPressed: openAppSettings,
+              )
+            : null,
+      ),
+    );
+  }
+
+  void _handleVoiceError(String _) {
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Could not hear that clearly. Please try again.'),
+        duration: Duration(seconds: 2),
+      ),
+    );
   }
 
   void _onMessagesChanged() {
@@ -81,6 +120,8 @@ class _CoachScreenState extends State<CoachScreen> {
   @override
   void dispose() {
     _controller.removeListener(_onMessagesChanged);
+    _controller.onVoiceUnavailable = null;
+    _controller.onVoiceError = null;
     HomeDataRefreshNotifier.instance.removeListener(_onExternalRefresh);
     if (_ownsController) {
       _controller.dispose();
@@ -184,6 +225,9 @@ class _CoachScreenState extends State<CoachScreen> {
                             final msg = messages[index];
                             return CoachMessageCard(
                               message: msg,
+                              isSpeaking:
+                                  identical(_controller.speakingMessage, msg),
+                              onTapSpeak: () => _controller.speakMessage(msg),
                               onTapAction: (action) {
                                 _controller.executeAction(action, context);
                               },
@@ -217,6 +261,16 @@ class _CoachScreenState extends State<CoachScreen> {
                     builder: (context, _) {
                       return ChatInputBar(
                         isBusy: _controller.isThinking,
+                        isListening: _controller.isListening,
+                        isSpeaking: _controller.isSpeaking,
+                        liveTranscript: _controller.liveTranscript,
+                        soundLevel: _controller.soundLevel,
+                        onMicTap: () {
+                          HapticFeedback.selectionClick();
+                          _controller.toggleVoiceInput();
+                        },
+                        onCancelListening: _controller.cancelVoiceInput,
+                        onStopSpeaking: _controller.stopSpeaking,
                         onSend: _sendQuery,
                       );
                     },
@@ -342,6 +396,31 @@ class _CoachScreenState extends State<CoachScreen> {
                 ),
               ],
             ),
+          ),
+
+          // Auto-speak Voice Replies Toggle
+          ListenableBuilder(
+            listenable: _controller,
+            builder: (context, _) {
+              final voiceOn = _controller.voiceRepliesEnabled;
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: _buildGlassIconButton(
+                  icon: voiceOn
+                      ? Icons.volume_up_rounded
+                      : Icons.volume_off_rounded,
+                  iconColor: voiceOn
+                      ? const Color(0xFF5B4BDB)
+                      : (isDark
+                          ? const Color(0xFF64748B)
+                          : const Color(0xFF94A3B8)),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    _controller.toggleVoiceReplies();
+                  },
+                ),
+              );
+            },
           ),
 
           // Glass History / Reset Button

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +11,7 @@ import '../../../core/domain/repositories/ai_quota_repository.dart';
 import '../../../core/services/home_data_cache.dart';
 import '../data/coach_repository.dart';
 import '../models/coach_response.dart';
+import '../services/coach_voice_service.dart';
 import '../widgets/ai_orb_background.dart';
 import 'daily_summary_provider.dart';
 
@@ -34,16 +36,25 @@ class CoachController extends ChangeNotifier {
     CoachRepository? repository,
     AiQuotaRepository? quotaRepository,
     String? Function()? userIdProvider,
+    CoachVoiceService? voiceService,
+    bool voiceRepliesEnabled = true,
   })  : _repository = repository ?? CoachRepository(),
         _quotaRepository = quotaRepository,
-        _userIdProvider = userIdProvider {
+        _userIdProvider = userIdProvider,
+        _voiceService = voiceService ?? DefaultCoachVoiceService(),
+        _voiceRepliesEnabled = voiceRepliesEnabled {
     _initInitialState();
   }
 
   final CoachRepository _repository;
   final AiQuotaRepository? _quotaRepository;
   final String? Function()? _userIdProvider;
+  final CoachVoiceService _voiceService;
+
   ValueChanged<QuotaCheckResult>? onQuotaExceeded;
+  ValueChanged<VoiceAvailability>? onVoiceUnavailable;
+  ValueChanged<String>? onVoiceError;
+
   final List<ChatUiMessage> _messages = [];
   List<ChatUiMessage> get messages => List.unmodifiable(_messages);
 
@@ -51,12 +62,26 @@ class CoachController extends ChangeNotifier {
   OrbState get orbState => _orbState;
   bool _isAsking = false;
   bool _isDisposed = false;
+  bool _voiceRepliesEnabled;
+  bool _isListening = false;
+  bool _isSpeaking = false;
+  double _soundLevel = 0.0;
+  String _liveTranscript = '';
+  ChatUiMessage? _speakingMessage;
+
   bool get isThinking => _isAsking || _orbState == OrbState.thinking;
+  bool get voiceRepliesEnabled => _voiceRepliesEnabled;
+  bool get isListening => _isListening;
+  bool get isSpeaking => _isSpeaking;
+  double get soundLevel => _soundLevel;
+  String get liveTranscript => _liveTranscript;
+  ChatUiMessage? get speakingMessage => _speakingMessage;
   String get syncStatus => dailySummaryProvider.summary.syncStatusText;
 
   @override
   void dispose() {
     _isDisposed = true;
+    unawaited(_voiceService.dispose());
     super.dispose();
   }
 
@@ -64,6 +89,183 @@ class CoachController extends ChangeNotifier {
     if (!_isDisposed) {
       notifyListeners();
     }
+  }
+
+  Future<void> toggleVoiceReplies() async {
+    _voiceRepliesEnabled = !_voiceRepliesEnabled;
+    if (!_voiceRepliesEnabled && _isSpeaking) {
+      await stopSpeaking();
+      return;
+    }
+    _safeNotify();
+  }
+
+  Future<void> toggleVoiceInput() async {
+    if (_isListening) {
+      await stopVoiceInputAndSend();
+    } else {
+      await startVoiceInput();
+    }
+  }
+
+  Future<void> startVoiceInput() async {
+    if (isThinking) {
+      return;
+    }
+    await stopSpeaking();
+
+    final availability = await _voiceService.ensurePermissions();
+    if (_isDisposed) {
+      return;
+    }
+    if (availability != VoiceAvailability.ready) {
+      onVoiceUnavailable?.call(availability);
+      return;
+    }
+
+    _isListening = true;
+    _liveTranscript = '';
+    _soundLevel = 0.0;
+    _orbState = OrbState.listening;
+    _safeNotify();
+
+    final started = await _voiceService.startListening(
+      onPartialResult: (words) {
+        if (_isDisposed || !_isListening) {
+          return;
+        }
+        _liveTranscript = words;
+        _safeNotify();
+      },
+      onFinalResult: (words) {
+        if (_isDisposed) {
+          return;
+        }
+        _isListening = false;
+        _liveTranscript = '';
+        _soundLevel = 0.0;
+        if (_orbState == OrbState.listening) {
+          _orbState = OrbState.idle;
+        }
+        _safeNotify();
+        final trimmed = words.trim();
+        if (trimmed.isNotEmpty) {
+          unawaited(ask(trimmed));
+        }
+      },
+      onSoundLevel: (level) {
+        if (_isDisposed || !_isListening) {
+          return;
+        }
+        _soundLevel = level;
+        _safeNotify();
+      },
+      onError: (msg) {
+        if (_isDisposed) {
+          return;
+        }
+        _isListening = false;
+        _soundLevel = 0.0;
+        if (_orbState == OrbState.listening) {
+          _orbState = OrbState.idle;
+        }
+        _safeNotify();
+        onVoiceError?.call(msg);
+      },
+      onListeningStopped: () {
+        if (_isDisposed) {
+          return;
+        }
+        if (_isListening) {
+          _isListening = false;
+          _soundLevel = 0.0;
+          if (_orbState == OrbState.listening) {
+            _orbState = OrbState.idle;
+          }
+          _safeNotify();
+        }
+      },
+    );
+
+    if (!started && !_isDisposed) {
+      _isListening = false;
+      _soundLevel = 0.0;
+      if (_orbState == OrbState.listening) {
+        _orbState = OrbState.idle;
+      }
+      _safeNotify();
+    }
+  }
+
+  Future<void> stopVoiceInputAndSend() async {
+    if (!_isListening) {
+      return;
+    }
+    await _voiceService.stopListening();
+  }
+
+  Future<void> cancelVoiceInput() async {
+    _isListening = false;
+    _liveTranscript = '';
+    _soundLevel = 0.0;
+    if (_orbState == OrbState.listening) {
+      _orbState = OrbState.idle;
+    }
+    _safeNotify();
+    await _voiceService.cancelListening();
+  }
+
+  Future<void> speakMessage(ChatUiMessage message) async {
+    if (message.isLoading || message.isUser || message.coachResponse == null) {
+      return;
+    }
+    if (_isSpeaking && identical(_speakingMessage, message)) {
+      await stopSpeaking();
+      return;
+    }
+    await _speakResponseMessage(message);
+  }
+
+  Future<void> _speakResponseMessage(ChatUiMessage message) async {
+    final text = message.coachResponse?.spokenText ?? '';
+    if (text.trim().isEmpty) {
+      return;
+    }
+    await stopSpeaking();
+    _speakingMessage = message;
+    _isSpeaking = true;
+    _orbState = OrbState.speaking;
+    _safeNotify();
+
+    await _voiceService.speak(
+      text,
+      onDone: () {
+        if (_isDisposed) {
+          return;
+        }
+        if (identical(_speakingMessage, message)) {
+          _speakingMessage = null;
+          _isSpeaking = false;
+          if (_orbState == OrbState.speaking) {
+            _orbState = OrbState.idle;
+          }
+          _safeNotify();
+        }
+      },
+    );
+  }
+
+  Future<void> stopSpeaking() async {
+    final wasSpeaking = _isSpeaking || _speakingMessage != null;
+    _speakingMessage = null;
+    _isSpeaking = false;
+    if (_orbState == OrbState.speaking) {
+      _orbState = OrbState.idle;
+    }
+    if (wasSpeaking) {
+      _safeNotify();
+    }
+    await _voiceService.stopSpeaking();
   }
 
   bool _isInitialized = false;
@@ -204,6 +406,10 @@ class CoachController extends ChangeNotifier {
     _isAsking = true;
     ChatUiMessage? loadingMsg;
     try {
+      await stopSpeaking();
+      if (_isListening) {
+        await cancelVoiceInput();
+      }
       final userId = _userIdProvider?.call() ??
           Supabase.instance.client.auth.currentUser?.id ??
           'guest';
@@ -274,26 +480,33 @@ class CoachController extends ChangeNotifier {
       );
 
       // Replace loading message with real response
+      final replyMsg = ChatUiMessage(
+        isUser: false,
+        timestamp: DateTime.now(),
+        coachResponse: response,
+        isLoading: false,
+      );
       final index = _messages.indexOf(loadingMsg);
       if (index != -1) {
-        _messages[index] = ChatUiMessage(
-          isUser: false,
-          timestamp: DateTime.now(),
-          coachResponse: response,
-          isLoading: false,
-        );
+        _messages[index] = replyMsg;
       }
       _orbState = OrbState.speaking;
       _safeNotify();
 
-      // Return orb to idle after reply arrives
-      Future.delayed(const Duration(milliseconds: 1400), () {
-        if (_isDisposed) {
-          return;
-        }
-        _orbState = OrbState.idle;
-        _safeNotify();
-      });
+      if (_voiceRepliesEnabled) {
+        unawaited(_speakResponseMessage(replyMsg));
+      } else {
+        // Return orb to idle after reply arrives
+        Future.delayed(const Duration(milliseconds: 1400), () {
+          if (_isDisposed) {
+            return;
+          }
+          if (_orbState == OrbState.speaking) {
+            _orbState = OrbState.idle;
+            _safeNotify();
+          }
+        });
+      }
     } catch (_) {
       if (loadingMsg != null) {
         final index = _messages.indexOf(loadingMsg);
@@ -343,9 +556,11 @@ class CoachController extends ChangeNotifier {
   Future<void> sendMessage(String text) => ask(text);
 
   void clearHistory() {
+    unawaited(stopSpeaking());
+    unawaited(cancelVoiceInput());
     _messages.clear();
     _initInitialState();
-    notifyListeners();
+    _safeNotify();
   }
 
   Future<void> executeAction(

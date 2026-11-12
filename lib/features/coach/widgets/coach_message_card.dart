@@ -10,15 +10,19 @@ import '../../../shared/theme/app_theme.dart';
 /// Renders either a user speech bubble or a rich glassmorphic coach reply card.
 class CoachMessageCard extends StatelessWidget {
   const CoachMessageCard({
-    super.key,
     required this.message,
     required this.onTapAction,
     required this.onTapFollowup,
+    this.isSpeaking = false,
+    this.onTapSpeak,
+    super.key,
   });
 
   final ChatUiMessage message;
   final ValueChanged<CoachActionItem> onTapAction;
   final ValueChanged<String> onTapFollowup;
+  final bool isSpeaking;
+  final VoidCallback? onTapSpeak;
 
   @override
   Widget build(BuildContext context) {
@@ -139,18 +143,69 @@ class CoachMessageCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Label row: AI COACH · time
+                  // Label row: AI COACH · time + Listen toggle
                   Row(
                     children: [
-                      Text(
-                        'AI COACH · $timeStr',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: isDark ? const Color(0xFF9E8FFF) : const Color(0xFF5B4BDB),
-                          letterSpacing: 0.6,
+                      Expanded(
+                        child: Text(
+                          'AI COACH · $timeStr',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: isDark
+                                ? const Color(0xFF9E8FFF)
+                                : const Color(0xFF5B4BDB),
+                            letterSpacing: 0.6,
+                          ),
                         ),
                       ),
+                      if (onTapSpeak != null && response.spokenText.isNotEmpty)
+                        Semantics(
+                          button: true,
+                          label: isSpeaking
+                              ? 'Stop voice playback'
+                              : 'Listen to coach reply',
+                          child: InkWell(
+                            onTap: onTapSpeak,
+                            borderRadius: BorderRadius.circular(12),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 3,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    isSpeaking
+                                        ? Icons.stop_circle_rounded
+                                        : Icons.volume_up_rounded,
+                                    size: 16,
+                                    color: isSpeaking
+                                        ? const Color(0xFFEF4444)
+                                        : (isDark
+                                            ? const Color(0xFF9E8FFF)
+                                            : const Color(0xFF5B4BDB)),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    isSpeaking ? 'Stop' : 'Listen',
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: isSpeaking
+                                          ? const Color(0xFFEF4444)
+                                          : (isDark
+                                              ? const Color(0xFF9E8FFF)
+                                              : const Color(0xFF5B4BDB)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 8),

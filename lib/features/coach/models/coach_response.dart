@@ -37,6 +37,21 @@ class CoachResponse {
   final List<String> followups;
   final bool isRawFallback;
 
+  /// Natural spoken summary for AI Coach text-to-speech playback.
+  String get spokenText {
+    final head = headline.trim();
+    final body = summary.trim();
+    if (head.isEmpty) {
+      return body;
+    }
+    if (body.isEmpty) {
+      return head;
+    }
+    final hasTerminalPunctuation =
+        head.endsWith('.') || head.endsWith('!') || head.endsWith('?');
+    return hasTerminalPunctuation ? '$head $body' : '$head. $body';
+  }
+
   /// Safely parses raw text (either strict JSON, JSON inside fences, or raw text fallback).
   factory CoachResponse.parseOrFallback(String text) => CoachResponse.parse(text);
 

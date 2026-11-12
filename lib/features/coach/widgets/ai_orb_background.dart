@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 /// Supported visual states of the AI Intelligence Orb.
-enum OrbState { idle, thinking, speaking }
+enum OrbState { idle, listening, thinking, speaking }
 
 /// Organic, breathing 3-layer AI Intelligence Orb background widget.
 ///
@@ -104,16 +104,27 @@ class _AiOrbPainter extends CustomPainter {
     final Offset center = Offset(size.width * 0.5, size.height * centerYRatio);
 
     // Speed multiplier based on state
-    final double speedMult = state == OrbState.thinking ? 2.0 : 1.0;
+    final double speedMult = switch (state) {
+      OrbState.thinking => 2.0,
+      OrbState.listening => 1.6,
+      OrbState.speaking => 1.25,
+      OrbState.idle => 1.0,
+    };
     final double elapsedSec = progress * 280.0 * speedMult;
 
     // ─────────────────────────────────────────────
     // 1. Center Soft White Glow (46 px radial)
     // ─────────────────────────────────────────────
+    final double glowAlpha = switch (state) {
+      OrbState.thinking => 0.95,
+      OrbState.listening => 0.92,
+      OrbState.speaking => 0.88,
+      OrbState.idle => 0.80,
+    };
     final Paint centerGlow = Paint()
       ..shader = RadialGradient(
         colors: [
-          Colors.white.withValues(alpha: state == OrbState.thinking ? 0.95 : 0.80),
+          Colors.white.withValues(alpha: glowAlpha),
           Colors.white.withValues(alpha: 0.0),
         ],
         stops: const [0.0, 1.0],
@@ -125,7 +136,12 @@ class _AiOrbPainter extends CustomPainter {
     // (Layer 2 delayed by 0.6s, Layer 3 by 1.2s for fluid organic motion)
     // ─────────────────────────────────────────────
     final double breathCycle = (2 * math.pi) / 8.0;
-    final double breathAmp = state == OrbState.speaking ? 0.14 : 0.10;
+    final double breathAmp = switch (state) {
+      OrbState.listening => 0.16,
+      OrbState.speaking => 0.14,
+      OrbState.thinking => 0.11,
+      OrbState.idle => 0.10,
+    };
 
     final double scale1 = 1.0 + breathAmp * math.sin(elapsedSec * breathCycle);
     final double scale2 = 1.0 + breathAmp * math.sin((elapsedSec - 0.6) * breathCycle);

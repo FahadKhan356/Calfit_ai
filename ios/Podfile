@@ -48,6 +48,13 @@ post_install do |installer|
       
       # FIREBASE BUG FIX LINE: Xcode ko non-modular headers allow karne par majboor karein
       config.build_settings['CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES'] = 'YES'
+
+      # Enable iOS microphone & speech recognition handlers in permission_handler
+      defs = config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] || ['$(inherited)']
+      defs = defs.is_a?(String) ? [defs] : defs.dup
+      defs << 'PERMISSION_MICROPHONE=1' unless defs.include?('PERMISSION_MICROPHONE=1')
+      defs << 'PERMISSION_SPEECH_RECOGNIZER=1' unless defs.include?('PERMISSION_SPEECH_RECOGNIZER=1')
+      config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] = defs
     end
   end
 

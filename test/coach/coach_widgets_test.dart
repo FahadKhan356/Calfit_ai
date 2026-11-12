@@ -432,7 +432,7 @@ void main() {
     );
 
     testWidgets(
-      'CoachScreen shows permission snackbar when mic permission is denied',
+      'CoachScreen shows permission dialog when mic permission is denied',
       (tester) async {
         final fakeRepo = _FakeCoachRepository();
         final fakeVoice = _FakeCoachVoiceService()
@@ -454,15 +454,18 @@ void main() {
 
         await tester.tap(find.byIcon(Icons.mic_none_rounded));
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
 
         expect(controller.isListening, isFalse);
-        expect(
-          find.text(
-            'Please allow microphone and speech access to talk with AI Coach.',
-          ),
-          findsOneWidget,
-        );
-        expect(find.text('Settings'), findsOneWidget);
+        expect(find.byType(Dialog), findsOneWidget);
+        expect(find.text('Allow Microphone & Speech'), findsOneWidget);
+        expect(find.text('Not Now'), findsOneWidget);
+        expect(find.text('Open Settings'), findsOneWidget);
+
+        await tester.tap(find.text('Not Now'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.byType(Dialog), findsNothing);
 
         controller.dispose();
       },

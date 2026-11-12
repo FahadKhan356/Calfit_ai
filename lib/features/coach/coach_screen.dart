@@ -71,19 +71,148 @@ class _CoachScreenState extends State<CoachScreen> {
     }
     final isPermanent =
         availability == VoiceAvailability.permissionPermanentlyDenied;
-    final message = availability == VoiceAvailability.unavailable
-        ? 'Voice input is not available on this device right now.'
-        : 'Please allow microphone and speech access to talk with AI Coach.';
+    final isUnavailable = availability == VoiceAvailability.unavailable;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        action: isPermanent
-            ? SnackBarAction(
-                label: 'Settings',
-                onPressed: openAppSettings,
-              )
-            : null,
+    final title = isUnavailable
+        ? 'Voice Input Unavailable'
+        : 'Allow Microphone & Speech';
+    final message = isUnavailable
+        ? 'Speech recognition is not supported or enabled on this device right now.'
+        : isPermanent
+            ? 'Microphone or speech recognition permission is disabled. Open Settings to let AI Coach listen to your voice.'
+            : 'AI Coach needs microphone and speech recognition access so you can speak your questions.';
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+          decoration: BoxDecoration(
+            color: isDark
+                ? AppDarkColors.surface
+                : Colors.white.withValues(alpha: 0.96),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: isDark
+                  ? AppDarkColors.border
+                  : const Color(0xFFE3DEFF),
+              width: 1.2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF5B4BDB).withValues(alpha: 0.16),
+                blurRadius: 24,
+                offset: const Offset(0, 10),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: const Color(0xFF5B4BDB).withValues(alpha: 0.12),
+                ),
+                child: Icon(
+                  isUnavailable
+                      ? Icons.mic_off_rounded
+                      : Icons.mic_rounded,
+                  size: 28,
+                  color: const Color(0xFF5B4BDB),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: isDark
+                      ? const Color(0xFFF8FAFC)
+                      : const Color(0xFF1E1B3A),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 14,
+                  height: 1.4,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF5D597A),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: Text(
+                        isUnavailable ? 'Close' : 'Not Now',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontWeight: FontWeight.w600,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF6B7280),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (!isUnavailable) ...[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () {
+                          Navigator.of(ctx).pop();
+                          if (isPermanent) {
+                            openAppSettings();
+                          } else {
+                            _controller.startVoiceInput();
+                          }
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF5B4BDB),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: Text(
+                          isPermanent ? 'Open Settings' : 'Try Again',
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

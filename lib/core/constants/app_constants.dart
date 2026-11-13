@@ -2,7 +2,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class AppConstants {
   // App Info
-  static const String appName = 'FITFUEL AI';
+  static const String appName = 'Nibblo';
   static const String appVersion = '1.0.0';
 
   /// Reads a `.env` value without throwing.

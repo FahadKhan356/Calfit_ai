@@ -58,24 +58,13 @@ class WelcomeScreen extends StatelessWidget {
                             ],
                           ),
                           child: Center(
-                            child: Container(
-                              width: 48,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: primary,
-                                borderRadius: BorderRadius.circular(12),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: primary.withValues(alpha: 0.32),
-                                    blurRadius: 18,
-                                    offset: const Offset(0, 8),
-                                  ),
-                                ],
-                              ),
-                              child: const Icon(
-                                Icons.bolt_rounded,
-                                color: Colors.white,
-                                size: 28,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Image.asset(
+                                'assets/images/app_logo.png',
+                                width: 48,
+                                height: 48,
+                                fit: BoxFit.cover,
                               ),
                             ),
                           ),
@@ -88,7 +77,7 @@ class WelcomeScreen extends StatelessWidget {
                           text: const TextSpan(
                             children: [
                               TextSpan(
-                                text: 'FitFuel ',
+                                text: 'Nibblo ',
                                 style: TextStyle(
                                   color: text,
                                   fontSize: 26,

@@ -8,7 +8,7 @@
     <uses-feature android:name="android.hardware.camera"/>
     <uses-feature android:name="android.hardware.camera.autofocus"/>
     <application
-        android:label="fitfuel_ai"
+        android:label="Nibblo"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

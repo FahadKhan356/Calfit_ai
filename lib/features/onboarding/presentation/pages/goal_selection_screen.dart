@@ -409,7 +409,7 @@ class _ProTipBanner extends StatelessWidget {
                   ),
                   TextSpan(
                     text:
-                        'You can always change your goal later in settings. FitFuel AI adjusts dynamically as you progress.',
+                        'You can always change your goal later in settings. Nibblo adjusts dynamically as you progress.',
                   ),
                 ],
               ),
@@ -473,7 +473,7 @@ class _BottomActionArea extends StatelessWidget {
 
           // Footer fine print
           const Text(
-            'SECURED BY FITFUEL AI ENGINE',
+            'SECURED BY NIBBLO AI ENGINE',
             style: TextStyle(
               fontSize: 9.5,
               letterSpacing: 1.5,

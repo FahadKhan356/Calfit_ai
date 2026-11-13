@@ -235,7 +235,7 @@ class _FoodScannerScreenState extends State<FoodScannerScreen> {
               ],
               const SizedBox(height: 12),
               Text(
-                'SECURED BY FITFUEL AI ENGINE',
+                'SECURED BY NIBBLO AI ENGINE',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 9.5,

@@ -133,6 +133,7 @@ flutter:
 
   assets:
     - .env
+    - assets/nibblo_appstore_1024.png
     - assets/images/
     - assets/icons/
     - assets/animations/

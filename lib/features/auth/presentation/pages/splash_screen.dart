@@ -172,7 +172,7 @@ class _SplashScreenState extends State<SplashScreen>
                 builder: (context, child) => FitFuelLoadingProgress(
                   size: 145,
                   progress: _progressController.value,
-                  title: 'FITFUEL AI',
+                  title: 'NIBBLO',
                   logoAsset: 'assets/images/app_logo.png',
                   showPercentage: true,
                   showLinearBar: true,

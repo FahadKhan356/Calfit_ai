@@ -859,7 +859,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
               const SizedBox(width: 10),
               const Expanded(
                 child: Text(
-                  'FITFUEL AI VISION INSIGHT',
+                  'NIBBLO AI VISION INSIGHT',
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w800,

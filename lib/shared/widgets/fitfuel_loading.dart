@@ -18,7 +18,7 @@ class FitFuelLoadingProgress extends StatefulWidget {
     super.key,
     this.progress,
     this.size = 140.0,
-    this.title = 'FITFUEL AI',
+    this.title = 'NIBBLO',
     this.subtitle,
     this.statusMessages,
     this.showPercentage = true,
@@ -393,13 +393,12 @@ class _CentralLogoBadge extends StatelessWidget {
             if (logoWidget != null)
               logoWidget!
             else if (logoAsset != null)
-              Padding(
-                padding: EdgeInsets.all(size * 0.14),
-                child: Image.asset(
-                  logoAsset!,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) => _buildDefaultBolt(),
-                ),
+              Image.asset(
+                logoAsset!,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => _buildDefaultBolt(),
               )
             else
               _buildDefaultBolt(),
@@ -732,7 +731,7 @@ class _CompactRingPainter extends CustomPainter {
 class FitFuelLoadingOverlay {
   static void show(
     BuildContext context, {
-    String title = 'FITFUEL AI',
+    String title = 'NIBBLO',
     String? message,
     List<String>? statusMessages,
     double? progress,

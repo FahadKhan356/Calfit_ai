@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Fitfuel Ai</string>
+	<string>Nibblo</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>fitfuel_ai</string>
+	<string>Nibblo</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -54,13 +54,13 @@
 	<key>UIMainStoryboardFile</key>
 	<string>Main</string>
 	<key>NSCameraUsageDescription</key>
-	<string>FitFuel AI needs camera access to scan food and analyze exercise posture in real-time</string>
+	<string>Nibblo needs camera access to scan food and analyze exercise posture in real-time</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>FitFuel needs photo library access to select food images</string>
+	<string>Nibblo needs photo library access to select food images</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>FitFuel AI needs microphone access for voice conversations with AI Coach.</string>
+	<string>Nibblo needs microphone access for voice conversations with AI Coach.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>FitFuel AI uses speech recognition to transcribe your voice questions for AI Coach.</string>
+	<string>Nibblo uses speech recognition to transcribe your voice questions for AI Coach.</string>
 	<key>UIStatusBarStyle</key>
 	<string></string>
 	<key>UISupportedInterfaceOrientations</key>

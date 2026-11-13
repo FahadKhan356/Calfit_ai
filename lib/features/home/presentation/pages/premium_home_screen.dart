@@ -410,7 +410,7 @@ class _PremiumHomeScreenState extends State<PremiumHomeScreen>
                 Row(
                   children: [
                     Text(
-                      'FITFUEL AI',
+                      'NIBBLO AI',
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w800,

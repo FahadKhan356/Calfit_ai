@@ -395,10 +395,18 @@ class _PremiumHomeScreenState extends State<PremiumHomeScreen>
                     width: 1.6,
                   ),
                 ),
-                child: const Center(
-                  child: Text(
-                    '⚡',
-                    style: TextStyle(fontSize: 22),
+                child: ClipOval(
+                  child: Image.asset(
+                    'assets/images/app_logo.png',
+                    width: 48,
+                    height: 48,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const Center(
+                      child: Text(
+                        '⚡',
+                        style: TextStyle(fontSize: 22),
+                      ),
+                    ),
                   ),
                 ),
               ),

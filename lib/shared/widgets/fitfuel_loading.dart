@@ -198,11 +198,6 @@ class _FitFuelLoadingProgressState extends State<FitFuelLoadingProgress>
                             blurRadius: 28,
                             spreadRadius: 2,
                           ),
-                          BoxShadow(
-                            color: const Color(0xFFEC4899).withValues(alpha: glowOpacity * 0.4),
-                            blurRadius: 36,
-                            spreadRadius: -4,
-                          ),
                         ],
                       ),
                     ),
@@ -243,12 +238,7 @@ class _FitFuelLoadingProgressState extends State<FitFuelLoadingProgress>
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  const Color(0xFF6366F1).withValues(alpha: 0.14),
-                  const Color(0xFFA855F7).withValues(alpha: 0.14),
-                ],
-              ),
+              color: const Color(0xFF6366F1).withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
                 color: const Color(0xFF6366F1).withValues(alpha: 0.35),
@@ -262,7 +252,7 @@ class _FitFuelLoadingProgressState extends State<FitFuelLoadingProgress>
                   width: 6,
                   height: 6,
                   decoration: const BoxDecoration(
-                    color: Color(0xFF10B981),
+                    color: Color(0xFF6366F1),
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -486,23 +476,9 @@ class _FitFuelOrbitalPainter extends CustomPainter {
 
     final arcRect = Rect.fromCircle(center: center, radius: radius);
 
-    // Conic sweep gradient
-    final gradient = SweepGradient(
-      startAngle: 0,
-      endAngle: math.pi * 2,
-      colors: const [
-        Color(0xFF6366F1), // Indigo
-        Color(0xFFA855F7), // Purple
-        Color(0xFFEC4899), // Pink
-        Color(0xFF06B6D4), // Cyan
-        Color(0xFF6366F1),
-      ],
-      transform: GradientRotation(startAngle),
-    );
-
     // Glow Bloom Pass
     final glowPaint = Paint()
-      ..shader = gradient.createShader(arcRect)
+      ..color = const Color(0xFF6366F1).withValues(alpha: 0.45)
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 7.0
@@ -511,7 +487,7 @@ class _FitFuelOrbitalPainter extends CustomPainter {
 
     // Sharp Foreground Arc
     final arcPaint = Paint()
-      ..shader = gradient.createShader(arcRect)
+      ..color = const Color(0xFF6366F1)
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 4.0;
@@ -529,7 +505,7 @@ class _FitFuelOrbitalPainter extends CustomPainter {
         headCenter,
         5.5 + (pulseValue * 2.0),
         Paint()
-          ..color = const Color(0xFF06B6D4).withValues(alpha: 0.45)
+          ..color = const Color(0xFF6366F1).withValues(alpha: 0.45)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
       )
       ..drawCircle(
@@ -584,13 +560,7 @@ class _ShimmerLinearProgressPill extends StatelessWidget {
                   width: barWidth,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(999),
-                    gradient: const LinearGradient(
-                      colors: [
-                        Color(0xFF6366F1),
-                        Color(0xFFA855F7),
-                        Color(0xFF06B6D4),
-                      ],
-                    ),
+                    color: const Color(0xFF6366F1),
                     boxShadow: [
                       BoxShadow(
                         color: const Color(0xFF6366F1).withValues(alpha: 0.4),

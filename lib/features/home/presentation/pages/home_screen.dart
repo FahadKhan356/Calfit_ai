@@ -1282,6 +1282,7 @@ class _TopBar extends StatelessWidget {
           child: Container(
             width: 42,
             height: 42,
+            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
@@ -1297,7 +1298,14 @@ class _TopBar extends StatelessWidget {
                 ),
               ],
             ),
-            child: const Icon(Icons.bolt_rounded, color: kWhite, size: 24),
+            child: Image.asset(
+              'assets/images/app_logo.png',
+              width: 42,
+              height: 42,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) =>
+                  const Icon(Icons.bolt_rounded, color: kWhite, size: 24),
+            ),
           ),
         ),
         const SizedBox(width: 8),

@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../../core/constants/app_colors.dart';
-import '../../../../shared/theme/app_theme.dart';
+
+import '../../../../core/theme/cf_tokens.dart';
+import '../../../../shared/widgets/cf_widgets.dart';
 import 'onboarding_step_scaffold.dart';
 
 /// Step 2 — Biological Metrics (age, gender, height, weight).
@@ -93,7 +94,9 @@ class _MetricsStepState extends State<MetricsStep> {
   void _continue() {
     HapticFeedback.lightImpact();
     widget.onContinue({
-      'name': _nameController.text.trim().isEmpty ? null : _nameController.text.trim(),
+      'name': _nameController.text.trim().isEmpty
+          ? null
+          : _nameController.text.trim(),
       'age': _age,
       'gender': _gender,
       'height_cm': _heightCm,
@@ -103,106 +106,93 @@ class _MetricsStepState extends State<MetricsStep> {
 
   @override
   Widget build(BuildContext context) => OnboardingStepScaffold(
-      title: 'Tell us about you',
-      subtitle: 'We use these metrics to calculate your BMR & TDEE.',
-      showBack: true,
-      buttonLabel: 'Continue',
-      onBack: () {
-        HapticFeedback.lightImpact();
-        widget.onBack();
-      },
-      onPrimary: _continue,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const _FieldLabel('Your Name'),
-          _NameField(controller: _nameController),
-          const SizedBox(height: 20),
+        title: 'Tell us about you',
+        subtitle: 'We use these metrics to calculate your BMR & TDEE.',
+        showBack: true,
+        buttonLabel: 'Continue',
+        onBack: () {
+          HapticFeedback.lightImpact();
+          widget.onBack();
+        },
+        onPrimary: _continue,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const CFLabel('YOUR NAME'),
+            const SizedBox(height: 8),
+            _NameField(controller: _nameController),
+            const SizedBox(height: 20),
 
-          const _FieldLabel('Age'),
-          _StepperField(
-            value: _age,
-            unit: 'yrs',
-            onDecrement: () {
-              HapticFeedback.selectionClick();
-              setState(() => _age = (_age - 1).clamp(14, 100));
-            },
-            onIncrement: () {
-              HapticFeedback.selectionClick();
-              setState(() => _age = (_age + 1).clamp(14, 100));
-            },
-          ),
-          const SizedBox(height: 20),
+            const CFLabel('AGE'),
+            const SizedBox(height: 8),
+            _StepperField(
+              value: _age,
+              unit: 'yrs',
+              onDecrement: () {
+                HapticFeedback.selectionClick();
+                setState(() => _age = (_age - 1).clamp(14, 100));
+              },
+              onIncrement: () {
+                HapticFeedback.selectionClick();
+                setState(() => _age = (_age + 1).clamp(14, 100));
+              },
+            ),
+            const SizedBox(height: 20),
 
-          const _FieldLabel('Gender'),
-          Row(
-            children: [
-              Expanded(
-                child: _GenderToggle(
-                  label: 'Female',
-                  icon: Icons.female_rounded,
-                  isSelected: _gender == 'female',
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    setState(() => _gender = 'female');
-                  },
+            const CFLabel('GENDER'),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: _GenderToggle(
+                    label: 'Female',
+                    icon: Icons.female_rounded,
+                    isSelected: _gender == 'female',
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _gender = 'female');
+                    },
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _GenderToggle(
-                  label: 'Male',
-                  icon: Icons.male_rounded,
-                  isSelected: _gender == 'male',
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    setState(() => _gender = 'male');
-                  },
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _GenderToggle(
+                    label: 'Male',
+                    icon: Icons.male_rounded,
+                    isSelected: _gender == 'male',
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _gender = 'male');
+                    },
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
+              ],
+            ),
+            const SizedBox(height: 20),
 
-          const _FieldLabel('Height'),
-          _SliderField(
-            value: _heightCm,
-            min: 130,
-            max: 220,
-            unit: 'cm',
-            onChanged: (v) => setState(() => _heightCm = v),
-          ),
-          const SizedBox(height: 20),
+            const CFLabel('HEIGHT'),
+            const SizedBox(height: 8),
+            _SliderField(
+              value: _heightCm,
+              min: 130,
+              max: 220,
+              unit: 'cm',
+              onChanged: (v) => setState(() => _heightCm = v),
+            ),
+            const SizedBox(height: 20),
 
-          const _FieldLabel('Current Weight'),
-          _SliderField(
-            value: _weightKg,
-            min: 35,
-            max: 180,
-            unit: 'kg',
-            onChanged: (v) => setState(() => _weightKg = v),
-          ),
-        ],
-      ),
-    );
-}
-
-class _FieldLabel extends StatelessWidget {
-  const _FieldLabel(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: Color(0xFF14142B),
+            const CFLabel('CURRENT WEIGHT'),
+            const SizedBox(height: 8),
+            _SliderField(
+              value: _weightKg,
+              min: 35,
+              max: 180,
+              unit: 'kg',
+              onChanged: (v) => setState(() => _weightKg = v),
+            ),
+          ],
         ),
-      ),
-    );
+      );
 }
 
 class _StepperField extends StatelessWidget {
@@ -219,29 +209,36 @@ class _StepperField extends StatelessWidget {
   final VoidCallback onIncrement;
 
   @override
-  Widget build(BuildContext context) => Container(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.8)),
-      ),
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return CFCard(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      radius: CF.rTile,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           _StepButton(icon: Icons.remove_rounded, onTap: onDecrement),
-          Text(
-            '$value $unit',
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF14142B),
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                '$value',
+                style: CFType.number(40, color: c.text),
+              ),
+              const SizedBox(width: 5),
+              Text(
+                unit,
+                style: CFType.title(14, color: c.textMuted, weight: FontWeight.w600),
+              ),
+            ],
           ),
           _StepButton(icon: Icons.add_rounded, onTap: onIncrement),
         ],
       ),
     );
+  }
 }
 
 class _StepButton extends StatelessWidget {
@@ -251,20 +248,22 @@ class _StepButton extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => InkWell(
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return CFPressable(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
       child: Container(
         width: 44,
         height: 44,
-        margin: const EdgeInsets.symmetric(horizontal: 6),
         decoration: BoxDecoration(
-          color: const Color(AppColors.authPurple).withValues(alpha: 0.10),
+          color: c.surfaceAlt,
           borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: c.border),
         ),
-        child: Icon(icon, color: const Color(AppColors.authPurple), size: 22),
+        child: Icon(icon, color: c.text, size: 22),
       ),
     );
+  }
 }
 
 class _GenderToggle extends StatelessWidget {
@@ -281,48 +280,42 @@ class _GenderToggle extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return CFPressable(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(vertical: 14),
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(vertical: 16),
         decoration: BoxDecoration(
-          gradient: isSelected
-              ? const LinearGradient(
-                  colors: [Color(AppColors.authPurple), Color(AppColors.authPurpleLight)],
-                )
-              : null,
-          color: isSelected
-              ? const Color(AppColors.authPurple)
-              : Colors.white.withValues(alpha: 0.5),
-          borderRadius: BorderRadius.circular(16),
+          color: isSelected ? CF.volt : c.surface,
+          borderRadius: BorderRadius.circular(CF.rTile),
           border: Border.all(
-            color: isSelected
-                ? const Color(AppColors.authPurple)
-                : Colors.white.withValues(alpha: 0.8),
-            width: 1.2,
+            color: isSelected ? CF.volt : c.border,
+            width: isSelected ? 1.8 : 1.0,
           ),
         ),
         child: Column(
           children: [
             Icon(
               icon,
-              color: isSelected ? Colors.white : const Color(0xFF8A8A9A),
+              color: isSelected ? CF.onVolt : c.textMuted,
               size: 28,
             ),
             const SizedBox(height: 4),
             Text(
-              label,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: isSelected ? Colors.white : const Color(0xFF14142B),
+              label.toUpperCase(),
+              style: CFType.label(
+                color: isSelected ? CF.onVolt : c.text,
+                size: 12,
+                weight: FontWeight.w800,
               ),
             ),
           ],
         ),
       ),
     );
+  }
 }
 
 class _SliderField extends StatelessWidget {
@@ -341,42 +334,52 @@ class _SliderField extends StatelessWidget {
   final ValueChanged<double> onChanged;
 
   @override
-  Widget build(BuildContext context) => Container(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.8)),
-      ),
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return CFCard(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+      radius: CF.rTile,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
             children: [
-              Text(
-                '${value.toStringAsFixed(0)} $unit',
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF14142B),
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    value.toStringAsFixed(0),
+                    style: CFType.number(42, color: c.text),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    unit,
+                    style: CFType.title(
+                      15,
+                      color: c.accentText,
+                      weight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ),
               Text(
-                '${min.toStringAsFixed(0)}-$max',
-                style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A9A)),
+                '${min.toStringAsFixed(0)}–${max.toStringAsFixed(0)} $unit',
+                style: CFType.label(color: c.textFaint, size: 10),
               ),
             ],
           ),
           SliderTheme(
             data: SliderThemeData(
-              activeTrackColor: const Color(AppColors.authPurple),
-              inactiveTrackColor:
-                  const Color(AppColors.authPurple).withValues(alpha: 0.15),
-              thumbColor: const Color(AppColors.authPurple),
-              overlayColor:
-                  const Color(AppColors.authPurple).withValues(alpha: 0.12),
-              trackHeight: 4,
+              activeTrackColor: CF.volt,
+              inactiveTrackColor: c.track,
+              thumbColor: CF.volt,
+              overlayColor: CF.volt.withValues(alpha: 0.16),
+              trackHeight: 5,
               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
             ),
             child: Slider(
@@ -390,6 +393,7 @@ class _SliderField extends StatelessWidget {
         ],
       ),
     );
+  }
 }
 
 class _NameField extends StatelessWidget {
@@ -397,35 +401,40 @@ class _NameField extends StatelessWidget {
   final TextEditingController controller;
 
   @override
-  Widget build(BuildContext context) => Container(
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.8)),
-      ),
-      child: TextField(
-        controller: controller,
-        textCapitalization: TextCapitalization.words,
-        style: const TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-          color: Color(0xFF14142B),
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return TextField(
+      controller: controller,
+      textCapitalization: TextCapitalization.words,
+      cursorColor: CF.volt,
+      style: CFType.body(15, color: c.text, weight: FontWeight.w600),
+      decoration: InputDecoration(
+        hintText: 'e.g. Alex',
+        hintStyle: CFType.body(14, color: c.textFaint),
+        prefixIcon: Icon(
+          Icons.person_outline_rounded,
+          color: c.textMuted,
+          size: 20,
         ),
-        decoration: AppTheme.borderlessDecoration(
-          hintText: 'e.g. Alex',
-          hintStyle: const TextStyle(
-            color: Color(0xFF8A8A9A),
-            fontWeight: FontWeight.w400,
-          ),
-          prefixIcon: const Icon(
-            Icons.person_outline_rounded,
-            color: Color(AppColors.authPurple),
-          ),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 14,
-          ),
+        filled: true,
+        fillColor: c.surfaceAlt,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 16,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(CF.rTile),
+          borderSide: BorderSide(color: c.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(CF.rTile),
+          borderSide: BorderSide(color: c.border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(CF.rTile),
+          borderSide: const BorderSide(color: CF.volt, width: 1.8),
         ),
       ),
     );
+  }
 }

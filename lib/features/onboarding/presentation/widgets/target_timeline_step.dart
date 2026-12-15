@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../../core/constants/app_colors.dart';
+
+import '../../../../core/theme/cf_tokens.dart';
+import '../../../../shared/widgets/cf_widgets.dart';
 import 'onboarding_step_scaffold.dart';
 
 /// Step 3 — Target & Timeline (target weight, weekly pace, target date).
@@ -48,7 +50,8 @@ class _TargetTimelineStepState extends State<TargetTimelineStep> {
       if (tw is num) {
         _targetWeightKg = tw.toDouble().clamp(35.0, 180.0);
       } else {
-        _targetWeightKg = _computeDefaultTargetWeight(_currentWeightKg, _goalType);
+        _targetWeightKg =
+            _computeDefaultTargetWeight(_currentWeightKg, _goalType);
       }
 
       final p = data['weekly_pace_kg'];
@@ -122,6 +125,7 @@ class _TargetTimelineStepState extends State<TargetTimelineStep> {
   Future<void> _pickDate() async {
     unawaited(HapticFeedback.selectionClick());
     final now = DateTime.now();
+    final c = context.cf;
     final picked = await showDatePicker(
       context: context,
       initialDate: _targetDate ?? now.add(const Duration(days: 60)),
@@ -129,9 +133,19 @@ class _TargetTimelineStepState extends State<TargetTimelineStep> {
       lastDate: now.add(const Duration(days: 365 * 3)),
       builder: (context, child) => Theme(
         data: Theme.of(context).copyWith(
-          colorScheme: const ColorScheme.light(
-            primary: Color(AppColors.authPurple),
-          ),
+          colorScheme: c.isDark
+              ? ColorScheme.dark(
+                  primary: CF.volt,
+                  onPrimary: CF.onVolt,
+                  surface: c.surface,
+                  onSurface: c.text,
+                )
+              : ColorScheme.light(
+                  primary: CF.ink,
+                  onPrimary: CF.volt,
+                  surface: c.surface,
+                  onSurface: c.text,
+                ),
         ),
         child: child!,
       ),
@@ -143,12 +157,14 @@ class _TargetTimelineStepState extends State<TargetTimelineStep> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.cf;
     final diff = (_targetWeightKg - _currentWeightKg).abs();
     final isLoss = _targetWeightKg < _currentWeightKg;
     final isSame = diff < 0.1;
     final pace = _weeklyPaceKg ?? 0.5;
     final estimatedWeeks = pace > 0 ? (diff / pace).ceil() : 0;
-    final estimatedTargetDate = DateTime.now().add(Duration(days: estimatedWeeks * 7));
+    final estimatedTargetDate =
+        DateTime.now().add(Duration(days: estimatedWeeks * 7));
 
     return OnboardingStepScaffold(
       title: 'Set your target',
@@ -166,25 +182,26 @@ class _TargetTimelineStepState extends State<TargetTimelineStep> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const _FieldLabel('Target Weight'),
+              const CFLabel('TARGET WEIGHT'),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(AppColors.authPurple).withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(10),
+                  color: c.surfaceAlt,
+                  borderRadius: BorderRadius.circular(CF.rPill),
+                  border: Border.all(color: c.border),
                 ),
                 child: Text(
-                  'Current: ${_currentWeightKg.toStringAsFixed(1)} kg',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: Color(AppColors.authPurple),
+                  'CURRENT: ${_currentWeightKg.toStringAsFixed(1)} KG',
+                  style: CFType.label(
+                    color: c.accentText,
+                    size: 10,
+                    weight: FontWeight.w800,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
           _SliderField(
             value: _targetWeightKg,
             min: 35,
@@ -192,7 +209,7 @@ class _TargetTimelineStepState extends State<TargetTimelineStep> {
             unit: 'kg',
             onChanged: (v) => setState(() => _targetWeightKg = v),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
 
           // Dynamic timeline preview card
           _TimelinePreviewCard(
@@ -208,7 +225,8 @@ class _TargetTimelineStepState extends State<TargetTimelineStep> {
           ),
           const SizedBox(height: 20),
 
-          const _FieldLabel('Weekly Pace'),
+          const CFLabel('WEEKLY PACE'),
+          const SizedBox(height: 8),
           Row(
             children: [
               for (final paceOption in _paces) ...[
@@ -221,7 +239,7 @@ class _TargetTimelineStepState extends State<TargetTimelineStep> {
                             : paceOption == 0.75
                                 ? 'Steady'
                                 : 'Fast',
-                    value: '${paceOption.toStringAsFixed(2)} kg/wk',
+                    value: '${paceOption.toStringAsFixed(2)} kg',
                     isSelected: _weeklyPaceKg == paceOption,
                     onTap: () {
                       HapticFeedback.selectionClick();
@@ -235,25 +253,26 @@ class _TargetTimelineStepState extends State<TargetTimelineStep> {
           ),
           const SizedBox(height: 20),
 
-          const _FieldLabel('Target Date (optional)'),
-          GestureDetector(
+          const CFLabel('TARGET DATE (OPTIONAL)'),
+          const SizedBox(height: 8),
+          CFPressable(
             onTap: _pickDate,
             child: Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(16),
+                color: c.surfaceAlt,
+                borderRadius: BorderRadius.circular(CF.rTile),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.8),
+                  color: _targetDate != null ? CF.volt : c.border,
                 ),
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.calendar_month_rounded,
-                    color: Color(AppColors.authPurple),
-                    size: 22,
+                    color: c.accentText,
+                    size: 20,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -261,12 +280,10 @@ class _TargetTimelineStepState extends State<TargetTimelineStep> {
                       _targetDate == null
                           ? 'Pick a date (optional)'
                           : '${_targetDate!.day}/${_targetDate!.month}/${_targetDate!.year}',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: _targetDate == null
-                            ? const Color(0xFF8A8A9A)
-                            : const Color(0xFF14142B),
+                      style: CFType.body(
+                        15,
+                        color: _targetDate == null ? c.textFaint : c.text,
+                        weight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -276,9 +293,9 @@ class _TargetTimelineStepState extends State<TargetTimelineStep> {
                         HapticFeedback.selectionClick();
                         setState(() => _targetDate = null);
                       },
-                      child: const Icon(
+                      child: Icon(
                         Icons.close_rounded,
-                        color: Color(0xFF8A8A9A),
+                        color: c.textMuted,
                         size: 18,
                       ),
                     ),
@@ -316,51 +333,48 @@ class _TimelinePreviewCard extends StatelessWidget {
   final bool hasCustomDate;
 
   static const _months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
 
   @override
   Widget build(BuildContext context) {
+    final c = context.cf;
     if (isSame) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: const Color(0xFF0EA5E9).withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: const Color(0xFF0EA5E9).withValues(alpha: 0.3),
-          ),
-        ),
+      return CFCard(
+        padding: const EdgeInsets.all(16),
+        radius: CF.rTile,
+        borderColor: CF.water.withValues(alpha: 0.5),
         child: Row(
           children: [
-            const Icon(
-              Icons.balance_rounded,
-              color: Color(0xFF0EA5E9),
-              size: 26,
+            const CFIconBadge(
+              icon: Icons.balance_rounded,
+              color: CF.water,
+              size: 42,
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Maintenance Target',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
-                      color: Color(0xFF0F172A),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
                   Text(
-                    'Maintaining current weight at ${currentWeight.toStringAsFixed(1)} kg. Nutrition calibrated to support your daily energy output.',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFF64748B),
-                      height: 1.35,
-                    ),
+                    'MAINTENANCE TARGET',
+                    style: CFType.label(color: CF.water, size: 11),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    'Maintaining at ${currentWeight.toStringAsFixed(1)} kg. Nutrition calibrated to your daily energy output.',
+                    style: CFType.body(12.5, color: c.textMuted),
                   ),
                 ],
               ),
@@ -370,19 +384,14 @@ class _TimelinePreviewCard extends StatelessWidget {
       );
     }
 
-    final dateStr = '${_months[estimatedDate.month - 1]} ${estimatedDate.day}, ${estimatedDate.year}';
+    final dateStr =
+        '${_months[estimatedDate.month - 1]} ${estimatedDate.day}, ${estimatedDate.year}';
     final months = (estimatedWeeks / 4.3).toStringAsFixed(1);
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(AppColors.authPurple).withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: const Color(AppColors.authPurple).withValues(alpha: 0.25),
-        ),
-      ),
+    return CFCard(
+      padding: const EdgeInsets.all(16),
+      radius: CF.rTile,
+      borderColor: CF.volt.withValues(alpha: c.isDark ? 0.45 : 0.7),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -390,33 +399,38 @@ class _TimelinePreviewCard extends StatelessWidget {
             children: [
               Icon(
                 isLoss ? Icons.trending_down_rounded : Icons.trending_up_rounded,
-                color: const Color(AppColors.authPurple),
-                size: 20,
+                color: c.accentText,
+                size: 18,
               ),
               const SizedBox(width: 8),
               Text(
-                'Plan: ${diff.toStringAsFixed(1)} kg ${isLoss ? 'reduction' : 'gain'}',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13.5,
-                  color: Color(AppColors.authPurple),
+                'PLAN: ${diff.toStringAsFixed(1)} KG ${isLoss ? 'LOSS' : 'GAIN'}',
+                style: CFType.label(
+                  color: c.accentText,
+                  size: 11,
+                  weight: FontWeight.w800,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _StatItem(
-                label: 'Timeline',
-                value: '~$estimatedWeeks weeks',
-                sub: '($months mos)',
+              Expanded(
+                child: _StatItem(
+                  label: 'TIMELINE',
+                  value: '~$estimatedWeeks wks',
+                  sub: '$months months',
+                ),
               ),
-              _StatItem(
-                label: hasCustomDate ? 'Target Goal' : 'Est. Target',
-                value: dateStr,
-                sub: 'at ${pace.toStringAsFixed(2)} kg/wk',
+              Container(width: 1, height: 38, color: c.border),
+              const SizedBox(width: 14),
+              Expanded(
+                child: _StatItem(
+                  label: hasCustomDate ? 'TARGET DATE' : 'EST. FINISH',
+                  value: dateStr,
+                  sub: '${pace.toStringAsFixed(2)} kg/wk',
+                ),
               ),
             ],
           ),
@@ -438,53 +452,24 @@ class _StatItem extends StatelessWidget {
   final String sub;
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w500,
-            color: Color(0xFF8A8A9A),
-          ),
-        ),
-        const SizedBox(height: 2),
+        CFLabel(label, size: 10),
+        const SizedBox(height: 3),
         Text(
           value,
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF14142B),
-          ),
+          style: CFType.title(15, color: c.text, weight: FontWeight.w800),
         ),
         Text(
           sub,
-          style: const TextStyle(
-            fontSize: 10.5,
-            color: Color(0xFF8A8A9A),
-          ),
+          style: CFType.body(11.5, color: c.textMuted),
         ),
       ],
     );
-}
-
-class _FieldLabel extends StatelessWidget {
-  const _FieldLabel(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: Color(0xFF14142B),
-        ),
-      ),
-    );
+  }
 }
 
 class _SliderField extends StatelessWidget {
@@ -503,42 +488,52 @@ class _SliderField extends StatelessWidget {
   final ValueChanged<double> onChanged;
 
   @override
-  Widget build(BuildContext context) => Container(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.8)),
-      ),
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return CFCard(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+      radius: CF.rTile,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
             children: [
-              Text(
-                '${value.toStringAsFixed(0)} $unit',
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF14142B),
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    value.toStringAsFixed(0),
+                    style: CFType.number(44, color: c.text),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    unit,
+                    style: CFType.title(
+                      15,
+                      color: c.accentText,
+                      weight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ),
               Text(
-                '${min.toStringAsFixed(0)}-$max',
-                style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A9A)),
+                '${min.toStringAsFixed(0)}–${max.toStringAsFixed(0)} $unit',
+                style: CFType.label(color: c.textFaint, size: 10),
               ),
             ],
           ),
           SliderTheme(
             data: SliderThemeData(
-              activeTrackColor: const Color(AppColors.authPurple),
-              inactiveTrackColor:
-                  const Color(AppColors.authPurple).withValues(alpha: 0.15),
-              thumbColor: const Color(AppColors.authPurple),
-              overlayColor:
-                  const Color(AppColors.authPurple).withValues(alpha: 0.12),
-              trackHeight: 4,
+              activeTrackColor: CF.volt,
+              inactiveTrackColor: c.track,
+              thumbColor: CF.volt,
+              overlayColor: CF.volt.withValues(alpha: 0.16),
+              trackHeight: 5,
               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
             ),
             child: Slider(
@@ -552,6 +547,7 @@ class _SliderField extends StatelessWidget {
         ],
       ),
     );
+  }
 }
 
 class _PaceChip extends StatelessWidget {
@@ -568,53 +564,49 @@ class _PaceChip extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return CFPressable(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
         decoration: BoxDecoration(
-          gradient: isSelected
-              ? const LinearGradient(
-                  colors: [
-                    Color(AppColors.authPurple),
-                    Color(AppColors.authPurpleLight),
-                  ],
-                )
-              : null,
-          color: isSelected
-              ? const Color(AppColors.authPurple)
-              : Colors.white.withValues(alpha: 0.5),
-          borderRadius: BorderRadius.circular(14),
+          color: isSelected ? CF.volt : c.surface,
+          borderRadius: BorderRadius.circular(CF.rTile),
           border: Border.all(
-            color: isSelected
-                ? const Color(AppColors.authPurple)
-                : Colors.white.withValues(alpha: 0.8),
+            color: isSelected ? CF.volt : c.border,
+            width: isSelected ? 1.8 : 1.0,
           ),
         ),
         child: Column(
           children: [
             Text(
               label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: isSelected ? Colors.white : const Color(0xFF14142B),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: CFType.title(
+                12,
+                color: isSelected ? CF.onVolt : c.text,
+                weight: FontWeight.w800,
               ),
             ),
             const SizedBox(height: 2),
             Text(
               value,
-              style: TextStyle(
-                fontSize: 9.5,
-                fontWeight: FontWeight.w500,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: CFType.body(
+                10,
                 color: isSelected
-                    ? Colors.white.withValues(alpha: 0.9)
-                    : const Color(0xFF8A8A9A),
+                    ? CF.onVolt.withValues(alpha: 0.78)
+                    : c.textMuted,
+                weight: FontWeight.w600,
               ),
             ),
           ],
         ),
       ),
     );
+  }
 }

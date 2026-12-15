@@ -5,7 +5,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/config/routes.dart';
 import '../../../../core/di/service_locator.dart';
+import '../../../../core/theme/cf_tokens.dart';
 import '../../../../core/utils/app_error_formatter.dart';
+import '../../../../shared/widgets/cf_widgets.dart';
 import '../bloc/onboarding_bloc.dart';
 import '../bloc/onboarding_event.dart';
 import '../bloc/onboarding_state.dart';
@@ -46,14 +48,16 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
     if (_pageController.hasClients) {
       _pageController.animateToPage(
         index,
-        duration: const Duration(milliseconds: 400),
+        duration: const Duration(milliseconds: 360),
         curve: Curves.easeOutCubic,
       );
     }
   }
 
   @override
-  Widget build(BuildContext context) => BlocProvider.value(
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return BlocProvider.value(
       value: _onboardingBloc,
       child: BlocListener<OnboardingBloc, OnboardingState>(
         listener: (context, state) {
@@ -96,7 +100,7 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
                 }
               },
               child: Scaffold(
-                extendBodyBehindAppBar: true,
+                backgroundColor: c.bg,
                 body: Stack(
                   children: [
                     const OnboardingBackground(),
@@ -104,22 +108,34 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
                       child: Column(
                         children: [
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(24, 16, 24, 4),
-                            child: OnboardingProgressBar(
-                              stepIndex: stepIndex,
-                              totalSteps: 4,
+                            padding: const EdgeInsets.fromLTRB(
+                              CF.pagePad,
+                              14,
+                              CF.pagePad,
+                              12,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const CFLogo(size: 28),
+                                CFLabel(
+                                  'STEP ${stepIndex + 1} OF 4',
+                                  color: c.accentText,
+                                  size: 11,
+                                ),
+                              ],
                             ),
                           ),
                           Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Text(
-                              'Step ${stepIndex + 1} of 4',
-                              style: const TextStyle(
-                                color: Color(0xFF8A8A9A),
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 1.2,
-                              ),
+                            padding: const EdgeInsets.fromLTRB(
+                              CF.pagePad,
+                              0,
+                              CF.pagePad,
+                              8,
+                            ),
+                            child: OnboardingProgressBar(
+                              stepIndex: stepIndex,
+                              totalSteps: 4,
                             ),
                           ),
                           Expanded(
@@ -141,6 +157,7 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
         ),
       ),
     );
+  }
 
   Widget _buildStep(int index) {
     switch (index) {

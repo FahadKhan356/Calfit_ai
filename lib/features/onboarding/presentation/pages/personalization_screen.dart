@@ -1,17 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../../core/config/routes.dart';
-import '../../../../core/constants/app_colors.dart';
+import '../../../../core/theme/cf_tokens.dart';
+import '../../../../shared/widgets/cf_widgets.dart';
+import '../widgets/onboarding_progress_bar.dart';
 
-// ── Activity Level model ──
 class _ActivityLevel {
-
   const _ActivityLevel({
     required this.id,
     required this.icon,
     required this.title,
     required this.subtitle,
   });
+
   final String id;
   final IconData icon;
   final String title;
@@ -29,25 +32,24 @@ const List<_ActivityLevel> _levels = [
     id: 'lightly',
     icon: Icons.show_chart_rounded,
     title: 'Lightly Active',
-    subtitle: '1-3 days of light exercise/week',
+    subtitle: '1–3 days of light exercise/week',
   ),
   _ActivityLevel(
     id: 'moderately',
     icon: Icons.local_fire_department_rounded,
     title: 'Moderately Active',
-    subtitle: '3-5 days of moderate exercise',
+    subtitle: '3–5 days of moderate exercise',
   ),
   _ActivityLevel(
     id: 'very',
     icon: Icons.directions_run_rounded,
     title: 'Very Active',
-    subtitle: '6-7 days of intense exercise',
+    subtitle: '6–7 days of intense exercise',
   ),
 ];
 
-// ── Personalize Screen ──
 class PersonalizeScreen extends StatefulWidget {
-  const PersonalizeScreen({Key? key}) : super(key: key);
+  const PersonalizeScreen({super.key});
 
   @override
   State<PersonalizeScreen> createState() => _PersonalizeScreenState();
@@ -73,53 +75,82 @@ class _PersonalizeScreenState extends State<PersonalizeScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-      backgroundColor: const Color(AppColors.authBackground),
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return Scaffold(
+      backgroundColor: c.bg,
       body: SafeArea(
         child: Column(
           children: [
             Expanded(
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 22),
+                padding: const EdgeInsets.symmetric(horizontal: CF.pagePad),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SizedBox(height: 14),
-                    _AppBarRow(),
+                    const SizedBox(height: 12),
+
+                    // ── Header row ──
+                    Row(
+                      children: [
+                        CFIconButton(
+                          icon: Icons.arrow_back_rounded,
+                          onTap: () {
+                            if (context.canPop()) {
+                              context.pop();
+                            }
+                          },
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              CFLabel('STEP 3 OF 3', color: c.accentText),
+                              Text(
+                                'PERSONALIZE',
+                                style: CFType.display(24, color: c.text),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+
                     const SizedBox(height: 16),
-                    const _StepIndicator(currentStep: 3, totalSteps: 3),
+
+                    const OnboardingProgressBar(stepIndex: 2, totalSteps: 3),
+
                     const SizedBox(height: 24),
-                    const Text(
-                      'Tell us about you',
-                      style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
-                        color: Color(AppColors.authHeadline),
-                        letterSpacing: -0.3,
+
+                    Text(
+                      'TELL US ABOUT YOU',
+                      style: CFType.display(
+                        38,
+                        color: c.text,
+                        weight: FontWeight.w900,
                       ),
                     ),
-                    const SizedBox(height: 7),
-                    const Text(
+                    const SizedBox(height: 8),
+                    Text(
                       "We'll use this to calculate your daily metabolic rate.",
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Color(AppColors.authBody),
-                        height: 1.55,
-                      ),
+                      style: CFType.body(14, color: c.textMuted),
                     ),
+
                     const SizedBox(height: 22),
+
                     const Row(
                       children: [
                         Expanded(
                           child: _MetricCard(
-                            icon: Icons.scale_outlined,
+                            icon: Icons.monitor_weight_outlined,
                             label: 'WEIGHT',
                             value: '72',
                             unit: 'kg',
                           ),
                         ),
-                        SizedBox(width: 14),
+                        SizedBox(width: 12),
                         Expanded(
                           child: _MetricCard(
                             icon: Icons.track_changes_rounded,
@@ -130,344 +161,216 @@ class _PersonalizeScreenState extends State<PersonalizeScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 14),
+
+                    const SizedBox(height: 12),
+
                     _HeightCard(
                       heightCm: _height,
                       onChanged: (v) => setState(() => _height = v),
                     ),
+
                     const SizedBox(height: 26),
-                    const Row(
-                      children: [
-                        Icon(Icons.bolt_rounded,
-                            color: Color(AppColors.authPurple), size: 20),
-                        SizedBox(width: 6),
-                        Text(
-                          'Activity Level',
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                            color: Color(AppColors.authHeadline),
-                            letterSpacing: -0.1,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
+
+                    const CFSectionHeader('ACTIVITY LEVEL'),
+
                     ..._levels.map(
                       (level) => Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.only(bottom: 10),
                         child: _ActivityCard(
                           level: level,
                           isSelected: _selectedActivity == level.id,
-                          onTap: () =>
-                              setState(() => _selectedActivity = level.id),
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            setState(() => _selectedActivity = level.id);
+                          },
                         ),
                       ),
                     ),
-                    const SizedBox(height: 20),
+
+                    const SizedBox(height: 16),
+
                     _IntakeBanner(kcal: _suggestedKcal),
-                    const SizedBox(height: 28),
+
+                    const SizedBox(height: 24),
                   ],
                 ),
               ),
             ),
-            // After personalization → go to login screen
-            _ConfirmButton(onTap: () => context.go(AppRoutes.home)),
+
+            // ── Sticky bottom button ──
+            Container(
+              decoration: BoxDecoration(
+                color: c.bg,
+                border: Border(top: BorderSide(color: c.borderSubtle)),
+              ),
+              padding: const EdgeInsets.fromLTRB(CF.pagePad, 14, CF.pagePad, 20),
+              child: CFButton(
+                label: 'CONFIRM & CONTINUE',
+                icon: Icons.chevron_right_rounded,
+                onPressed: () => context.go(AppRoutes.home),
+              ),
+            ),
           ],
         ),
       ),
     );
+  }
 }
 
-// ── App Bar Row ──
-class _AppBarRow extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) => Row(
-      children: [
-        GestureDetector(
-          onTap: () => context.canPop() ? context.pop() : null,
-          child: Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: const Color(AppColors.backgroundLight),
-              borderRadius: BorderRadius.circular(10),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.06),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: const Icon(
-              Icons.arrow_back_ios_new_rounded,
-              size: 15,
-              color: Color(AppColors.authHeadline),
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        const Text(
-          'Personalize',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: Color(AppColors.authHeadline),
-            letterSpacing: -0.1,
-          ),
-        ),
-      ],
-    );
-}
-
-// ── Step Indicator ──
-class _StepIndicator extends StatelessWidget {
-
-  const _StepIndicator({required this.currentStep, required this.totalSteps});
-  final int currentStep;
-  final int totalSteps;
-
-  @override
-  Widget build(BuildContext context) => Row(
-      children: [
-        Row(
-          children: List.generate(totalSteps, (i) {
-            final active = i < currentStep;
-            return Container(
-              margin: const EdgeInsets.only(right: 5),
-              width: 36,
-              height: 5,
-              decoration: BoxDecoration(
-                color: active
-                    ? const Color(AppColors.authPurple)
-                    : const Color(AppColors.authDotInactive),
-                borderRadius: BorderRadius.circular(100),
-              ),
-            );
-          }),
-        ),
-        const SizedBox(width: 10),
-        Text(
-          'STEP $currentStep OF $totalSteps',
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: Color(AppColors.authBody),
-            letterSpacing: 1.2,
-          ),
-        ),
-      ],
-    );
-}
-
-// ── Metric Card ──
 class _MetricCard extends StatelessWidget {
-
   const _MetricCard({
     required this.icon,
     required this.label,
     required this.value,
     required this.unit,
   });
+
   final IconData icon;
   final String label;
   final String value;
   final String unit;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return CFCard(
       padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 14),
-      decoration: BoxDecoration(
-        color: const Color(AppColors.backgroundLight),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: const Color(AppColors.authBorder),
-          width: 1.1,
-        ),
-      ),
+      radius: CF.rTile,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: const Color(AppColors.authPurpleBg),
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: Icon(icon, size: 22, color: const Color(AppColors.authPurple)),
+          CFIconBadge(
+            icon: icon,
+            color: c.accentText,
+            size: 40,
           ),
-          const SizedBox(height: 10),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 10.5,
-              letterSpacing: 1.4,
-              color: Color(AppColors.authBody),
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 4),
-          RichText(
-            text: TextSpan(
-              children: [
-                TextSpan(
-                  text: value,
-                  style: const TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800,
-                    color: Color(AppColors.authHeadline),
-                    letterSpacing: -1,
-                  ),
-                ),
-                TextSpan(
-                  text: ' $unit',
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                    color: Color(AppColors.authHeadline),
-                  ),
-                ),
-              ],
-            ),
+          const SizedBox(height: 12),
+          CFStat(
+            value: value,
+            unit: unit,
+            label: label,
+            size: 36,
+            crossAxisAlignment: CrossAxisAlignment.center,
           ),
         ],
       ),
     );
+  }
 }
 
-// ── Height Slider Card ──
 class _HeightCard extends StatelessWidget {
-
   const _HeightCard({required this.heightCm, required this.onChanged});
+
   final double heightCm;
   final ValueChanged<double> onChanged;
 
   @override
-  Widget build(BuildContext context) => Container(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
-      decoration: BoxDecoration(
-        color: const Color(AppColors.backgroundLight),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: const Color(AppColors.authBorder),
-          width: 1.1,
-        ),
-      ),
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return CFCard(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+      radius: CF.rTile,
       child: Column(
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Row(
+              Row(
                 children: [
-                  Icon(Icons.straighten_rounded,
-                      size: 18, color: Color(AppColors.authPurple)),
-                  SizedBox(width: 7),
+                  Icon(Icons.straighten_rounded, size: 18, color: c.accentText),
+                  const SizedBox(width: 8),
+                  const CFLabel('HEIGHT'),
+                ],
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
                   Text(
-                    'Height',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: Color(AppColors.authHeadline),
+                    '${heightCm.round()}',
+                    style: CFType.number(36, color: c.text),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'cm',
+                    style: CFType.title(
+                      14,
+                      color: c.accentText,
+                      weight: FontWeight.w700,
                     ),
                   ),
                 ],
               ),
-              Text(
-                '${heightCm.round()} cm',
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: Color(AppColors.authPurple),
-                ),
-              ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           SliderTheme(
-            data: const SliderThemeData(
-              trackHeight: 4,
-              thumbColor: Color(AppColors.backgroundLight),
-              activeTrackColor: Color(AppColors.authPurple),
-              inactiveTrackColor: Color(AppColors.authDotInactive),
-              overlayColor: Color(0x265B4EE8),
-              thumbShape: RoundSliderThumbShape(enabledThumbRadius: 12),
+            data: SliderThemeData(
+              trackHeight: 5,
+              thumbColor: CF.volt,
+              activeTrackColor: CF.volt,
+              inactiveTrackColor: c.track,
+              overlayColor: CF.volt.withValues(alpha: 0.16),
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
             ),
             child: Slider(
               value: heightCm,
               min: 140,
               max: 220,
               onChanged: onChanged,
-              activeColor: const Color(AppColors.authPurple),
-              inactiveColor: const Color(AppColors.authDotInactive),
-              thumbColor: const Color(AppColors.backgroundLight),
             ),
           ),
         ],
       ),
     );
+  }
 }
 
-// ── Activity Card ──
 class _ActivityCard extends StatelessWidget {
-
   const _ActivityCard({
     required this.level,
     required this.isSelected,
     required this.onTap,
   });
+
   final _ActivityLevel level;
   final bool isSelected;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return CFPressable(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
+        duration: const Duration(milliseconds: 180),
         curve: Curves.easeOut,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         decoration: BoxDecoration(
           color: isSelected
-              ? const Color(AppColors.authPurple)
-              : const Color(AppColors.backgroundLight),
-          borderRadius: BorderRadius.circular(16),
+              ? (c.isDark
+                  ? CF.volt.withValues(alpha: 0.08)
+                  : CF.volt.withValues(alpha: 0.16))
+              : c.surface,
+          borderRadius: BorderRadius.circular(CF.rTile),
           border: Border.all(
-            color: isSelected
-                ? const Color(AppColors.authPurple)
-                : const Color(AppColors.authBorder),
-            width: isSelected ? 0 : 1.1,
+            color: isSelected ? CF.volt : c.border,
+            width: isSelected ? 1.8 : 1.0,
           ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: const Color(AppColors.authPurple).withValues(alpha: 0.22),
-                    blurRadius: 18,
-                    offset: const Offset(0, 6),
-                  ),
-                ]
-              : [],
         ),
         child: Row(
           children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
+            Container(
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                color: isSelected
-                    ? Colors.white.withValues(alpha: 0.22)
-                    : const Color(AppColors.authIconBg),
+                color: isSelected ? CF.volt : c.surfaceAlt,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(
                 level.icon,
-                size: 22,
-                color: isSelected
-                    ? const Color(AppColors.backgroundLight)
-                    : const Color(AppColors.authBody),
+                size: 21,
+                color: isSelected ? CF.onVolt : c.textMuted,
               ),
             ),
             const SizedBox(width: 13),
@@ -477,191 +380,93 @@ class _ActivityCard extends StatelessWidget {
                 children: [
                   Text(
                     level.title,
-                    style: TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
-                      color: isSelected
-                          ? Colors.white.withValues(alpha: 0.9)
-                          : const Color(AppColors.authHeadline),
-                      letterSpacing: -0.1,
+                    style: CFType.title(
+                      15,
+                      color: c.text,
+                      weight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     level.subtitle,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: isSelected
-                          ? Colors.white.withValues(alpha: 0.65)
-                          : const Color(AppColors.authBody),
-                      height: 1.4,
-                    ),
+                    style: CFType.body(12.5, color: c.textMuted),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 10),
             AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
+              duration: const Duration(milliseconds: 180),
               width: 24,
               height: 24,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: isSelected
-                    ? const Color(AppColors.backgroundLight)
-                    : Colors.transparent,
+                color: isSelected ? CF.volt : Colors.transparent,
                 border: Border.all(
-                  color: isSelected
-                      ? const Color(AppColors.backgroundLight)
-                      : const Color(AppColors.authBorder),
-                  width: isSelected ? 0 : 1.8,
+                  color: isSelected ? CF.volt : c.border,
+                  width: 1.8,
                 ),
               ),
               child: isSelected
-                  ? const Icon(Icons.circle,
-                      size: 14, color: Color(AppColors.authPurple))
+                  ? const Icon(Icons.check_rounded, size: 15, color: CF.onVolt)
                   : null,
             ),
           ],
         ),
       ),
     );
+  }
 }
 
-// ── Daily Suggested Intake Banner ──
 class _IntakeBanner extends StatelessWidget {
-
   const _IntakeBanner({required this.kcal});
   final int kcal;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+      padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 20),
       decoration: BoxDecoration(
-        color: const Color(AppColors.authPurple),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(AppColors.authPurple).withValues(alpha: 0.35),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        color: c.isDark ? c.surface : CF.ink,
+        borderRadius: BorderRadius.circular(CF.rCard),
+        border: Border.all(color: CF.volt, width: 1.5),
       ),
       child: Column(
         children: [
-          const Text(
-            'DAILY SUGGESTED INTAKE',
-            style: TextStyle(
-              fontSize: 11,
-              letterSpacing: 1.8,
-              color: Colors.white70,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          const CFLabel('DAILY SUGGESTED INTAKE', color: CF.volt, size: 11),
           const SizedBox(height: 10),
-          RichText(
-            text: TextSpan(
-              children: [
-                TextSpan(
-                  text: '$kcal',
-                  style: const TextStyle(
-                    fontSize: 52,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                    letterSpacing: -2,
-                    height: 1,
-                  ),
-                ),
-                const TextSpan(
-                  text: ' kcal',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w500,
-                    color: Colors.white70,
-                  ),
-                ),
-              ],
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                '$kcal',
+                style: CFType.number(58, color: CF.volt, weight: FontWeight.w800),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'KCAL',
+                style: CFType.display(22, color: CF.chalk.withValues(alpha: 0.7)),
+              ),
+            ],
           ),
           const SizedBox(height: 14),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(100),
+              color: CF.volt.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(CF.rPill),
             ),
-            child: const Text(
-              'Moderate Deficit • Weight Loss Goal',
-              style: TextStyle(
-                fontSize: 12,
-                color: Colors.white,
-                fontWeight: FontWeight.w500,
-                letterSpacing: 0.2,
-              ),
+            child: Text(
+              'MODERATE DEFICIT  •  WEIGHT LOSS GOAL',
+              style: CFType.label(color: CF.chalk, size: 10.5, weight: FontWeight.w700),
             ),
           ),
         ],
       ),
     );
-}
-
-// ── Confirm Button ──
-class _ConfirmButton extends StatelessWidget {
-  const _ConfirmButton({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Container(
-      color: const Color(AppColors.authBackground),
-      padding: const EdgeInsets.fromLTRB(22, 12, 22, 24),
-      child: Container(
-        width: double.infinity,
-        height: 56,
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [
-              Color(AppColors.authPurpleLight),
-              Color(AppColors.authPurpleDark),
-            ],
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-          ),
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(AppColors.authPurple).withValues(alpha: 0.38),
-              blurRadius: 22,
-              offset: const Offset(0, 9),
-            ),
-          ],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            splashColor: Colors.white.withValues(alpha: 0.12),
-            onTap: onTap,
-            child: const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  'Confirm & Continue',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 16.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.1,
-                  ),
-                ),
-                SizedBox(width: 8),
-                Icon(Icons.chevron_right_rounded,
-                    color: Colors.white, size: 22),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+  }
 }

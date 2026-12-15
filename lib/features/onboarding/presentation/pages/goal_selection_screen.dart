@@ -1,21 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../../core/config/routes.dart';
-import '../../../../core/constants/app_colors.dart';
+import '../../../../core/theme/cf_tokens.dart';
+import '../../../../shared/widgets/cf_widgets.dart';
+import '../widgets/onboarding_progress_bar.dart';
 
-// ── Goal model ──
 class _Goal {
-
   const _Goal({
     required this.id,
     required this.icon,
     required this.title,
     required this.subtitle,
+    required this.color,
   });
+
   final String id;
   final IconData icon;
   final String title;
   final String subtitle;
+  final Color color;
 }
 
 const List<_Goal> _goals = [
@@ -23,31 +28,34 @@ const List<_Goal> _goals = [
     id: 'weight_loss',
     icon: Icons.local_fire_department_rounded,
     title: 'Weight Loss',
-    subtitle: 'Burn fat efficiently with a personalized calorie deficit and plan',
+    subtitle: 'Burn fat efficiently with a personalized calorie deficit',
+    color: CF.burn,
   ),
   _Goal(
     id: 'muscle_gain',
     icon: Icons.fitness_center_rounded,
     title: 'Muscle Gain',
     subtitle: 'Build strength and size by optimizing your protein intake',
+    color: CF.volt,
   ),
   _Goal(
     id: 'maintenance',
-    icon: Icons.favorite_border_rounded,
+    icon: Icons.balance_rounded,
     title: 'Maintenance',
     subtitle: 'Keep your current physique while improving overall health',
+    color: CF.water,
   ),
   _Goal(
     id: 'healthy_gain',
-    icon: Icons.show_chart_rounded,
+    icon: Icons.trending_up_rounded,
     title: 'Healthy Weight Gain',
-    subtitle: 'Increase body mass in a balanced way with nutrient-dense foods',
+    subtitle: 'Increase body mass with balanced, nutrient-dense foods',
+    color: CF.success,
   ),
 ];
 
-// ── Goal Selection Screen (Stateful) ──
 class GoalSelectionScreen extends StatefulWidget {
-  const GoalSelectionScreen({Key? key}) : super(key: key);
+  const GoalSelectionScreen({super.key});
 
   @override
   State<GoalSelectionScreen> createState() => _GoalSelectionScreenState();
@@ -57,431 +65,250 @@ class _GoalSelectionScreenState extends State<GoalSelectionScreen> {
   String _selectedId = 'weight_loss';
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-      backgroundColor: const Color(AppColors.authBackground),
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return Scaffold(
+      backgroundColor: c.bg,
       body: SafeArea(
         child: Column(
           children: [
-            // ── Scrollable content ──
             Expanded(
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 22),
+                padding: const EdgeInsets.symmetric(horizontal: CF.pagePad),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SizedBox(height: 14),
-
-                    // ── App bar row ──
-                    _AppBarRow(),
-
-                    const SizedBox(height: 20),
-
-                    // ── Step progress indicator ──
-                    const _StepIndicator(currentStep: 2, totalSteps: 3),
-
-                    const SizedBox(height: 26),
-
-                    // ── Main heading ──
-                    const Text(
-                      "What's your primary\ngoal?",
-                      style: TextStyle(
-                        fontSize: 27,
-                        fontWeight: FontWeight.w800,
-                        color: Color(AppColors.authHeadline),
-                        height: 1.22,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-
                     const SizedBox(height: 12),
 
-                    // ── Sub-headline ──
-                    const Text(
-                      "We'll customize your daily targets and AI coaching based on what you want to achieve.",
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        color: Color(AppColors.authBody),
-                        height: 1.6,
-                        fontWeight: FontWeight.w400,
-                        letterSpacing: 0.1,
-                      ),
+                    // ── Header row ──
+                    Row(
+                      children: [
+                        CFIconButton(
+                          icon: Icons.arrow_back_rounded,
+                          onTap: () {
+                            if (context.canPop()) {
+                              context.pop();
+                            }
+                          },
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              CFLabel('STEP 2 OF 3', color: c.accentText),
+                              Text(
+                                'PERSONALIZE',
+                                style: CFType.display(24, color: c.text),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
 
-                    const SizedBox(height: 26),
+                    const SizedBox(height: 16),
 
-                    // ── Goal cards ──
-                    ..._goals.map(
-                      (goal) => Padding(
-                        padding: const EdgeInsets.only(bottom: 14),
-                        child: _GoalCard(
-                          goal: goal,
-                          isSelected: _selectedId == goal.id,
-                          onTap: () => setState(() => _selectedId = goal.id),
-                        ),
+                    const OnboardingProgressBar(stepIndex: 1, totalSteps: 3),
+
+                    const SizedBox(height: 24),
+
+                    // ── Main heading ──
+                    Text(
+                      "WHAT'S YOUR PRIMARY\nGOAL?",
+                      style: CFType.display(
+                        38,
+                        color: c.text,
+                        weight: FontWeight.w900,
                       ),
                     ),
 
                     const SizedBox(height: 10),
 
-                    // ── Pro Tip banner ──
-                    const _ProTipBanner(),
+                    Text(
+                      "We'll customize your daily targets and AI coaching based on what you want to achieve.",
+                      style: CFType.body(14, color: c.textMuted),
+                    ),
 
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 24),
+
+                    // ── Goal cards ──
+                    ..._goals.map(
+                      (goal) => Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _GoalCard(
+                          goal: goal,
+                          isSelected: _selectedId == goal.id,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            setState(() => _selectedId = goal.id);
+                          },
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    // ── Pro Tip banner ──
+                    CFCard(
+                      padding: const EdgeInsets.all(16),
+                      radius: CF.rTile,
+                      color: c.surfaceAlt,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          CFIconBadge(
+                            icon: Icons.bolt_rounded,
+                            color: c.accentText,
+                            size: 36,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text.rich(
+                              TextSpan(
+                                style: CFType.body(13, color: c.textMuted),
+                                children: [
+                                  TextSpan(
+                                    text: 'Pro Tip: ',
+                                    style: CFType.title(
+                                      13,
+                                      color: c.text,
+                                      weight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const TextSpan(
+                                    text:
+                                        'You can always change your goal later in settings. Calfit AI adjusts dynamically as you progress.',
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 24),
                   ],
                 ),
               ),
             ),
 
             // ── Sticky bottom area ──
-            _BottomActionArea(
-              onContinue: () => context.go(AppRoutes.home),
+            Container(
+              decoration: BoxDecoration(
+                color: c.bg,
+                border: Border(top: BorderSide(color: c.borderSubtle)),
+              ),
+              padding: const EdgeInsets.fromLTRB(CF.pagePad, 14, CF.pagePad, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CFButton(
+                    label: 'CONTINUE',
+                    icon: Icons.arrow_forward_rounded,
+                    onPressed: () => context.go(AppRoutes.home),
+                  ),
+                  const SizedBox(height: 12),
+                  CFLabel(
+                    'POWERED BY CALFIT AI ENGINE',
+                    color: c.textFaint,
+                    size: 10,
+                  ),
+                ],
+              ),
             ),
           ],
         ),
       ),
     );
+  }
 }
 
-// ── App Bar Row ──
-class _AppBarRow extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) => Row(
-      children: [
-        GestureDetector(
-          onTap: () => context.canPop() ? context.pop() : null,
-          child: Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: const Color(AppColors.backgroundLight),
-              borderRadius: BorderRadius.circular(10),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.06),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: const Icon(
-              Icons.arrow_back_ios_new_rounded,
-              size: 16,
-              color: Color(AppColors.authHeadline),
-            ),
-          ),
-        ),
-        const SizedBox(width: 14),
-        const Text(
-          'Personalize',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: Color(AppColors.authHeadline),
-            letterSpacing: -0.1,
-          ),
-        ),
-      ],
-    );
-}
-
-// ── Step Progress Indicator ──
-class _StepIndicator extends StatelessWidget {
-
-  const _StepIndicator({
-    required this.currentStep,
-    required this.totalSteps,
-  });
-  final int currentStep;
-  final int totalSteps;
-
-  @override
-  Widget build(BuildContext context) => Row(
-      children: [
-        // Pills
-        Row(
-          children: List.generate(totalSteps, (i) {
-            final isActive = i < currentStep;
-            return Container(
-              margin: const EdgeInsets.only(right: 5),
-              width: 36,
-              height: 5,
-              decoration: BoxDecoration(
-                color: isActive
-                    ? const Color(AppColors.authPurple)
-                    : const Color(AppColors.authDotInactive),
-                borderRadius: BorderRadius.circular(100),
-              ),
-            );
-          }),
-        ),
-        const SizedBox(width: 10),
-        // Label
-        Text(
-          'STEP $currentStep OF $totalSteps',
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: Color(AppColors.authBody),
-            letterSpacing: 1.2,
-          ),
-        ),
-      ],
-    );
-}
-
-// ── Goal Card ──
 class _GoalCard extends StatelessWidget {
-
   const _GoalCard({
     required this.goal,
     required this.isSelected,
     required this.onTap,
   });
+
   final _Goal goal;
   final bool isSelected;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    final badgeColor =
+        goal.color == CF.volt && !c.isDark ? c.accentText : goal.color;
+    return CFPressable(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
+        duration: const Duration(milliseconds: 200),
         curve: Curves.easeOut,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: isSelected
-              ? const Color(AppColors.backgroundLight)
-              : const Color(AppColors.authCardBg),
-          borderRadius: BorderRadius.circular(16),
+              ? (c.isDark
+                  ? CF.volt.withValues(alpha: 0.08)
+                  : CF.volt.withValues(alpha: 0.16))
+              : c.surface,
+          borderRadius: BorderRadius.circular(CF.rCard),
           border: Border.all(
-            color: isSelected
-                ? const Color(AppColors.authPurple)
-                : const Color(AppColors.authBorder),
-            width: isSelected ? 1.8 : 1.2,
+            color: isSelected ? CF.volt : c.border,
+            width: isSelected ? 1.8 : 1.0,
           ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: const Color(AppColors.authPurple).withValues(alpha: 0.10),
-                    blurRadius: 16,
-                    offset: const Offset(0, 4),
-                  ),
-                ]
-              : [],
         ),
         child: Row(
           children: [
-            // ── Icon badge ──
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? const Color(AppColors.authPurpleBg)
-                    : const Color(AppColors.authIconBg),
-                borderRadius: BorderRadius.circular(13),
-              ),
-              child: Icon(
-                goal.icon,
-                size: 24,
-                color: isSelected
-                    ? const Color(AppColors.authPurple)
-                    : const Color(0xFF9A9AB0),
-              ),
+            CFIconBadge(
+              icon: goal.icon,
+              color: badgeColor,
+              size: 48,
+              solid: isSelected && goal.color == CF.volt,
             ),
-
-            const SizedBox(width: 13),
-
-            // ── Text block ──
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     goal.title,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: isSelected
-                          ? const Color(AppColors.authPurple)
-                          : const Color(AppColors.authHeadline),
-                      letterSpacing: -0.1,
-                    ),
+                    style: CFType.title(15.5, color: c.text, weight: FontWeight.w700),
                   ),
                   const SizedBox(height: 3),
                   Text(
                     goal.subtitle,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: Color(AppColors.authBody),
-                      height: 1.5,
-                      fontWeight: FontWeight.w400,
-                    ),
+                    style: CFType.body(12.5, color: c.textMuted),
                   ),
                 ],
               ),
             ),
-
             const SizedBox(width: 10),
-
-            // ── Selection indicator ──
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: 26,
+              height: 26,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: isSelected ? CF.volt : Colors.transparent,
+                border: Border.all(
+                  color: isSelected ? CF.volt : c.border,
+                  width: 1.8,
+                ),
+              ),
               child: isSelected
-                  ? Container(
-                      key: const ValueKey('checked'),
-                      width: 26,
-                      height: 26,
-                      decoration: const BoxDecoration(
-                        color: Color(AppColors.authPurple),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.check_rounded,
-                        color: Color(AppColors.backgroundLight),
-                        size: 15,
-                      ),
+                  ? const Icon(
+                      Icons.check_rounded,
+                      color: CF.onVolt,
+                      size: 16,
                     )
-                  : Container(
-                      key: const ValueKey('unchecked'),
-                      width: 26,
-                      height: 26,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: const Color(AppColors.authBorder),
-                          width: 1.8,
-                        ),
-                      ),
-                    ),
+                  : null,
             ),
           ],
         ),
       ),
     );
-}
-
-// ── Pro Tip Banner ──
-class _ProTipBanner extends StatelessWidget {
-  const _ProTipBanner();
-
-  @override
-  Widget build(BuildContext context) => Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-      decoration: BoxDecoration(
-        color: const Color(AppColors.authPurpleTip),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Pulse icon badge
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: const Color(AppColors.authPurple).withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(
-              Icons.show_chart_rounded,
-              size: 20,
-              color: Color(AppColors.authPurple),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: RichText(
-              text: const TextSpan(
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.6,
-                  color: Color(0xFF4A4580),
-                  fontWeight: FontWeight.w400,
-                ),
-                children: [
-                  TextSpan(
-                    text: 'Pro Tip: ',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  TextSpan(
-                    text:
-                        'You can always change your goal later in settings. Calfit AI adjusts dynamically as you progress.',
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-}
-
-// ── Sticky Bottom Action Area ──
-class _BottomActionArea extends StatelessWidget {
-  const _BottomActionArea({required this.onContinue});
-  final VoidCallback onContinue;
-
-  @override
-  Widget build(BuildContext context) => Container(
-      color: const Color(AppColors.authBackground),
-      padding: const EdgeInsets.fromLTRB(22, 14, 22, 20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Continue button
-          Container(
-            width: double.infinity,
-            height: 56,
-            decoration: BoxDecoration(
-              color: const Color(AppColors.authPurple),
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(AppColors.authPurple).withValues(alpha: 0.38),
-                  blurRadius: 22,
-                  spreadRadius: 0,
-                  offset: const Offset(0, 9),
-                ),
-              ],
-            ),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                splashColor: Colors.white.withValues(alpha: 0.12),
-                onTap: onContinue,
-                child: const Center(
-                  child: Text(
-                    'Continue',
-                    style: TextStyle(
-                      color: Color(AppColors.backgroundLight),
-                      fontSize: 16.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.2,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 12),
-
-          // Footer fine print
-          const Text(
-            'SECURED BY NIBBLO AI ENGINE',
-            style: TextStyle(
-              fontSize: 9.5,
-              letterSpacing: 1.5,
-              color: Color(AppColors.authBody),
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
+  }
 }

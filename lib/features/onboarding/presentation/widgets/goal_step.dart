@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
+import '../../../../core/theme/cf_tokens.dart';
+import '../../../../shared/widgets/cf_widgets.dart';
 import 'onboarding_step_scaffold.dart';
 
 /// Step 1 — Primary Goal Selection.
@@ -9,6 +12,7 @@ class GoalStep extends StatefulWidget {
     this.initialGoal,
     super.key,
   });
+
   final ValueChanged<Map<String, dynamic>> onContinue;
   final String? initialGoal;
 
@@ -39,28 +43,28 @@ class _GoalStepState extends State<GoalStep> {
       title: 'Weight Loss',
       subtitle: 'Burn fat & shed kilos',
       icon: Icons.local_fire_department_rounded,
-      color: Color(0xFFFF8A50),
+      color: CF.burn,
     ),
     _GoalOption(
       id: 'muscle_gain',
       title: 'Muscle Gain',
       subtitle: 'Build strength & lean mass',
       icon: Icons.fitness_center_rounded,
-      color: Color(0xFF5B4EE8),
+      color: CF.volt,
     ),
     _GoalOption(
       id: 'maintenance',
       title: 'Maintain Weight',
       subtitle: 'Stay balanced & healthy',
       icon: Icons.balance_rounded,
-      color: Color(0xFF0EA5E9),
+      color: CF.water,
     ),
     _GoalOption(
       id: 'weight_gain',
       title: 'Healthy Weight Gain',
       subtitle: 'Add mass with nutrient-dense foods',
       icon: Icons.trending_up_rounded,
-      color: Color(0xFF34C759),
+      color: CF.success,
     ),
   ];
 
@@ -76,7 +80,7 @@ class _GoalStepState extends State<GoalStep> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Please select a primary goal.'),
-        backgroundColor: Color(0xFFEF4444),
+        backgroundColor: CF.error,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -84,7 +88,7 @@ class _GoalStepState extends State<GoalStep> {
 
   @override
   Widget build(BuildContext context) => OnboardingStepScaffold(
-        title: 'What’s your primary goal?',
+        title: "What's your primary goal?",
         subtitle: 'This helps us personalize your calorie & macro targets.',
         showBack: false,
         buttonLabel: 'Continue',
@@ -101,7 +105,7 @@ class _GoalStepState extends State<GoalStep> {
                   setState(() => _selectedGoal = goal.id);
                 },
               ),
-              const SizedBox(height: 12),
+              if (goal != _goals.last) const SizedBox(height: 12),
             ],
           ],
         ),
@@ -136,84 +140,78 @@ class _GoalCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeOut,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            gradient: isSelected
-                ? LinearGradient(
-                    colors: [
-                      option.color.withValues(alpha: 0.20),
-                      option.color.withValues(alpha: 0.05),
-                    ],
-                  )
-                : null,
-            color: Colors.white.withValues(alpha: isSelected ? 0.5 : 0.35),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: isSelected
-                  ? option.color.withValues(alpha: 0.8)
-                  : Colors.white.withValues(alpha: 0.6),
-              width: isSelected ? 2 : 1.2,
-            ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: option.color.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Icon(option.icon, color: option.color, size: 26),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      option.title,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF14142B),
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      option.subtitle,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: Color(0xFF8A8A9A),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                width: 26,
-                height: 26,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isSelected ? option.color : Colors.transparent,
-                  border: Border.all(
-                    color: isSelected ? option.color : const Color(0xFFC9C7DF),
-                    width: 2,
-                  ),
-                ),
-                child: isSelected
-                    ? const Icon(Icons.check_rounded,
-                        color: Colors.white, size: 16)
-                    : null,
-              ),
-            ],
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    final iconColor = option.color == CF.volt && !c.isDark
+        ? c.accentText
+        : option.color;
+    return CFPressable(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? (c.isDark
+                  ? CF.volt.withValues(alpha: 0.08)
+                  : CF.volt.withValues(alpha: 0.16))
+              : c.surface,
+          borderRadius: BorderRadius.circular(CF.rCard),
+          border: Border.all(
+            color: isSelected ? CF.volt : c.border,
+            width: isSelected ? 1.8 : 1.0,
           ),
         ),
-      );
+        child: Row(
+          children: [
+            CFIconBadge(
+              icon: option.icon,
+              color: iconColor,
+              size: 48,
+              solid: isSelected && option.color == CF.volt,
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    option.title,
+                    style: CFType.title(16, color: c.text, weight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    option.subtitle,
+                    style: CFType.body(13, color: c.textMuted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: 26,
+              height: 26,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: isSelected ? CF.volt : Colors.transparent,
+                border: Border.all(
+                  color: isSelected ? CF.volt : c.border,
+                  width: 1.8,
+                ),
+              ),
+              child: isSelected
+                  ? const Icon(
+                      Icons.check_rounded,
+                      color: CF.onVolt,
+                      size: 16,
+                    )
+                  : null,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

@@ -1,6 +1,6 @@
-import 'package:fitfuel_ai/core/constants/app_colors.dart';
+import 'package:fitfuel_ai/core/theme/cf_tokens.dart';
 import 'package:fitfuel_ai/core/utils/app_error_formatter.dart';
-import 'package:fitfuel_ai/shared/theme/app_theme.dart';
+import 'package:fitfuel_ai/shared/widgets/cf_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -27,47 +27,31 @@ class NetworkErrorWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final c = context.cf;
     final isNetwork = error == null || AppErrorFormatter.isNetworkError(error);
+    final icon = isNetwork ? Icons.wifi_off_rounded : Icons.cloud_off_rounded;
 
-    final resolvedTitle = title ??
-        (isNetwork ? 'No Internet Connection' : 'Unable to Load Data');
+    final resolvedTitle =
+        title ?? (isNetwork ? 'No Internet Connection' : 'Unable to Load Data');
     final resolvedMessage = message ??
         (isNetwork
             ? 'Please check your Wi-Fi or mobile network and try again.'
             : AppErrorFormatter.format(error));
 
-    final textPrimary = isDark ? AppDarkColors.textPrimary : const Color(0xFF1E1B2E);
-    final textSecondary = isDark ? AppDarkColors.textSecondary : const Color(0xFF6B7280);
-    const purple = Color(AppColors.authPurple);
-
     if (compact) {
       return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: isDark ? AppDarkColors.surface : Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: isDark ? AppDarkColors.border : const Color(0xFFE5E7EB),
-            ),
-          ),
+        padding: const EdgeInsets.symmetric(horizontal: CF.pagePad, vertical: 10),
+        child: CFCard(
+          padding: const EdgeInsets.all(14),
+          radius: CF.rTile,
           child: Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: purple.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  isNetwork ? Icons.wifi_off_rounded : Icons.cloud_off_rounded,
-                  color: purple,
-                  size: 20,
-                ),
+              CFIconBadge(
+                icon: icon,
+                color: CF.error,
+                size: 40,
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -75,39 +59,26 @@ class NetworkErrorWidget extends StatelessWidget {
                   children: [
                     Text(
                       resolvedTitle,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: textPrimary,
-                      ),
+                      style: CFType.title(14, color: c.text),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       resolvedMessage,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: textSecondary,
-                        height: 1.3,
-                      ),
+                      style: CFType.body(12, color: c.textMuted, height: 1.35),
                     ),
                   ],
                 ),
               ),
               if (onRetry != null) ...[
-                const SizedBox(width: 8),
-                TextButton(
+                const SizedBox(width: 10),
+                CFButton(
+                  label: retryLabel,
                   onPressed: () {
                     HapticFeedback.lightImpact();
                     onRetry!();
                   },
-                  child: Text(
-                    retryLabel,
-                    style: const TextStyle(
-                      color: purple,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                    ),
-                  ),
+                  expanded: false,
+                  height: 38,
                 ),
               ],
             ],
@@ -116,87 +87,58 @@ class NetworkErrorWidget extends StatelessWidget {
       );
     }
 
-    // Full screen / large layout
+    // Full screen / large layout — athletic CFEmptyState-style error card
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 84,
-              height: 84,
-              decoration: BoxDecoration(
-                color: purple.withValues(alpha: 0.08),
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: purple.withValues(alpha: 0.15),
-                  width: 1.5,
+        padding: const EdgeInsets.symmetric(horizontal: CF.pagePad, vertical: 24),
+        child: CFCard(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 30),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 76,
+                height: 76,
+                decoration: BoxDecoration(
+                  color: c.surfaceAlt,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: c.border),
                 ),
+                child: Icon(icon, size: 34, color: CF.error),
               ),
-              child: Center(
-                child: Icon(
-                  isNetwork ? Icons.wifi_off_rounded : Icons.cloud_off_rounded,
-                  size: 40,
-                  color: purple,
-                ),
+              const SizedBox(height: 18),
+              CFLabel(
+                isNetwork ? 'OFFLINE' : 'SYNC ERROR',
+                color: CF.error,
               ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              resolvedTitle,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: textPrimary,
-                letterSpacing: -0.2,
+              const SizedBox(height: 6),
+              Text(
+                resolvedTitle.toUpperCase(),
+                textAlign: TextAlign.center,
+                style: CFType.display(24, color: c.text),
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              resolvedMessage,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 13.5,
-                color: textSecondary,
-                height: 1.45,
+              const SizedBox(height: 8),
+              Text(
+                resolvedMessage,
+                textAlign: TextAlign.center,
+                style: CFType.body(13.5, color: c.textMuted, height: 1.45),
               ),
-            ),
-            if (onRetry != null) ...[
-              const SizedBox(height: 24),
-              SizedBox(
-                height: 44,
-                child: ElevatedButton.icon(
+              if (onRetry != null) ...[
+                const SizedBox(height: 22),
+                CFButton(
+                  label: retryLabel,
+                  icon: Icons.refresh_rounded,
                   onPressed: () {
                     HapticFeedback.lightImpact();
                     onRetry!();
                   },
-                  icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: Text(
-                    retryLabel,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.2,
-                    ),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: purple,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(22),
-                    ),
-                  ),
+                  expanded: false,
+                  height: 50,
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

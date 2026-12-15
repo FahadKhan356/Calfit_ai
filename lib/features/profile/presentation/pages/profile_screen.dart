@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:fitfuel_ai/core/config/routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -16,22 +14,15 @@ import '../../../../core/domain/repositories/water_repository.dart';
 import '../../../../core/domain/repositories/weight_repository.dart';
 import '../../../../core/services/avatar_uploader.dart';
 import '../../../../core/services/home_data_refresh_notifier.dart';
-import '../../../../core/services/water_goal_resolver.dart';
 import '../../../../core/services/streak_service.dart';
+import '../../../../core/services/water_goal_resolver.dart';
+import '../../../../core/theme/cf_tokens.dart';
 import '../../../../core/theme/theme_controller.dart';
 import '../../../../core/utils/app_error_formatter.dart';
 import '../../../../core/utils/weight_progress_calculator.dart';
+import '../../../../shared/widgets/cf_widgets.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../data/models/user_profile_model.dart';
-
-const Color _kPrimary = Color(0xFF6366F1);
-const Color _bg = Color(0xFFF8F9FE);
-const Color _textPrimary = Color(0xFF0F172A);
-const Color _textSecondary = Color(0xFF64748B);
-const Color _border = Color(0xFFE2E8F0);
-
-
-double _clamp01(double v) => v.clamp(0.0, 1.0);
 
 /// Calories + protein consumed, computed from today's meal log. Used by the
 /// "Today's Goals" card, which resolves both in a single pass over the meals.
@@ -49,14 +40,7 @@ class ProfileScreen extends StatefulWidget {
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen>
-    with TickerProviderStateMixin {
-  late final AnimationController _mainCtrl;
-  late final AnimationController _floatCtrl;
-  late final AnimationController _rotateCtrl;
-  late final AnimationController _flameCtrl;
-  late final AnimationController _shimmerCtrl;
-
+class _ProfileScreenState extends State<ProfileScreen> {
   // Today's goal live data (defaults shown until async fetch resolves).
   int _waterGoalMl = WaterGoalResolver.defaultWaterMl;
   int _waterConsumedMl = 0;
@@ -70,16 +54,15 @@ class _ProfileScreenState extends State<ProfileScreen>
   bool _streakTodayActive = false;
   String? _profileName;
 
-  // Live account data — these tiles/lines used to show hardcoded mock values
-  // ("Active", "Weight Loss", "Level 14").
+  // Live account data.
   final GlobalKey _settingsKey = GlobalKey();
   bool _isPremium = false;
   String? _goalTypeTitle;
   int? _gamificationLevel;
   String? _gamificationTier;
 
-  // Weight-lost metric card: real delta from `weight_entries`.
-  String _weightLabel = 'WEIGHT\nLOST';
+  // Weight-lost metric: real delta from `weight_entries`.
+  String _weightLabel = 'WEIGHT LOST';
   String _weightValue = '0.0';
   String _weightSubtitle = 'No weight logs yet';
 
@@ -91,29 +74,6 @@ class _ProfileScreenState extends State<ProfileScreen>
     // Re-fetch them whenever another screen writes new data so this tab never
     // shows a stale value after the user navigates back to it.
     HomeDataRefreshNotifier.instance.addListener(_onExternalRefresh);
-    _mainCtrl = AnimationController(
-      vsync: this,
-      // Short entry animation: the previous 4.8s duration kept the staggered
-      // reveal running for seconds, so cards were still fading/rolling in
-      // long after the tab was opened (felt like laggy data).
-      duration: const Duration(milliseconds: 1100),
-    )..forward();
-    _floatCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 6000),
-    )..repeat(reverse: true);
-    _rotateCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 20),
-    )..repeat();
-    _flameCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 4000),
-    )..repeat(reverse: true);
-    _shimmerCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 4500),
-    )..repeat();
     _loadTodayGoals();
     _loadProfileAvatar();
     _loadMembership();
@@ -123,30 +83,28 @@ class _ProfileScreenState extends State<ProfileScreen>
 
   /// Fetches today's targets and totals so the "Today's Goals" card shows real
   /// data (consistently with the home screen / water tracker).
-  ///
-  /// The four lookups are independent, but used to run one after another — so
-  /// the card waited on four sequential network round-trips before it could
-  /// show today's numbers. They now run together, cutting that to roughly one.
   Future<void> _loadTodayGoals() async {
     final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) return;
+    if (user == null) {
+      return;
+    }
 
     final wRepo = sl<WaterRepository>();
     final mRepo = sl<MealRepository>();
     final today = DateTime.now();
 
-    // Targets from the goals table + the goal label (updates its own state).
     final goalsFuture = _resolveGoalTargets(user.id);
 
     final results = await Future.wait<Object>([
-      // Water goal from the shared resolver (DB → weight fallback).
       WaterGoalResolver.resolve(user.id),
       _sumWaterToday(wRepo, user.id, today),
       _sumMealsToday(mRepo, user.id, today),
     ]);
     await goalsFuture;
 
-    if (!mounted) return;
+    if (!mounted) {
+      return;
+    }
     final mealTotals = results[2] as _MealTotals;
     setState(() {
       _waterGoalMl = results[0] as int;
@@ -165,7 +123,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     try {
       final entries = await repo.getWaterEntries(userId, day);
       return entries.fold<int>(0, (s, e) => s + e.amountMl);
-    } catch (_) {
+    } on Object {
       return 0;
     }
   }
@@ -187,50 +145,59 @@ class _ProfileScreenState extends State<ProfileScreen>
         }
       }
       return _MealTotals(calories, protein);
-    } catch (_) {
+    } on Object {
       return const _MealTotals(0, 0);
     }
   }
 
   /// Populates calorie/protein goals and the health-goal label from the goals
-  /// table (the "Health Goals" tile used to hardcode "Weight Loss").
+  /// table.
   Future<void> _resolveGoalTargets(String userId) async {
     try {
       final goals = await sl<UserRepository>().getUserGoals(userId);
       final cal = goals?.targetCalories ?? 0;
       final prot = goals?.targetProtein ?? 0;
       final goalType = goals?.goalType;
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       setState(() {
-        if (cal > 0) _calorieGoal = cal;
-        if (prot > 0) _proteinGoal = prot;
+        if (cal > 0) {
+          _calorieGoal = cal;
+        }
+        if (prot > 0) {
+          _proteinGoal = prot;
+        }
         if (goalType != null && goalType.isNotEmpty) {
           _goalTypeTitle = _titleCase(goalType);
         }
       });
-    } catch (_) {}
+    } on Object {
+      // Keep defaults on error.
+    }
   }
 
-  /// `weight_loss` → `Weight Loss` (same casing as the Health Goals screen).
+  /// `weight_loss` -> `Weight Loss`.
   String _titleCase(String value) => value
       .split('_')
       .map((word) =>
           word.isEmpty ? word : '${word[0].toUpperCase()}${word.substring(1)}')
       .join(' ');
 
-  /// Loads the user's profile photo URL so the avatar shows the real image
-  /// from `user_profiles.avatar_url` (falls back to the default illustration).
+  /// Loads the user's profile photo URL and streak.
   Future<void> _loadProfileAvatar() async {
     final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) return;
+    if (user == null) {
+      return;
+    }
     try {
-      final profile =
-          await sl<UserRepository>().getUserProfile(user.id);
-      if (!mounted) return;
+      final profile = await sl<UserRepository>().getUserProfile(user.id);
+      if (!mounted) {
+        return;
+      }
       setState(() {
         _avatarUrl = profile?.avatarUrl;
         _profileName = profile?.name;
-        // Profile table owns `goal_type` too — use it when goals has none.
         final profileGoalType = profile?.goalType;
         if (_goalTypeTitle == null &&
             profileGoalType != null &&
@@ -238,88 +205,122 @@ class _ProfileScreenState extends State<ProfileScreen>
           _goalTypeTitle = _titleCase(profileGoalType);
         }
       });
-    } catch (_) {}
-    // Streak is computed from meal history (independent of profile fetch).
+    } on Object {
+      // Keep fallback state.
+    }
     try {
       final info = await StreakService.compute(user.id);
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       setState(() {
         _streak = info.current;
         _streakTodayActive = info.todayActive;
       });
-    } catch (_) {}
+    } on Object {
+      // Keep default streak.
+    }
   }
 
-  /// Membership state for the pill + "Premium Subscription" tile (the tile
-  /// always said "Active" and had no tap target).
+  /// Membership state for the pill + "Premium Subscription" tile.
   Future<void> _loadMembership() async {
     final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) return;
+    if (user == null) {
+      return;
+    }
     try {
       final active = await sl<SubscriptionRepository>().isSubscribed(user.id);
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       setState(() => _isPremium = active);
-    } catch (_) {}
+    } on Object {
+      // Keep default membership.
+    }
   }
 
   /// Real level / tier from the `gamification` table behind the name.
   Future<void> _loadGamification() async {
     final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) return;
+    if (user == null) {
+      return;
+    }
     try {
-      final data = await sl<SupabaseRemoteDataSource>().getGamification(user.id);
-      if (!mounted || data == null) return;
+      final data =
+          await sl<SupabaseRemoteDataSource>().getGamification(user.id);
+      if (!mounted || data == null) {
+        return;
+      }
       setState(() {
         _gamificationLevel = (data['level'] as num?)?.toInt();
         _gamificationTier = data['tier'] as String?;
       });
-    } catch (_) {}
+    } on Object {
+      // Keep default level line.
+    }
   }
 
-  /// Replaces the mocked "4.2 kg lost since Jan 2024" card with the real
-  /// difference between the user's first and latest weight log.
+  /// Real weight delta between the user's first and latest weight log.
   Future<void> _loadWeightMetric() async {
     final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) return;
+    if (user == null) {
+      return;
+    }
     try {
       final history = await sl<WeightRepository>().getWeightHistory(user.id);
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       final progress = WeightProgressCalculator.fromEntries(history);
 
       setState(() {
         if (progress == null) {
-          _weightLabel = 'WEIGHT\nLOST';
+          _weightLabel = 'WEIGHT LOST';
           _weightValue = '0.0';
           _weightSubtitle = 'No weight logs yet';
         } else if (!progress.hasBaseline) {
-          _weightLabel = 'WEIGHT\nLOST';
+          _weightLabel = 'WEIGHT LOST';
           _weightValue = '0.0';
           _weightSubtitle = 'First log ${_monthYear(progress.since)}';
         } else {
-          _weightLabel =
-              progress.gained ? 'WEIGHT\nGAINED' : 'WEIGHT\nLOST';
+          _weightLabel = progress.gained ? 'WEIGHT GAINED' : 'WEIGHT LOST';
           _weightValue = progress.changeKg.abs().toStringAsFixed(1);
           _weightSubtitle = progress.hasChange
               ? 'Since ${_monthYear(progress.since)}'
               : 'Holding steady since ${_monthYear(progress.since)}';
         }
       });
-    } catch (_) {}
+    } on Object {
+      // Keep default weight metric.
+    }
   }
 
   static const List<String> _months = <String>[
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
 
-  String _monthYear(DateTime? date) =>
-      date == null ? 'your first log' : '${_months[date.month - 1]} ${date.year}';
+  String _monthYear(DateTime? date) => date == null
+      ? 'your first log'
+      : '${_months[date.month - 1]} ${date.year}';
 
-  /// Display name: saved profile name → auth metadata → email prefix → a
-  /// friendly default (the screen used to show the mock name "Alex Johnson").
+  /// Display name: saved profile name -> auth metadata -> email prefix ->
+  /// friendly default.
   String get _displayName {
     final saved = _profileName?.trim();
-    if (saved != null && saved.isNotEmpty) return saved;
+    if (saved != null && saved.isNotEmpty) {
+      return saved;
+    }
 
     final user = Supabase.instance.client.auth.currentUser;
     final meta = user?.userMetadata;
@@ -329,25 +330,41 @@ class _ProfileScreenState extends State<ProfileScreen>
     }
 
     final email = user?.email ?? '';
-    if (email.contains('@')) return email.split('@').first;
+    if (email.contains('@')) {
+      return email.split('@').first;
+    }
     return 'Athlete';
+  }
+
+  String get _initials {
+    final parts = _displayName.trim().split(RegExp(r'\s+'));
+    if (parts.isEmpty || parts.first.isEmpty) {
+      return 'A';
+    }
+    if (parts.length == 1) {
+      return parts.first[0].toUpperCase();
+    }
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 
   /// Level line under the name, from real gamification data when present.
   String get _levelLine {
     final level = _gamificationLevel;
-    if (level == null) return 'Fitness Enthusiast';
+    if (level == null) {
+      return 'Fitness Enthusiast';
+    }
     final tier = _gamificationTier;
     return tier == null || tier.isEmpty
-        ? 'Level $level Fitness Enthusiast'
+        ? 'Level $level • Athlete'
         : 'Level $level • $tier Tier';
   }
 
-  /// The gear icon scrolls to ACCOUNT SETTINGS (settings live on this page —
-  /// the button used to be `onTap: () {}`).
+  /// The gear icon scrolls to ACCOUNT SETTINGS.
   void _scrollToSettings() {
     final ctx = _settingsKey.currentContext;
-    if (ctx == null) return;
+    if (ctx == null) {
+      return;
+    }
     Scrollable.ensureVisible(
       ctx,
       duration: const Duration(milliseconds: 420),
@@ -356,137 +373,97 @@ class _ProfileScreenState extends State<ProfileScreen>
     );
   }
 
-  /// Red destructive button gets a confirm step so a stray tap can't sign the
-  /// user out instantly.
+  /// Confirmation dialog before signing out.
   Future<void> _confirmLogout() async {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final c = context.cf;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF141824) : Colors.white,
+        backgroundColor: c.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(
-            color: isDark ? const Color(0xFF282D4A) : const Color(0xFFE2E8F0),
-          ),
+          borderRadius: BorderRadius.circular(CF.rCard),
+          side: BorderSide(color: c.border),
         ),
         title: Text(
-          'Logout Account?',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: isDark ? const Color(0xFFF8FAFC) : _textPrimary,
-          ),
+          'LOGOUT ACCOUNT?',
+          style: CFType.display(22, color: c.text),
         ),
         content: Text(
           'You will need to sign in again to access your tracked meals, '
           'water and weight history.',
-          style: TextStyle(
-            fontSize: 14,
-            color: isDark ? const Color(0xFF94A3B8) : _textSecondary,
-            height: 1.4,
-          ),
+          style: CFType.body(14, color: c.textMuted),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: Text(
-              'Cancel',
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: isDark ? const Color(0xFF94A3B8) : _textSecondary,
-              ),
+              'CANCEL',
+              style: CFType.label(color: c.textMuted, size: 12),
             ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFEF4444),
+              backgroundColor: CF.error,
               foregroundColor: Colors.white,
               elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
               ),
             ),
-            child: const Text(
-              'Logout',
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
+            child: Text(
+              'LOGOUT',
+              style: CFType.label(
+                color: Colors.white,
+                size: 12,
+                weight: FontWeight.w800,
               ),
             ),
           ),
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
-    // AuthBloc -> Unauthenticated -> _listenToAuthState redirects to splash.
+    if (confirmed != true || !mounted) {
+      return;
+    }
     context.read<AuthBloc>().add(SignOutRequested());
   }
 
-
   void _showThemeSheet(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final c = context.cf;
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: isDark ? const Color(0xFF141824) : Colors.white,
+      backgroundColor: c.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (sheetContext) {
         final currentMode = AppThemeController.instance.themeMode;
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            padding: const EdgeInsets.fromLTRB(CF.pagePad, 4, CF.pagePad, 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 18),
+                const CFSheetHandle(),
+                const CFLabel('APPEARANCE'),
+                const SizedBox(height: 4),
                 Text(
-                  'Choose App Appearance',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF1E1B3A),
-                  ),
+                  'CHOOSE THEME',
+                  style: CFType.display(24, color: c.text),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Text(
                   'Select how Calfit AI looks on your device.',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                  ),
+                  style: CFType.body(13, color: c.textMuted),
                 ),
                 const SizedBox(height: 18),
                 _themeOptionTile(
-                  context: sheetContext,
-                  title: 'Light Mode',
-                  subtitle: 'Crisp daylight clean interface',
-                  icon: Icons.light_mode_rounded,
-                  selected: currentMode == ThemeMode.light,
-                  onTap: () {
-                    AppThemeController.instance.setThemeMode(ThemeMode.light);
-                    Navigator.pop(sheetContext);
-                    setState(() {});
-                  },
-                ),
-                const SizedBox(height: 10),
-                _themeOptionTile(
-                  context: sheetContext,
+                  c: c,
                   title: 'Dark Mode',
-                  subtitle: 'Deep OLED sleek night interface',
+                  subtitle: 'High-contrast OLED athletic interface',
                   icon: Icons.dark_mode_rounded,
                   selected: currentMode == ThemeMode.dark,
                   onTap: () {
@@ -497,7 +474,20 @@ class _ProfileScreenState extends State<ProfileScreen>
                 ),
                 const SizedBox(height: 10),
                 _themeOptionTile(
-                  context: sheetContext,
+                  c: c,
+                  title: 'Light Mode',
+                  subtitle: 'Crisp chalk-white daylight interface',
+                  icon: Icons.light_mode_rounded,
+                  selected: currentMode == ThemeMode.light,
+                  onTap: () {
+                    AppThemeController.instance.setThemeMode(ThemeMode.light);
+                    Navigator.pop(sheetContext);
+                    setState(() {});
+                  },
+                ),
+                const SizedBox(height: 10),
+                _themeOptionTile(
+                  c: c,
                   title: 'System Default',
                   subtitle: 'Automatically matches your device settings',
                   icon: Icons.brightness_auto_rounded,
@@ -517,93 +507,69 @@ class _ProfileScreenState extends State<ProfileScreen>
   }
 
   Widget _themeOptionTile({
-    required BuildContext context,
+    required CFPalette c,
     required String title,
     required String subtitle,
     required IconData icon,
     required bool selected,
     required VoidCallback onTap,
-  }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: selected
-              ? (isDark
-                  ? const Color(0xFF6366F1).withValues(alpha: 0.18)
-                  : const Color(0xFFEEF2FF))
-              : (isDark ? const Color(0xFF1E2436) : const Color(0xFFF8F9FE)),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: selected
-                ? const Color(0xFF6366F1)
-                : (isDark ? const Color(0xFF282D42) : const Color(0xFFE2E8F0)),
-            width: selected ? 1.8 : 1,
+  }) =>
+      CFPressable(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          decoration: BoxDecoration(
+            color: selected ? c.surfaceAlt : c.bg,
+            borderRadius: BorderRadius.circular(CF.rTile),
+            border: Border.all(
+              color: selected ? CF.volt : c.border,
+              width: selected ? 1.8 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              CFIconBadge(
+                icon: icon,
+                color: selected ? CF.volt : c.textMuted,
+                size: 40,
+                solid: selected,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: CFType.title(15, color: c.text),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: CFType.body(12, color: c.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              if (selected)
+                const Icon(
+                  Icons.check_circle_rounded,
+                  color: CF.volt,
+                  size: 22,
+                ),
+            ],
           ),
         ),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: selected
-                    ? const Color(0xFF6366F1)
-                    : (isDark ? const Color(0xFF2B334C) : const Color(0xFFE0E7FF)),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                icon,
-                color: selected
-                    ? Colors.white
-                    : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF4F46E5)),
-                size: 22,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (selected)
-              const Icon(
-                Icons.check_circle_rounded,
-                color: Color(0xFF6366F1),
-                size: 22,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
+      );
 
   /// Tap avatar -> pick a photo, upload to storage, save the URL to the
-  /// profile and refresh the avatar everywhere immediately.
+  /// profile and refresh immediately.
   Future<void> _changeAvatar() async {
     final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) return;
+    if (user == null) {
+      return;
+    }
     try {
       final picked = await ImagePicker().pickImage(
         source: ImageSource.gallery,
@@ -611,7 +577,9 @@ class _ProfileScreenState extends State<ProfileScreen>
         maxHeight: 1024,
         imageQuality: 85,
       );
-      if (picked == null) return;
+      if (picked == null) {
+        return;
+      }
 
       setState(() => _changingPhoto = true);
       final bytes = await picked.readAsBytes();
@@ -626,26 +594,33 @@ class _ProfileScreenState extends State<ProfileScreen>
         {'avatar_url': url},
       );
 
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       setState(() {
         _avatarUrl = url;
         _changingPhoto = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Profile photo updated ✓'),
-          backgroundColor: Color(0xFF22C55E),
+        SnackBar(
+          content: Text(
+            'Profile photo updated',
+            style: CFType.body(13, color: CF.onVolt, weight: FontWeight.w700),
+          ),
+          backgroundColor: CF.volt,
           behavior: SnackBarBehavior.floating,
         ),
       );
-    } catch (e) {
+    } on Object catch (e) {
       debugPrint('Profile avatar change error: $e');
       debugPrint('Profile avatar change error type: ${e.runtimeType}');
       if (e is StorageException) {
         debugPrint('Profile avatar StorageException status=${e.statusCode} '
             'msg=${e.message}');
       }
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       setState(() => _changingPhoto = false);
       AppErrorFormatter.showFloatingSnackBar(
         context,
@@ -666,12 +641,10 @@ class _ProfileScreenState extends State<ProfileScreen>
     });
   }
 
-  /// Fired by [HomeDataRefreshNotifier] whenever another screen mutates shared
-  /// tracking data (meal logged, water logged, weight logged). Only the tiles
-  /// that actually depend on that data are refreshed, and the last known values
-  /// stay on screen while the fetch runs — no flicker, no stale numbers.
   void _onExternalRefresh() {
-    if (!mounted) return;
+    if (!mounted) {
+      return;
+    }
     _loadWeightMetric();
     _loadTodayGoals();
   }
@@ -679,355 +652,149 @@ class _ProfileScreenState extends State<ProfileScreen>
   @override
   void dispose() {
     HomeDataRefreshNotifier.instance.removeListener(_onExternalRefresh);
-    _mainCtrl.dispose();
-    _floatCtrl.dispose();
-    _rotateCtrl.dispose();
-    _flameCtrl.dispose();
-    _shimmerCtrl.dispose();
     super.dispose();
+  }
+
+  static double _goalProgress(int consumed, int target) {
+    if (target <= 0) {
+      return 0;
+    }
+    return (consumed / target).clamp(0.0, 1.0);
+  }
+
+  static int _goalPercent(int consumed, int target) {
+    if (target <= 0) {
+      return 0;
+    }
+    return ((consumed / target) * 100).round().clamp(0, 999);
   }
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textPrimary = isDark ? const Color(0xFFF8FAFC) : _textPrimary;
-    final textSecondary = isDark ? const Color(0xFF94A3B8) : _textSecondary;
-    final bgColor = isDark ? const Color(0xFF0B0E14) : _bg;
-    final surfaceAlt = isDark ? const Color(0xFF1B2237) : const Color(0xFFF1F5F9);
-    final borderColor = isDark ? const Color(0xFF282D4A) : _border;
+    final c = context.cf;
+    final overall = _goalPercent(_calorieConsumed, _calorieGoal);
 
     return Scaffold(
-      backgroundColor: bgColor,
+      backgroundColor: c.bg,
       body: SafeArea(
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(CF.pagePad, 12, CF.pagePad, 132),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // ── Header Bar ──
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 16, 12),
-                child: Row(
-                  children: [
-                    Column(
+              // ── Top Bar ──
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'Profile',
-                          style: textTheme.headlineSmall?.copyWith(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.5,
-                            color: textPrimary,
-                          ),
-                        ),
+                        const CFLabel('ACCOUNT & PREFERENCES'),
                         const SizedBox(height: 2),
                         Text(
-                          'Account & Preferences',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w500,
-                            color: textSecondary,
-                          ),
+                          'PROFILE',
+                          style: CFType.display(30, color: c.text),
                         ),
                       ],
                     ),
-                    const Spacer(),
-                    _TopIconButton(
-                      icon: isDark ? Icons.light_mode_rounded : Icons.dark_mode_outlined,
-                      onTap: () {
-                        AppThemeController.instance.toggleTheme();
-                        setState(() {});
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                    _TopIconButton(
-                      icon: Icons.workspace_premium_rounded,
-                      color: _isPremium ? const Color(0xFFF59E0B) : null,
-                      onTap: () => context.push(AppRoutes.subscription),
-                    ),
-                    const SizedBox(width: 8),
-                    _TopIconButton(
-                      icon: Icons.settings_outlined,
-                      onTap: _scrollToSettings,
-                    ),
-                  ],
-                ),
+                  ),
+                  CFIconButton(
+                    icon: c.isDark
+                        ? Icons.light_mode_rounded
+                        : Icons.dark_mode_rounded,
+                    size: 42,
+                    onTap: () {
+                      AppThemeController.instance.toggleTheme();
+                      setState(() {});
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  CFIconButton(
+                    icon: Icons.workspace_premium_rounded,
+                    size: 42,
+                    iconColor: _isPremium ? CF.xp : c.text,
+                    onTap: () => context.push(AppRoutes.subscription),
+                  ),
+                  const SizedBox(width: 8),
+                  CFIconButton(
+                    icon: Icons.tune_rounded,
+                    size: 42,
+                    onTap: _scrollToSettings,
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 18),
 
-              // ── Hero Profile Section ──
-              Center(
-                child: Column(
-                  children: [
-                    _AvatarWithBadge(
-                      floatCtrl: _floatCtrl,
-                      rotateCtrl: _rotateCtrl,
-                      mainCtrl: _mainCtrl,
-                      avatarUrl: _avatarUrl,
-                      changing: _changingPhoto,
-                      onTap: _changeAvatar,
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      _displayName,
-                      style: TextStyle(
-                        fontSize: 26,
-                        height: 1.15,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.5,
-                        color: textPrimary,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: surfaceAlt,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: borderColor),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.military_tech_rounded,
-                            size: 16,
-                            color: _kPrimary,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            _levelLine,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    _PremiumPill(
-                      mainCtrl: _mainCtrl,
-                      shimmerCtrl: _shimmerCtrl,
-                      isPremium: _isPremium,
-                      onTap: () => context.push(AppRoutes.subscription),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 26),
-
-              // ── Metric Cards (Streak & Weight Progress) ──
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _MetricCard(
-                        mainCtrl: _mainCtrl,
-                        flameCtrl: _flameCtrl,
-                        icon: Icons.local_fire_department_rounded,
-                        iconColor: const Color(0xFFF59E0B),
-                        iconBackground: isDark
-                            ? const Color(0xFF78350F).withValues(alpha: 0.35)
-                            : const Color(0xFFFEF3C7),
-                        iconBorder: isDark
-                            ? const Color(0xFFB45309).withValues(alpha: 0.3)
-                            : const Color(0xFFFDE68A),
-                        label: 'STREAK',
-                        targetValue: '$_streak',
-                        suffix: ' Days',
-                        subtitle: _streakTodayActive
-                            ? 'Keep it up, today!'
-                            : 'Log a meal today to continue',
-                        isActive: _streakTodayActive,
-                        index: 0,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _MetricCard(
-                        mainCtrl: _mainCtrl,
-                        flameCtrl: _flameCtrl,
-                        icon: _weightLabel.contains('GAINED')
-                            ? Icons.trending_up_rounded
-                            : Icons.trending_down_rounded,
-                        iconColor: const Color(0xFF10B981),
-                        iconBackground: isDark
-                            ? const Color(0xFF064E3B).withValues(alpha: 0.35)
-                            : const Color(0xFFD1FAE5),
-                        iconBorder: isDark
-                            ? const Color(0xFF047857).withValues(alpha: 0.3)
-                            : const Color(0xFFA7F3D0),
-                        label: _weightLabel,
-                        targetValue: _weightValue,
-                        suffix: ' kg',
-                        subtitle: _weightSubtitle,
-                        isActive: false,
-                        index: 1,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 22),
-
-              // ── Achievements Showcase ──
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.emoji_events_rounded,
-                        size: 17,
-                        color: Color(0xFFF59E0B),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      'Achievements',
-                      style: textTheme.headlineSmall?.copyWith(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: textPrimary,
-                      ),
-                    ),
-                    const Spacer(),
-                    InkWell(
-                      onTap: () => context.push(AppRoutes.achievements),
-                      borderRadius: BorderRadius.circular(8),
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                        child: Row(
-                          children: [
-                            Text(
-                              'View All',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                                color: _kPrimary,
-                              ),
-                            ),
-                            SizedBox(width: 4),
-                            Icon(
-                              Icons.arrow_forward_ios_rounded,
-                              size: 11,
-                              color: _kPrimary,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _AchievementItem(
-                        mainCtrl: _mainCtrl,
-                        index: 0,
-                        icon: Icons.bolt_rounded,
-                        label: 'Early Riser',
-                        subtitle: 'Streak',
-                        onTap: () => context.push(AppRoutes.achievements),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _AchievementItem(
-                        mainCtrl: _mainCtrl,
-                        index: 1,
-                        icon: Icons.water_drop_rounded,
-                        label: 'H2O Master',
-                        subtitle: 'Hydration',
-                        onTap: () => context.push(AppRoutes.achievements),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _AchievementItem(
-                        mainCtrl: _mainCtrl,
-                        index: 2,
-                        icon: Icons.center_focus_strong_rounded,
-                        label: 'Macro King',
-                        subtitle: 'Nutrition',
-                        onTap: () => context.push(AppRoutes.achievements),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 22),
-
-              // ── Today's Goals Card ──
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: _GoalsCard(
-                  textTheme: textTheme,
-                  mainCtrl: _mainCtrl,
-                  waterGoal: _waterGoalMl,
-                  waterConsumed: _waterConsumedMl,
-                  calorieGoal: _calorieGoal,
-                  calorieConsumed: _calorieConsumed,
-                  proteinGoal: _proteinGoal,
-                  proteinConsumed: _proteinConsumed,
-                ),
-              ),
+              // ── Athlete Card Header ──
+              _buildAthleteCard(c, overall),
               const SizedBox(height: 24),
 
-              // ── Account Settings Header ──
-              Padding(
-                key: _settingsKey,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.tune_rounded,
-                      size: 16,
-                      color: textSecondary,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'ACCOUNT SETTINGS',
-                      style: textTheme.labelLarge?.copyWith(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.6,
-                        color: textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
+              // ── Today's Goals ──
+              _buildTodayGoalsCard(c, overall),
+              const SizedBox(height: 24),
 
-              // ── Settings Menu ──
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+              // ── Achievements ──
+              CFSectionHeader(
+                'ACHIEVEMENTS',
+                action: 'View All',
+                onAction: () => context.push(AppRoutes.achievements),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: _AchievementTile(
+                      icon: Icons.bolt_rounded,
+                      color: CF.volt,
+                      label: 'Early Riser',
+                      subtitle: 'Streak',
+                      onTap: () => context.push(AppRoutes.achievements),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _AchievementTile(
+                      icon: Icons.water_drop_rounded,
+                      color: CF.water,
+                      label: 'H2O Master',
+                      subtitle: 'Hydration',
+                      onTap: () => context.push(AppRoutes.achievements),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _AchievementTile(
+                      icon: Icons.center_focus_strong_rounded,
+                      color: CF.protein,
+                      label: 'Macro King',
+                      subtitle: 'Nutrition',
+                      onTap: () => context.push(AppRoutes.achievements),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 28),
+
+              // ── Account Settings ──
+              CFSectionHeader(
+                'ACCOUNT SETTINGS',
+                key: _settingsKey,
+              ),
+
+              // Theme Mode Selector Card
+              _buildThemeSelectorCard(c),
+              const SizedBox(height: CF.gap),
+
+              // Grouped Settings Card
+              CFCard(
+                padding: EdgeInsets.zero,
                 child: Column(
                   children: [
-                    _SettingTile(
-                      mainCtrl: _mainCtrl,
-                      index: 0,
-                      icon: Icons.person_outline_rounded,
-                      iconColor: const Color(0xFF6366F1),
+                    CFListRow(
+                      icon: Icons.person_rounded,
+                      iconColor: c.accentText,
                       title: 'Personal Information',
-                      trailingText: 'View & edit',
+                      subtitle: 'Profile, metrics & photo',
                       onTap: () async {
                         final updated =
                             await context.push<dynamic>(AppRoutes.personalInfo);
@@ -1052,853 +819,360 @@ class _ProfileScreenState extends State<ProfileScreen>
                         await _loadTodayGoals();
                       },
                     ),
-                    const SizedBox(height: 10),
-                    _SettingTile(
-                      mainCtrl: _mainCtrl,
-                      index: 1,
-                      icon: Icons.palette_outlined,
-                      iconColor: const Color(0xFF8B5CF6),
-                      title: 'App Appearance',
-                      trailingText: AppThemeController.instance.themeModeLabel,
-                      onTap: () => _showThemeSheet(context),
-                    ),
-                    const SizedBox(height: 10),
-                    _SettingTile(
-                      mainCtrl: _mainCtrl,
-                      index: 2,
-                      icon: Icons.workspace_premium_outlined,
-                      iconColor: const Color(0xFFF59E0B),
-                      title: 'Premium Subscription',
-                      trailingText: _isPremium ? 'Active' : 'Upgrade',
-                      isHighlight: _isPremium,
-                      onTap: () => context.push(AppRoutes.subscription),
-                    ),
-                    const SizedBox(height: 10),
-                    _SettingTile(
-                      mainCtrl: _mainCtrl,
-                      index: 3,
-                      icon: Icons.notifications_none_rounded,
-                      iconColor: const Color(0xFFF43F5E),
-                      title: 'Notifications',
-                      trailingText: 'Daily Reminders',
-                      onTap: () => context.push(AppRoutes.notifications),
-                    ),
-                    const SizedBox(height: 10),
-                    _SettingTile(
-                      mainCtrl: _mainCtrl,
-                      index: 4,
+                    Divider(height: 1, color: c.borderSubtle),
+                    CFListRow(
                       icon: Icons.track_changes_rounded,
-                      iconColor: const Color(0xFF10B981),
+                      iconColor: CF.success,
                       title: 'Health Goals',
-                      trailingText: _goalTypeTitle ?? 'Not set',
+                      subtitle: _goalTypeTitle ?? 'Not set',
                       onTap: () => context.push(AppRoutes.healthGoals),
                     ),
-                    const SizedBox(height: 10),
-                    _SettingTile(
-                      mainCtrl: _mainCtrl,
-                      index: 5,
-                      icon: Icons.monitor_weight_outlined,
-                      iconColor: const Color(0xFF0EA5E9),
+                    Divider(height: 1, color: c.borderSubtle),
+                    CFListRow(
+                      icon: Icons.workspace_premium_rounded,
+                      iconColor: CF.xp,
+                      title: 'Premium Subscription',
+                      subtitle: _isPremium
+                          ? 'All Pro features unlocked'
+                          : 'Unlock AI coaching & analytics',
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CFTag(
+                            _isPremium ? 'ACTIVE' : 'UPGRADE',
+                            color: _isPremium ? CF.volt : c.surfaceAlt,
+                            textColor: _isPremium ? CF.onVolt : c.accentText,
+                          ),
+                          const SizedBox(width: 6),
+                          Icon(Icons.chevron_right_rounded, color: c.textFaint),
+                        ],
+                      ),
+                      onTap: () => context.push(AppRoutes.subscription),
+                    ),
+                    Divider(height: 1, color: c.borderSubtle),
+                    CFListRow(
+                      icon: Icons.notifications_rounded,
+                      iconColor: CF.protein,
+                      title: 'Notifications',
+                      subtitle: 'Daily reminders',
+                      onTap: () => context.push(AppRoutes.notifications),
+                    ),
+                    Divider(height: 1, color: c.borderSubtle),
+                    CFListRow(
+                      icon: Icons.monitor_weight_rounded,
+                      iconColor: CF.water,
                       title: 'BMI Calculator',
-                      trailingText: 'Quick check',
+                      subtitle: 'Quick body mass check',
                       onTap: () => context.push(AppRoutes.bmi),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: CF.gap),
 
-              // ── Logout Button ──
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: _SettingTile(
-                  mainCtrl: _mainCtrl,
-                  index: 6,
+              // Destructive Account Action Card
+              CFCard(
+                padding: EdgeInsets.zero,
+                borderColor: CF.error.withValues(alpha: 0.35),
+                child: CFListRow(
                   icon: Icons.logout_rounded,
-                  iconColor: const Color(0xFFEF4444),
                   title: 'Logout Account',
-                  isLogout: true,
+                  subtitle: 'Sign out of Calfit AI on this device',
+                  destructive: true,
                   onTap: _confirmLogout,
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 22),
 
               // ── Footer ──
               Center(
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    const CFLogo(size: 18, showWordmark: false),
+                    const SizedBox(width: 8),
                     Text(
-                      'Calfit AI v2.4.0 • Crafted for Health',
-                      style: TextStyle(
-                        color: textSecondary,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    const Icon(
-                      Icons.bolt_rounded,
-                      size: 14,
-                      color: _kPrimary,
+                      'Calfit AI v2.4.0 • Built for Athletes',
+                      style: CFType.body(12, color: c.textFaint),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 140),
             ],
           ),
         ),
       ),
     );
   }
-}
 
-// ─────────────────────────────────────────────
-//  Top Icon Button
-// ─────────────────────────────────────────────
-class _TopIconButton extends StatelessWidget {
-  const _TopIconButton({
-    required this.icon,
-    required this.onTap,
-    this.color,
-  });
-
-  final IconData icon;
-  final VoidCallback onTap;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final iconColor = color ?? (isDark ? const Color(0xFFF1F5F9) : const Color(0xFF334155));
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF141824) : Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: isDark ? const Color(0xFF282D4A) : const Color(0xFFE2E8F0),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.03),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Icon(icon, size: 20, color: iconColor),
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────
-//  A. Avatar With Badge – Floating + Rotating Ring + Spring Badge
-// ─────────────────────────────────────────────
-class _AvatarWithBadge extends StatelessWidget {
-  const _AvatarWithBadge({
-    required this.floatCtrl,
-    required this.rotateCtrl,
-    required this.mainCtrl,
-    this.avatarUrl,
-    this.onTap,
-    this.changing = false,
-  });
-
-  final Animation<double> floatCtrl;
-  final Animation<double> rotateCtrl;
-  final Animation<double> mainCtrl;
-  final String? avatarUrl;
-  final VoidCallback? onTap;
-  final bool changing;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return AnimatedBuilder(
-      animation: floatCtrl,
-      builder: (context, child) {
-        final floatY = math.sin(floatCtrl.value * math.pi * 2) * 3.0;
-        return Transform.translate(
-          offset: Offset(0, floatY),
-          child: child,
-        );
-      },
-      child: SizedBox(
-        width: 120,
-        height: 120,
-        child: Stack(
-          clipBehavior: Clip.none,
+  Widget _buildAthleteCard(CFPalette c, int overallPercent) => CFCard(
+        padding: const EdgeInsets.all(18),
+        child: Column(
           children: [
-            // Rotating border ring
-            AnimatedBuilder(
-              animation: rotateCtrl,
-              builder: (context, child) {
-                final angle = rotateCtrl.value * 2 * math.pi;
-                return Transform.rotate(
-                  angle: angle,
-                  child: Container(
-                    width: 120,
-                    height: 120,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: isDark
-                            ? const Color(0xFF384364)
-                            : const Color(0xFFD8D3F7),
-                        width: 1.8,
-                        strokeAlign: BorderSide.strokeAlignInside,
-                      ),
-                    ),
-                    child: CustomPaint(
-                      painter: _DottedBorderPainter(isDark: isDark),
+            Row(
+              children: [
+                // Avatar with CF.volt ring
+                CFPressable(
+                  onTap: _changingPhoto ? () {} : _changeAvatar,
+                  child: SizedBox(
+                    width: 80,
+                    height: 80,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Container(
+                          width: 80,
+                          height: 80,
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: CF.volt, width: 2.5),
+                          ),
+                          child: ClipOval(
+                            child: Container(
+                              color: c.surfaceAlt,
+                              child: _avatarUrl != null &&
+                                      _avatarUrl!.isNotEmpty
+                                  ? Image.network(
+                                      _avatarUrl!,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) =>
+                                          _avatarInitials(c),
+                                    )
+                                  : _avatarInitials(c),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          right: -2,
+                          bottom: -2,
+                          child: Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: CF.volt,
+                              border: Border.all(color: c.surface, width: 2),
+                            ),
+                            child: _changingPhoto
+                                ? const Padding(
+                                    padding: EdgeInsets.all(6),
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: CF.onVolt,
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.camera_alt_rounded,
+                                    size: 14,
+                                    color: CF.onVolt,
+                                  ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                );
-              },
-            ),
-            // Avatar image
-            Center(
-              child: GestureDetector(
-                onTap: changing ? null : onTap,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: _kPrimary.withValues(alpha: isDark ? 0.30 : 0.15),
-                            blurRadius: 20,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
+                ),
+                const SizedBox(width: 16),
+
+                // Athlete identity & membership
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _displayName.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: CFType.display(26, color: c.text),
                       ),
-                      child: ClipOval(
-                        child: SizedBox(
-                          width: 104,
-                          height: 104,
-                          child: Stack(
-                            fit: StackFit.expand,
+                      const SizedBox(height: 3),
+                      Text(
+                        _levelLine,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: CFType.body(12.5, color: c.textMuted),
+                      ),
+                      const SizedBox(height: 10),
+                      CFPressable(
+                        onTap: () => context.push(AppRoutes.subscription),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _isPremium ? CF.volt : c.surfaceAlt,
+                            borderRadius: BorderRadius.circular(CF.rPill),
+                            border: _isPremium
+                                ? null
+                                : Border.all(color: c.border),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              if (avatarUrl != null && avatarUrl!.isNotEmpty)
-                                Image.network(
-                                  avatarUrl!,
-                                  fit: BoxFit.cover,
-                                  alignment: Alignment.center,
-                                  errorBuilder: (context, error, stack) =>
-                                      Image.asset(
-                                    'assets/images/onBoarding_Hero_Image.png',
-                                    fit: BoxFit.cover,
-                                    alignment: Alignment.center,
-                                  ),
-                                )
-                              else
-                                Image.asset(
-                                  'assets/images/onBoarding_Hero_Image.png',
-                                  fit: BoxFit.cover,
-                                  alignment: Alignment.center,
+                              Icon(
+                                _isPremium
+                                    ? Icons.workspace_premium_rounded
+                                    : Icons.bolt_rounded,
+                                size: 14,
+                                color: _isPremium ? CF.onVolt : c.accentText,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                _isPremium
+                                    ? 'PRO MEMBER'
+                                    : 'FREE PLAN • UPGRADE',
+                                style: CFType.label(
+                                  color: _isPremium ? CF.onVolt : c.text,
+                                  size: 10,
+                                  weight: FontWeight.w800,
                                 ),
-                              Container(
-                                color: isDark
-                                    ? Colors.black.withValues(alpha: 0.1)
-                                    : const Color(0x1AFFFFFF),
                               ),
                             ],
                           ),
                         ),
                       ),
-                    ),
-                    // Camera / edit badge at bottom-left
-                    Positioned(
-                      left: 0,
-                      bottom: 0,
-                      child: Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: _kPrimary,
-                          border: Border.all(
-                            color: isDark ? const Color(0xFF141824) : Colors.white,
-                            width: 2.2,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: _kPrimary.withValues(alpha: 0.35),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: changing
-                            ? const Padding(
-                                padding: EdgeInsets.all(7),
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Icon(
-                                Icons.camera_alt_rounded,
-                                size: 16,
-                                color: Colors.white,
-                              ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            // Level badge with spring entrance
-            Positioned(
-              right: 2,
-              bottom: 4,
-              child: AnimatedBuilder(
-                animation: mainCtrl,
-                builder: (context, child) {
-                  final t = _clamp01(CurvedAnimation(
-                    parent: mainCtrl,
-                    curve: const Interval(0.04, 0.18, curve: Curves.elasticOut),
-                  ).value);
-                  final scale = (t * 1.12).clamp(0.0, 1.12);
-                  return Transform.scale(
-                    scale: scale,
-                    child: child,
-                  );
-                },
-                child: Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: _kPrimary,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: isDark ? const Color(0xFF141824) : Colors.white,
-                      width: 2.5,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: _kPrimary.withValues(alpha: 0.40),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
                     ],
                   ),
-                  child: const Icon(
-                    Icons.workspace_premium_rounded,
-                    color: Colors.white,
-                    size: 18,
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            Divider(height: 1, color: c.borderSubtle),
+            const SizedBox(height: 16),
+
+            // Compact Athlete Stat Strip
+            Row(
+              children: [
+                Expanded(
+                  child: _statCell(
+                    c,
+                    value: '$_streak',
+                    unit: 'd',
+                    label: 'STREAK',
+                    valueColor: _streakTodayActive ? CF.streak : c.text,
+                    dotColor: _streakTodayActive ? CF.success : null,
                   ),
                 ),
-              ),
+                Container(width: 1, height: 34, color: c.borderSubtle),
+                Expanded(
+                  child: _statCell(
+                    c,
+                    value: _weightValue,
+                    unit: 'kg',
+                    label: _weightLabel,
+                    valueColor: c.text,
+                  ),
+                ),
+                Container(width: 1, height: 34, color: c.borderSubtle),
+                Expanded(
+                  child: _statCell(
+                    c,
+                    value: '$overallPercent',
+                    unit: '%',
+                    label: 'TODAY',
+                    valueColor: c.accentText,
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────
-//  Dotted Border Painter for Avatar Ring
-// ─────────────────────────────────────────────
-class _DottedBorderPainter extends CustomPainter {
-  const _DottedBorderPainter({required this.isDark});
-  final bool isDark;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = isDark ? const Color(0xFF818CF8) : _kPrimary
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8;
-    const dashWidth = 4.0;
-    const dashSpace = 4.0;
-    final rect = Rect.fromLTWH(2, 2, size.width - 4, size.height - 4);
-    final path = Path()..addOval(rect);
-    final metrics = path.computeMetrics();
-    for (final metric in metrics) {
-      double distance = 0;
-      while (distance < metric.length) {
-        final end = (distance + dashWidth).clamp(0.0, metric.length);
-        final segment = metric.extractPath(distance, end);
-        canvas.drawPath(segment, paint);
-        distance += dashWidth + dashSpace;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _DottedBorderPainter oldDelegate) =>
-      oldDelegate.isDark != isDark;
-}
-
-// ─────────────────────────────────────────────
-//  Premium Pill – Shimmer sweep
-// ─────────────────────────────────────────────
-class _PremiumPill extends StatelessWidget {
-  const _PremiumPill({
-    required this.mainCtrl,
-    required this.shimmerCtrl,
-    this.isPremium = false,
-    this.onTap,
-  });
-
-  final Animation<double> mainCtrl;
-  final Animation<double> shimmerCtrl;
-  final bool isPremium;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedBuilder(
-        animation: mainCtrl,
-        builder: (context, child) {
-          final t = _clamp01(CurvedAnimation(
-            parent: mainCtrl,
-            curve: const Interval(0.06, 0.22, curve: Curves.easeOutBack),
-          ).value);
-          return Transform.scale(
-            scale: 0.9 + (t * 0.1),
-            child: Opacity(
-              opacity: t,
-              child: Stack(
+            if (_weightSubtitle.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-                    decoration: BoxDecoration(
-                      gradient: isPremium
-                          ? const LinearGradient(
-                              colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
-                            )
-                          : null,
-                      color: isPremium
-                          ? null
-                          : (isDark ? const Color(0xFF1B2237) : const Color(0xFFF1F5F9)),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: isPremium
-                            ? const Color(0xFF818CF8)
-                            : (isDark ? const Color(0xFF282D4A) : const Color(0xFFE2E8F0)),
-                      ),
-                      boxShadow: isPremium
-                          ? [
-                              BoxShadow(
-                                color: _kPrimary.withValues(alpha: 0.35),
-                                blurRadius: 10,
-                                offset: const Offset(0, 3),
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          isPremium ? Icons.workspace_premium_rounded : Icons.stars_rounded,
-                          size: 15,
-                          color: isPremium
-                              ? Colors.white
-                              : const Color(0xFFF59E0B),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          isPremium ? 'Pro Member' : 'Free Plan • Upgrade',
-                          style: TextStyle(
-                            color: isPremium
-                                ? Colors.white
-                                : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        if (!isPremium) ...[
-                          const SizedBox(width: 4),
-                          const Icon(
-                            Icons.arrow_forward_ios_rounded,
-                            size: 10,
-                            color: _kPrimary,
-                          ),
-                        ],
-                      ],
+                  Icon(
+                    _streakTodayActive
+                        ? Icons.local_fire_department_rounded
+                        : Icons.info_outline_rounded,
+                    size: 13,
+                    color: _streakTodayActive ? CF.streak : c.textFaint,
+                  ),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      _streakTodayActive
+                          ? 'Streak active today • $_weightSubtitle'
+                          : 'Log a meal today • $_weightSubtitle',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: CFType.body(11.5, color: c.textMuted),
                     ),
                   ),
-                  // Shimmer sweep (premium only)
-                  if (isPremium)
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(999),
-                          child: AnimatedBuilder(
-                            animation: shimmerCtrl,
-                            builder: (context, child) {
-                              final shimmerX = -0.8 + (shimmerCtrl.value * 1.8);
-                              return Transform.translate(
-                                offset: Offset(shimmerX * 140, 0),
-                                child: Transform.rotate(
-                                  angle: -0.2,
-                                  child: Container(
-                                    width: 70,
-                                    height: 40,
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        colors: [
-                                          Colors.transparent,
-                                          Colors.white.withValues(alpha: 0.40),
-                                          Colors.transparent,
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                      ),
-                    ),
                 ],
               ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
+            ],
+          ],
+        ),
+      );
 
-// ─────────────────────────────────────────────
-//  B. Metric Card – Number Roll + Streak Flame
-// ─────────────────────────────────────────────
-class _MetricCard extends StatelessWidget {
-  const _MetricCard({
-    required this.mainCtrl,
-    required this.flameCtrl,
-    required this.icon,
-    required this.iconBackground,
-    required this.iconBorder,
-    required this.iconColor,
-    required this.label,
-    required this.targetValue,
-    required this.suffix,
-    required this.subtitle,
-    required this.isActive,
-    required this.index,
-  });
+  Widget _avatarInitials(CFPalette c) => Center(
+        child: Text(
+          _initials,
+          style: CFType.display(28, color: c.accentText),
+        ),
+      );
 
-  final Animation<double> mainCtrl;
-  final Animation<double> flameCtrl;
-  final IconData icon;
-  final Color iconBackground;
-  final Color iconBorder;
-  final Color iconColor;
-  final String label;
-  final String targetValue;
-  final String suffix;
-  final String subtitle;
-  final bool isActive;
-  final int index;
-
-  @override
-  Widget build(BuildContext context) {
-    final stagger = 0.02 + (index * 0.06);
-
-    return AnimatedBuilder(
-      animation: mainCtrl,
-      builder: (context, child) {
-        final t = _clamp01(CurvedAnimation(
-          parent: mainCtrl,
-          curve: Interval(stagger, stagger + 0.18, curve: Curves.elasticOut),
-        ).value);
-        final scale = 0.94 + (t * 0.07);
-        return Transform.scale(
-          scale: scale,
-          child: Transform.translate(
-            offset: Offset(0, 24 * (1 - t)),
-            child: Opacity(opacity: t, child: child),
-          ),
-        );
-      },
-      child: Builder(
-        builder: (context) {
-          final isDark = Theme.of(context).brightness == Brightness.dark;
-
-          return Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF141824) : Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: isDark ? const Color(0xFF282D4A) : const Color(0xFFE2E8F0),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.03),
-                  blurRadius: 14,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    // Icon badge
-                    AnimatedBuilder(
-                      animation: flameCtrl,
-                      builder: (context, child) {
-                        final glow = index == 0
-                            ? 0.75 + (flameCtrl.value * 0.25)
-                            : 1.0;
-                        return Opacity(
-                          opacity: glow,
-                          child: Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: iconBackground,
-                              borderRadius: BorderRadius.circular(11),
-                              border: Border.all(color: iconBorder),
-                            ),
-                            child: Icon(icon, color: iconColor, size: 20),
-                          ),
-                        );
-                      },
-                    ),
-                    Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.6,
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                // Target Value
-                Text(
-                  '$targetValue$suffix',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.3,
-                    color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
-                    height: 1,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    if (isActive) ...[
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Color(0xFF10B981),
-                        ),
-                      ),
-                      const SizedBox(width: 5),
-                    ],
-                    Expanded(
-                      child: Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────
-//  C. Achievement Badge – Radial pop-in + glow
-// ─────────────────────────────────────────────
-class _AchievementItem extends StatelessWidget {
-  const _AchievementItem({
-    required this.mainCtrl,
-    required this.index,
-    required this.icon,
-    required this.label,
-    required this.subtitle,
-    this.onTap,
-  });
-
-  final Animation<double> mainCtrl;
-  final int index;
-  final IconData icon;
-  final String label;
-  final String subtitle;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final stagger = 0.20 + (index * 0.09);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return AnimatedBuilder(
-      animation: mainCtrl,
-      builder: (context, child) {
-        final t = _clamp01(CurvedAnimation(
-          parent: mainCtrl,
-          curve: Interval(stagger, stagger + 0.20, curve: Curves.elasticOut),
-        ).value);
-        final scale = t.clamp(0.0, 1.2);
-        return Transform.scale(
-          scale: scale > 1.0 ? scale - (scale - 1.0) * 0.8 : scale,
-          child: Opacity(opacity: t, child: child),
-        );
-      },
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
+  Widget _statCell(
+    CFPalette c, {
+    required String value,
+    required String unit,
+    required String label,
+    required Color valueColor,
+    Color? dotColor,
+  }) =>
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
             children: [
-              Container(
-                width: 58,
-                height: 58,
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1B2237) : const Color(0xFFEEF2FF),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: isDark ? const Color(0xFF282D4A) : const Color(0xFFE0E7FF),
-                    width: 1.5,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: _kPrimary.withValues(alpha: isDark ? 0.20 : 0.08),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Icon(
-                  icon,
-                  color: _kPrimary,
-                  size: 26,
-                ),
-              ),
-              const SizedBox(height: 8),
+              Text(value, style: CFType.number(28, color: valueColor)),
+              const SizedBox(width: 2),
               Text(
-                label,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                unit,
+                style: CFType.title(
+                  12,
+                  color: c.textMuted,
+                  weight: FontWeight.w700,
                 ),
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────
-//  D. Today's Goals Card – Animated Progress + Percentage Fade
-// ─────────────────────────────────────────────
-class _GoalsCard extends StatelessWidget {
-  const _GoalsCard({
-    required this.textTheme,
-    required this.mainCtrl,
-    this.waterGoal = 2000,
-    this.waterConsumed = 0,
-    this.calorieGoal = 2000,
-    this.calorieConsumed = 0,
-    this.proteinGoal = 120,
-    this.proteinConsumed = 0,
-  });
-
-  final TextTheme textTheme;
-  final Animation<double> mainCtrl;
-  final int waterGoal;
-  final int waterConsumed;
-  final int calorieGoal;
-  final int calorieConsumed;
-  final double proteinGoal;
-  final double proteinConsumed;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final overall = _goalPercent(calorieConsumed, calorieGoal);
-
-    return AnimatedBuilder(
-      animation: mainCtrl,
-      builder: (context, child) {
-        final t = _clamp01(CurvedAnimation(
-          parent: mainCtrl,
-          curve: const Interval(0.34, 0.54, curve: Curves.easeOutCubic),
-        ).value);
-        return Transform.translate(
-          offset: Offset(0, 24 * (1 - t)),
-          child: Opacity(opacity: t, child: child),
-        );
-      },
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF141824) : Colors.white,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(
-            color: isDark ? const Color(0xFF282D4A) : const Color(0xFFE2E8F0),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (dotColor != null) ...[
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: dotColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 4),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: CFType.label(color: c.textMuted, size: 9.5),
+                ),
+              ),
+            ],
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.03),
-              blurRadius: 14,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
+        ],
+      );
+
+  Widget _buildTodayGoalsCard(CFPalette c, int overall) => CFCard(
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1908,408 +1182,286 @@ class _GoalsCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        "Today's Goals",
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                          color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
-                        ),
-                      ),
+                      const CFLabel('DAILY PROGRESS'),
                       const SizedBox(height: 2),
                       Text(
-                        'Daily nutrition & hydration targets',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w500,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                        ),
+                        "TODAY'S GOALS",
+                        style: CFType.display(22, color: c.text),
                       ),
                     ],
                   ),
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E2438) : const Color(0xFFEEF2FF),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: isDark ? const Color(0xFF2E3856) : const Color(0xFFE0E7FF),
-                    ),
-                  ),
-                  child: Text(
-                    '$overall% Done',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: _kPrimary,
-                    ),
-                  ),
-                ),
+                CFTag('$overall% DONE'),
               ],
             ),
             const SizedBox(height: 16),
-            _GoalRow(
-              mainCtrl: mainCtrl,
-              index: 0,
+            _GoalProgressRow(
               icon: Icons.local_fire_department_rounded,
-              iconColor: const Color(0xFF6366F1),
-              gradientColors: const [Color(0xFF6366F1), Color(0xFF818CF8)],
+              color: CF.volt,
               label: 'Calories',
-              progress: _goalProgress(calorieConsumed, calorieGoal),
-              value: '$calorieConsumed / $calorieGoal kcal',
+              value: '$_calorieConsumed / $_calorieGoal kcal',
+              progress: _goalProgress(_calorieConsumed, _calorieGoal),
               onTap: () => context.push(AppRoutes.mealTracking),
             ),
             const SizedBox(height: 14),
-            _GoalRow(
-              mainCtrl: mainCtrl,
-              index: 1,
+            _GoalProgressRow(
               icon: Icons.water_drop_rounded,
-              iconColor: const Color(0xFF06B6D4),
-              gradientColors: const [Color(0xFF06B6D4), Color(0xFF38BDF8)],
+              color: CF.water,
               label: 'Water Intake',
-              progress: _goalProgress(waterConsumed, waterGoal),
-              value: '$waterConsumed / $waterGoal ml',
+              value: '$_waterConsumedMl / $_waterGoalMl ml',
+              progress: _goalProgress(_waterConsumedMl, _waterGoalMl),
               onTap: () => context.push(AppRoutes.waterTracker),
             ),
             const SizedBox(height: 14),
-            _GoalRow(
-              mainCtrl: mainCtrl,
-              index: 2,
+            _GoalProgressRow(
               icon: Icons.fitness_center_rounded,
-              iconColor: const Color(0xFF10B981),
-              gradientColors: const [Color(0xFF10B981), Color(0xFF34D399)],
+              color: CF.protein,
               label: 'Protein',
-              progress: _goalProgress(proteinConsumed.toInt(), proteinGoal.toInt()),
               value:
-                  '${proteinConsumed.toStringAsFixed(0)} / ${proteinGoal.toStringAsFixed(0)} g',
+                  '${_proteinConsumed.toStringAsFixed(0)} / ${_proteinGoal.toStringAsFixed(0)} g',
+              progress: _goalProgress(
+                _proteinConsumed.toInt(),
+                _proteinGoal.toInt(),
+              ),
               onTap: () => context.push(AppRoutes.mealTracking),
             ),
           ],
         ),
-      ),
-    );
-  }
+      );
 
-  static double _goalProgress(int consumed, int target) {
-    if (target <= 0) {
-      return 0;
-    }
-    return (consumed / target).clamp(0.0, 1.0);
-  }
-
-  static int _goalPercent(int consumed, int target) {
-    if (target <= 0) {
-      return 0;
-    }
-    return ((consumed / target) * 100).round().clamp(0, 999);
-  }
-}
-
-class _GoalRow extends StatelessWidget {
-  const _GoalRow({
-    required this.mainCtrl,
-    required this.index,
-    required this.icon,
-    required this.iconColor,
-    required this.gradientColors,
-    required this.label,
-    required this.progress,
-    required this.value,
-    this.onTap,
-  });
-
-  final Animation<double> mainCtrl;
-  final int index;
-  final IconData icon;
-  final Color iconColor;
-  final List<Color> gradientColors;
-  final String label;
-  final double progress;
-  final String value;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final stagger = 0.36 + (index * 0.06);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: AnimatedBuilder(
-        animation: mainCtrl,
-        builder: (context, child) {
-          final t = _clamp01(CurvedAnimation(
-            parent: mainCtrl,
-            curve: Interval(stagger, stagger + 0.16, curve: Curves.easeOutCubic),
-          ).value);
-          final animatedProgress = progress * _clamp01(CurvedAnimation(
-            parent: mainCtrl,
-            curve: Interval(stagger, stagger + 0.26, curve: Curves.fastOutSlowIn),
-          ).value);
-
-          return Column(
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: iconColor.withValues(alpha: isDark ? 0.20 : 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(icon, color: iconColor, size: 16),
+  Widget _buildThemeSelectorCard(CFPalette c) {
+    final currentMode = AppThemeController.instance.themeMode;
+    return CFCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CFPressable(
+            onTap: () => _showThemeSheet(context),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: c.surfaceAlt,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
-                      ),
-                    ),
-                  ),
-                  Opacity(
-                    opacity: t,
-                    child: Text(
-                      value,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 16,
-                    color: isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(999),
-                child: Container(
-                  height: 7,
-                  width: double.infinity,
-                  color: isDark ? const Color(0xFF1E2436) : const Color(0xFFF1F5F9),
-                  child: FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: animatedProgress.clamp(0.0, 1.0),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(colors: gradientColors),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ),
+                  child: Icon(
+                    Icons.palette_rounded,
+                    size: 19,
+                    color: c.accentText,
                   ),
                 ),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────
-//  E. Setting Tile – Modern Card Style
-// ─────────────────────────────────────────────
-class _SettingTile extends StatelessWidget {
-  const _SettingTile({
-    required this.mainCtrl,
-    required this.index,
-    required this.icon,
-    required this.iconColor,
-    required this.title,
-    this.trailingText,
-    this.isHighlight = false,
-    this.isLogout = false,
-    this.onTap,
-  });
-
-  final Animation<double> mainCtrl;
-  final int index;
-  final IconData icon;
-  final Color iconColor;
-  final String title;
-  final String? trailingText;
-  final bool isHighlight;
-  final bool isLogout;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final stagger = 0.50 + (index * 0.05);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return AnimatedBuilder(
-      animation: mainCtrl,
-      builder: (context, child) {
-        final t = _clamp01(CurvedAnimation(
-          parent: mainCtrl,
-          curve: Interval(stagger, stagger + 0.16, curve: Curves.easeOutCubic),
-        ).value);
-        return Transform.translate(
-          offset: Offset(0, 20 * (1 - t)),
-          child: Opacity(opacity: t, child: child),
-        );
-      },
-      child: isLogout
-          ? Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: onTap,
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xFFEF4444).withValues(alpha: 0.10)
-                        : const Color(0xFFFEF2F2),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: isDark
-                          ? const Color(0xFFEF4444).withValues(alpha: 0.25)
-                          : const Color(0xFFFECACA),
-                    ),
-                  ),
-                  child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        Icons.logout_rounded,
-                        size: 19,
-                        color: Color(0xFFEF4444),
-                      ),
-                      SizedBox(width: 8),
                       Text(
-                        'Logout Account',
-                        style: TextStyle(
-                          color: Color(0xFFEF4444),
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w700,
+                        'App Appearance',
+                        style: CFType.title(
+                          15,
+                          color: c.text,
+                          weight: FontWeight.w600,
                         ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        AppThemeController.instance.themeModeLabel,
+                        style: CFType.body(12, color: c.textMuted),
                       ),
                     ],
                   ),
                 ),
-              ),
-            )
-          : Material(
-              color: isDark ? const Color(0xFF141824) : Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              child: InkWell(
-                onTap: onTap,
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: isDark ? const Color(0xFF282D4A) : const Color(0xFFE2E8F0),
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: isDark ? 0.20 : 0.02),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: iconColor.withValues(alpha: isDark ? 0.18 : 0.10),
-                          borderRadius: BorderRadius.circular(11),
-                        ),
-                        child: Icon(
-                          icon,
-                          size: 19,
-                          color: iconColor,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Text(
-                          title,
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w700,
-                            color: isDark
-                                ? const Color(0xFFF8FAFC)
-                                : const Color(0xFF0F172A),
-                          ),
-                        ),
-                      ),
-                      if (trailingText != null) ...[
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isHighlight || trailingText == 'Active'
-                                ? const Color(0xFF10B981).withValues(alpha: 0.12)
-                                : trailingText == 'Upgrade'
-                                    ? const Color(0xFFF59E0B).withValues(alpha: 0.12)
-                                    : (isDark
-                                        ? const Color(0xFF1E2437)
-                                        : const Color(0xFFF1F5F9)),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: isHighlight || trailingText == 'Active'
-                                  ? const Color(0xFF10B981).withValues(alpha: 0.25)
-                                  : trailingText == 'Upgrade'
-                                      ? const Color(0xFFF59E0B).withValues(alpha: 0.25)
-                                      : (isDark
-                                          ? const Color(0xFF282D4A)
-                                          : const Color(0xFFE2E8F0)),
-                            ),
-                          ),
-                          child: Text(
-                            trailingText!,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: isHighlight ||
-                                      trailingText == 'Active' ||
-                                      trailingText == 'Upgrade'
-                                  ? FontWeight.w700
-                                  : FontWeight.w600,
-                              color: isHighlight || trailingText == 'Active'
-                                  ? const Color(0xFF10B981)
-                                  : trailingText == 'Upgrade'
-                                      ? const Color(0xFFF59E0B)
-                                      : (isDark
-                                          ? const Color(0xFFCBD5E1)
-                                          : const Color(0xFF64748B)),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                      ],
-                      Icon(
-                        Icons.chevron_right_rounded,
-                        color: isDark
-                            ? const Color(0xFF475569)
-                            : const Color(0xFF94A3B8),
-                        size: 20,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+                Icon(Icons.chevron_right_rounded, color: c.textFaint),
+              ],
             ),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: c.surfaceAlt,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: c.borderSubtle),
+            ),
+            child: Row(
+              children: [
+                _themeSegment(
+                  c,
+                  label: 'SYSTEM',
+                  icon: Icons.brightness_auto_rounded,
+                  selected: currentMode == ThemeMode.system,
+                  onTap: () {
+                    AppThemeController.instance.setThemeMode(ThemeMode.system);
+                    setState(() {});
+                  },
+                ),
+                _themeSegment(
+                  c,
+                  label: 'LIGHT',
+                  icon: Icons.light_mode_rounded,
+                  selected: currentMode == ThemeMode.light,
+                  onTap: () {
+                    AppThemeController.instance.setThemeMode(ThemeMode.light);
+                    setState(() {});
+                  },
+                ),
+                _themeSegment(
+                  c,
+                  label: 'DARK',
+                  icon: Icons.dark_mode_rounded,
+                  selected: currentMode == ThemeMode.dark,
+                  onTap: () {
+                    AppThemeController.instance.setThemeMode(ThemeMode.dark);
+                    setState(() {});
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _themeSegment(
+    CFPalette c, {
+    required String label,
+    required IconData icon,
+    required bool selected,
+    required VoidCallback onTap,
+  }) =>
+      Expanded(
+        child: CFPressable(
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: BoxDecoration(
+              color: selected ? CF.volt : Colors.transparent,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 15,
+                  color: selected ? CF.onVolt : c.textMuted,
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  label,
+                  style: CFType.label(
+                    color: selected ? CF.onVolt : c.textMuted,
+                    size: 10.5,
+                    weight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+class _AchievementTile extends StatelessWidget {
+  const _AchievementTile({
+    required this.icon,
+    required this.color,
+    required this.label,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String label;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return CFCard(
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+      child: Column(
+        children: [
+          CFIconBadge(icon: icon, color: color, size: 46),
+          const SizedBox(height: 10),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: CFType.title(12.5, color: c.text),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: CFType.body(11, color: c.textMuted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GoalProgressRow extends StatelessWidget {
+  const _GoalProgressRow({
+    required this.icon,
+    required this.color,
+    required this.label,
+    required this.value,
+    required this.progress,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String label;
+  final String value;
+  final double progress;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return CFPressable(
+      onTap: onTap,
+      child: Column(
+        children: [
+          Row(
+            children: [
+              CFIconBadge(icon: icon, color: color, size: 30),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  label,
+                  style: CFType.title(14, color: c.text),
+                ),
+              ),
+              Text(
+                value,
+                style: CFType.body(
+                  12.5,
+                  color: c.textMuted,
+                  weight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(Icons.chevron_right_rounded, size: 16, color: c.textFaint),
+            ],
+          ),
+          const SizedBox(height: 8),
+          CFBar(value: progress, color: color, height: 7),
+        ],
+      ),
     );
   }
 }

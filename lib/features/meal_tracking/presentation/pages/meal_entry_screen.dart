@@ -1,19 +1,17 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../../core/constants/app_colors.dart';
 import '../../../../core/data/models/nutrition_food.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/services/food_serving_unit_resolver.dart';
+import '../../../../core/theme/cf_tokens.dart';
 import '../../../../features/food_search/data/datasources/nutrition_api_datasource.dart';
 import '../../../../models/food_result.dart';
 import '../../../../shared/theme/app_theme.dart';
+import '../../../../shared/widgets/cf_widgets.dart';
 import '../../../../shared/widgets/pro_gate.dart';
-
-const _purple = Color(AppColors.authPurple);
 
 // ─────────────────────────────────────────────
 //  Food Item Model
@@ -37,6 +35,8 @@ class FoodItem {
     required this.source,
   });
 
+  factory FoodItem.fromNutritionFood(NutritionFood n) => _fromNutritionFood(n);
+
   final String id;
   final String name;
   final int caloriesPer100g;
@@ -52,8 +52,6 @@ class FoodItem {
   final String category;
   final String servingLabel;
   final String source;
-
-  factory FoodItem.fromNutritionFood(NutritionFood n) => _fromNutritionFood(n);
 }
 
 /// Curated everyday foods so the search sheet is immediately useful before typing.
@@ -282,7 +280,7 @@ FoodItem _fromNutritionFood(NutritionFood n) {
       : (prot * 2.5 + 20).round().clamp(20, 240);
   final iron = n.ironMg > 0
       ? n.ironMg.round()
-      : ((prot * 0.12 + carb * 0.04).round()).clamp(1, 6);
+      : (prot * 0.12 + carb * 0.04).round().clamp(1, 6);
   final vitC = n.vitaminCMg > 0
       ? n.vitaminCMg.round()
       : (carb > 20 ? 3 : 1);
@@ -341,17 +339,6 @@ class _MealEntryBottomSheetState extends State<MealEntryBottomSheet> {
   final categories = ['All', 'Breakfast', 'Lunch', 'Dinner', 'Snack'];
   NutritionApiDataSource get _api => sl<NutritionApiDataSource>();
 
-  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
-  Color get _surface => _isDark ? AppDarkColors.surface : Colors.white;
-  Color get _surfaceAlt =>
-      _isDark ? AppDarkColors.surfaceAlt : const Color(0xFFF6F5FA);
-  Color get _textPrimary =>
-      _isDark ? AppDarkColors.textPrimary : const Color(0xFF181826);
-  Color get _textSecondary =>
-      _isDark ? AppDarkColors.textSecondary : const Color(0xFF6B687A);
-  Color get _border =>
-      _isDark ? AppDarkColors.border : const Color(0xFFE6E3F0);
-
   @override
   void initState() {
     super.initState();
@@ -360,7 +347,9 @@ class _MealEntryBottomSheetState extends State<MealEntryBottomSheet> {
   }
 
   List<FoodItem> _defaultFoodsForCategory(String category) {
-    if (category == 'All') return kPopularFoods;
+    if (category == 'All') {
+      return kPopularFoods;
+    }
     return kPopularFoods
         .where((f) => f.category.toLowerCase() == category.toLowerCase())
         .toList();
@@ -392,10 +381,12 @@ class _MealEntryBottomSheetState extends State<MealEntryBottomSheet> {
       List<NutritionFood> results;
       try {
         results = await _api.searchFoods(trimmed);
-      } catch (_) {
+      } on Object catch (_) {
         results = const [];
       }
-      if (!mounted || requestId != _searchRequestId) return;
+      if (!mounted || requestId != _searchRequestId) {
+        return;
+      }
       final mapped = results.map(_fromNutritionFood).toList();
       setState(() {
         _isSearching = false;
@@ -419,7 +410,7 @@ class _MealEntryBottomSheetState extends State<MealEntryBottomSheet> {
   }
 
   Future<void> _openFoodDetail(FoodItem food) async {
-    HapticFeedback.selectionClick();
+    unawaited(HapticFeedback.selectionClick());
     final initialMealType = selectedCategory == 'All'
         ? (food.category == 'All' ? 'breakfast' : food.category.toLowerCase())
         : selectedCategory.toLowerCase();
@@ -436,7 +427,9 @@ class _MealEntryBottomSheetState extends State<MealEntryBottomSheet> {
       ),
     );
 
-    if (!mounted) return;
+    if (!mounted) {
+      return;
+    }
     if (didAdd == true) {
       Navigator.pop(context);
     }
@@ -444,6 +437,7 @@ class _MealEntryBottomSheetState extends State<MealEntryBottomSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.cf;
     final screenHeight = MediaQuery.of(context).size.height;
     final isQueryActive = _searchController.text.trim().length >= 2;
 
@@ -455,69 +449,42 @@ class _MealEntryBottomSheetState extends State<MealEntryBottomSheet> {
       child: Container(
         height: screenHeight * 0.94,
         decoration: BoxDecoration(
-          color: _surface,
+          color: c.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        padding: const EdgeInsets.fromLTRB(CF.pagePad, 4, CF.pagePad, 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Drag Handle
-            Center(
-              child: Container(
-                width: 42,
-                height: 4.5,
-                margin: const EdgeInsets.only(bottom: 14),
-                decoration: BoxDecoration(
-                  color: _isDark
-                      ? AppDarkColors.border
-                      : const Color(0xFFDAD5E8),
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-            ),
+            const CFSheetHandle(),
 
             // Header
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    'Log a Meal',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      color: _textPrimary,
-                      letterSpacing: -0.4,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      CFLabel('QUICK LOG', color: c.accentText),
+                      const SizedBox(height: 2),
+                      Text(
+                        'LOG A MEAL',
+                        style: CFType.display(28, color: c.text),
+                      ),
+                    ],
                   ),
                 ),
-                GestureDetector(
+                CFIconButton(
+                  icon: Icons.close_rounded,
+                  size: 40,
                   onTap: () => Navigator.pop(context),
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: _surfaceAlt,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.close_rounded,
-                      size: 20,
-                      color: _textSecondary,
-                    ),
-                  ),
                 ),
               ],
             ),
             const SizedBox(height: 6),
             Text(
-              'Search any food item, inspect micronutrients, and adjust portion size.',
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w500,
-                color: _textSecondary,
-                height: 1.4,
-              ),
+              'Search any food item, inspect macros & micronutrients, and adjust portion size.',
+              style: CFType.body(13, color: c.textMuted),
             ),
             const SizedBox(height: 16),
 
@@ -526,36 +493,29 @@ class _MealEntryBottomSheetState extends State<MealEntryBottomSheet> {
               controller: _searchController,
               onChanged: _filterFoods,
               textInputAction: TextInputAction.search,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: _textPrimary,
-              ),
+              style: CFType.title(15, color: c.text, weight: FontWeight.w600),
               decoration: InputDecoration(
                 filled: true,
-                fillColor: _surfaceAlt,
+                fillColor: c.surfaceAlt,
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: _border),
+                  borderRadius: BorderRadius.circular(CF.rTile),
+                  borderSide: BorderSide(color: c.border),
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: _border),
+                  borderRadius: BorderRadius.circular(CF.rTile),
+                  borderSide: BorderSide(color: c.border),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: _purple, width: 1.8),
+                  borderRadius: BorderRadius.circular(CF.rTile),
+                  borderSide: const BorderSide(color: CF.volt, width: 1.8),
                 ),
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                 hintText: 'Search foods (e.g. chicken, oats, taftan, roti)',
-                hintStyle: TextStyle(
-                  fontSize: 14,
-                  color: _textSecondary.withValues(alpha: 0.7),
-                ),
+                hintStyle: CFType.body(14, color: c.textFaint),
                 prefixIcon: Icon(
                   Icons.search_rounded,
-                  color: _textSecondary,
+                  color: c.textMuted,
                   size: 22,
                 ),
                 suffixIcon: _searchController.text.isNotEmpty
@@ -563,7 +523,7 @@ class _MealEntryBottomSheetState extends State<MealEntryBottomSheet> {
                         icon: Icon(
                           Icons.cancel_rounded,
                           size: 18,
-                          color: _textSecondary,
+                          color: c.textMuted,
                         ),
                         onPressed: () {
                           _searchController.clear();
@@ -577,7 +537,7 @@ class _MealEntryBottomSheetState extends State<MealEntryBottomSheet> {
 
             // Meal Category Filter Chips
             SizedBox(
-              height: 42,
+              height: 40,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 physics: const BouncingScrollPhysics(),
@@ -585,9 +545,9 @@ class _MealEntryBottomSheetState extends State<MealEntryBottomSheet> {
                 separatorBuilder: (_, __) => const SizedBox(width: 8),
                 itemBuilder: (context, index) {
                   final category = categories[index];
-                  return _FoodCategoryChip(
+                  return CFChip(
                     label: category,
-                    isSelected: selectedCategory == category,
+                    selected: selectedCategory == category,
                     onTap: () => _selectCategory(category),
                   );
                 },
@@ -599,26 +559,20 @@ class _MealEntryBottomSheetState extends State<MealEntryBottomSheet> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
+                CFLabel(
                   isQueryActive
                       ? 'SEARCH RESULTS'
                       : (selectedCategory == 'All'
                           ? 'POPULAR FOODS'
                           : '${selectedCategory.toUpperCase()} SUGGESTIONS'),
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: _textSecondary,
-                    letterSpacing: 0.6,
-                  ),
                 ),
                 if (!_isSearching && filteredFoods.isNotEmpty)
                   Text(
                     '${filteredFoods.length} items',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: _textSecondary,
+                    style: CFType.body(
+                      12,
+                      color: c.textMuted,
+                      weight: FontWeight.w600,
                     ),
                   ),
               ],
@@ -629,7 +583,7 @@ class _MealEntryBottomSheetState extends State<MealEntryBottomSheet> {
             Expanded(
               child: _isSearching
                   ? const Center(
-                      child: CircularProgressIndicator(color: _purple),
+                      child: CircularProgressIndicator(color: CF.volt),
                     )
                   : filteredFoods.isNotEmpty
                       ? ListView.builder(
@@ -637,35 +591,30 @@ class _MealEntryBottomSheetState extends State<MealEntryBottomSheet> {
                           itemCount: filteredFoods.length,
                           itemBuilder: (context, index) {
                             final food = filteredFoods[index];
-                            return GestureDetector(
-                              onTap: () => _openFoodDetail(food),
-                              child: Container(
-                                margin: const EdgeInsets.only(bottom: 10),
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: CFCard(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 14,
+                                  horizontal: 14,
+                                  vertical: 12,
                                 ),
-                                decoration: BoxDecoration(
-                                  color: _surface,
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(color: _border),
-                                ),
+                                onTap: () => _openFoodDetail(food),
                                 child: Row(
                                   children: [
                                     Container(
-                                      width: 44,
-                                      height: 44,
+                                      width: 42,
+                                      height: 42,
                                       decoration: BoxDecoration(
-                                        color: _surfaceAlt,
+                                        color: c.surfaceAlt,
                                         borderRadius: BorderRadius.circular(12),
                                       ),
-                                      child: const Icon(
+                                      child: Icon(
                                         Icons.restaurant_rounded,
-                                        color: _purple,
+                                        color: c.accentText,
                                         size: 20,
                                       ),
                                     ),
-                                    const SizedBox(width: 14),
+                                    const SizedBox(width: 12),
                                     Expanded(
                                       child: Column(
                                         crossAxisAlignment:
@@ -675,43 +624,65 @@ class _MealEntryBottomSheetState extends State<MealEntryBottomSheet> {
                                             food.name,
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 15.5,
-                                              fontWeight: FontWeight.w700,
-                                              color: _textPrimary,
+                                            style: CFType.title(
+                                              15,
+                                              color: c.text,
                                             ),
                                           ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            '${food.caloriesPer100g} kcal · ${food.servingLabel}  |  P ${food.proteinPer100g}g · C ${food.carbsPer100g}g · F ${food.fatPer100g}g',
-                                            style: TextStyle(
-                                              fontSize: 12.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: _textSecondary,
-                                            ),
+                                          const SizedBox(height: 5),
+                                          Wrap(
+                                            spacing: 6,
+                                            runSpacing: 4,
+                                            children: [
+                                              _foodMacroDot(
+                                                'P',
+                                                '${food.proteinPer100g}g',
+                                                CF.protein,
+                                                c,
+                                              ),
+                                              _foodMacroDot(
+                                                'C',
+                                                '${food.carbsPer100g}g',
+                                                CF.carbs,
+                                                c,
+                                              ),
+                                              _foodMacroDot(
+                                                'F',
+                                                '${food.fatPer100g}g',
+                                                CF.fat,
+                                                c,
+                                              ),
+                                            ],
                                           ),
                                         ],
                                       ),
                                     ),
                                     const SizedBox(width: 10),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 8,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: _surfaceAlt,
-                                        borderRadius: BorderRadius.circular(10),
-                                        border: Border.all(color: _border),
-                                      ),
-                                      child: const Text(
-                                        'View',
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                          color: _purple,
+                                    Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.end,
+                                      children: [
+                                        Text(
+                                          '${food.caloriesPer100g}',
+                                          style: CFType.number(
+                                            24,
+                                            color: c.text,
+                                          ),
                                         ),
-                                      ),
+                                        Text(
+                                          food.servingLabel.toUpperCase(),
+                                          style: CFType.label(
+                                            color: c.textFaint,
+                                            size: 9,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Icon(
+                                      Icons.chevron_right_rounded,
+                                      size: 20,
+                                      color: c.textFaint,
                                     ),
                                   ],
                                 ),
@@ -719,37 +690,12 @@ class _MealEntryBottomSheetState extends State<MealEntryBottomSheet> {
                             );
                           },
                         )
-                      : Center(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 24),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.search_off_rounded,
-                                  size: 44,
-                                  color: _textSecondary.withValues(alpha: 0.5),
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  'No matching food items found',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                    color: _textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  'Try searching with a simpler food name (e.g. chicken, rice, roti, egg).',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    color: _textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
+                      : const Center(
+                          child: CFEmptyState(
+                            icon: Icons.search_off_rounded,
+                            title: 'No matching foods',
+                            message:
+                                'Try searching with a simpler food name (e.g. chicken, rice, roti, egg).',
                           ),
                         ),
             ),
@@ -758,6 +704,35 @@ class _MealEntryBottomSheetState extends State<MealEntryBottomSheet> {
       ),
     );
   }
+
+  Widget _foodMacroDot(
+    String label,
+    String value,
+    Color color,
+    CFPalette c,
+  ) =>
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: c.surfaceAlt,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 5,
+              height: 5,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 4),
+            Text(
+              '$label $value',
+              style: CFType.body(11, color: c.textMuted, weight: FontWeight.w600),
+            ),
+          ],
+        ),
+      );
 }
 
 // ─────────────────────────────────────────────
@@ -793,17 +768,6 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
   late double _quantity;
   late final TextEditingController _quantityController;
   late String selectedMealType;
-
-  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
-  Color get _surface => _isDark ? AppDarkColors.surface : Colors.white;
-  Color get _surfaceAlt =>
-      _isDark ? AppDarkColors.surfaceAlt : const Color(0xFFF6F5FA);
-  Color get _textPrimary =>
-      _isDark ? AppDarkColors.textPrimary : const Color(0xFF181826);
-  Color get _textSecondary =>
-      _isDark ? AppDarkColors.textSecondary : const Color(0xFF6B687A);
-  Color get _border =>
-      _isDark ? AppDarkColors.border : const Color(0xFFE6E3F0);
 
   @override
   void initState() {
@@ -865,19 +829,25 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
   }
 
   void _switchUnit(FoodServingUnit newUnit) {
-    if (newUnit.id == _selectedUnit.id) return;
+    if (newUnit.id == _selectedUnit.id) {
+      return;
+    }
     HapticFeedback.lightImpact();
 
     // Preserve equivalent weight/volume
     final currentTotalGrams = totalGrams;
-    double newQty = currentTotalGrams / newUnit.gramsPerUnit;
+    var newQty = currentTotalGrams / newUnit.gramsPerUnit;
 
     if (newUnit.id != 'g' && newUnit.id != 'ml') {
       newQty = (newQty * 2).round() / 2.0; // round to nearest 0.5
-      if (newQty <= 0) newQty = newUnit.defaultAmount;
+      if (newQty <= 0) {
+        newQty = newUnit.defaultAmount;
+      }
     } else {
       newQty = newQty.roundToDouble();
-      if (newQty <= 0) newQty = 100.0;
+      if (newQty <= 0) {
+        newQty = 100.0;
+      }
     }
 
     setState(() {
@@ -905,6 +875,7 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.cf;
     final screenHeight = MediaQuery.of(context).size.height;
 
     return AnimatedPadding(
@@ -915,57 +886,38 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
       child: Container(
         height: screenHeight * 0.94,
         decoration: BoxDecoration(
-          color: _surface,
+          color: c.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        padding: const EdgeInsets.fromLTRB(CF.pagePad, 4, CF.pagePad, 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Drag Handle
-            Center(
-              child: Container(
-                width: 42,
-                height: 4.5,
-                margin: const EdgeInsets.only(bottom: 14),
-                decoration: BoxDecoration(
-                  color: _isDark
-                      ? AppDarkColors.border
-                      : const Color(0xFFDAD5E8),
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-            ),
+            const CFSheetHandle(),
 
             // Top Bar
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    'Nutrition Details',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      color: _textPrimary,
-                      letterSpacing: -0.4,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      CFLabel('NUTRITION DETAILS', color: c.accentText),
+                      const SizedBox(height: 2),
+                      Text(
+                        widget.food.name.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: CFType.display(26, color: c.text),
+                      ),
+                    ],
                   ),
                 ),
-                GestureDetector(
+                const SizedBox(width: 10),
+                CFIconButton(
+                  icon: Icons.close_rounded,
+                  size: 40,
                   onTap: () => Navigator.pop(context),
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: _surfaceAlt,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.close_rounded,
-                      size: 20,
-                      color: _textSecondary,
-                    ),
-                  ),
                 ),
               ],
             ),
@@ -978,56 +930,27 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Food Title & Description
-                    Text(
-                      widget.food.name,
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: _textPrimary,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
                     Text(
                       'Adjust the portion size and meal category below to log accurate macro & micronutrients.',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: _textSecondary,
-                        height: 1.45,
-                      ),
+                      style: CFType.body(13.5, color: c.textMuted),
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 16),
 
-                    // ─── Unified Professional Calorie & Macro Card ───
-                    Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: _surfaceAlt,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: _border),
-                      ),
+                    // ─── Calorie & Macro Hero Card ───
+                    CFCard(
+                      color: c.surfaceAlt,
+                      padding: const EdgeInsets.all(18),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      'TOTAL ENERGY',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        color: _textSecondary,
-                                        letterSpacing: 0.8,
-                                      ),
-                                    ),
+                                    const CFLabel('TOTAL ENERGY'),
                                     const SizedBox(height: 6),
                                     FittedBox(
                                       fit: BoxFit.scaleDown,
@@ -1039,21 +962,17 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                                         children: [
                                           Text(
                                             '$calories',
-                                            style: TextStyle(
-                                              fontSize: 38,
-                                              fontWeight: FontWeight.w900,
-                                              color: _textPrimary,
-                                              height: 1.0,
-                                              letterSpacing: -1,
+                                            style: CFType.number(
+                                              48,
+                                              color: c.text,
                                             ),
                                           ),
                                           const SizedBox(width: 6),
                                           Text(
-                                            'kcal',
-                                            style: TextStyle(
-                                              fontSize: 18,
-                                              fontWeight: FontWeight.w700,
-                                              color: _textSecondary,
+                                            'KCAL',
+                                            style: CFType.label(
+                                              color: c.textMuted,
+                                              size: 13,
                                             ),
                                           ),
                                         ],
@@ -1066,83 +985,57 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                               Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  SizedBox(
-                                    width: 68,
-                                    height: 68,
-                                    child: Stack(
-                                      alignment: Alignment.center,
-                                      children: [
-                                        CircularProgressIndicator(
-                                          value:
-                                              (calories / 650).clamp(0.0, 1.0),
-                                          strokeWidth: 6,
-                                          strokeCap: StrokeCap.round,
-                                          color: _purple,
-                                          backgroundColor:
-                                              _purple.withValues(alpha: 0.14),
-                                        ),
-                                        Text(
-                                          '${((calories / 650) * 100).clamp(0, 100).round()}%',
-                                          style: TextStyle(
-                                            fontSize: 15.5,
-                                            fontWeight: FontWeight.w800,
-                                            color: _textPrimary,
-                                          ),
-                                        ),
-                                      ],
+                                  CFRing(
+                                    value: (calories / 650).clamp(0.0, 1.0),
+                                    size: 68,
+                                    stroke: 6,
+                                    child: Text(
+                                      '${((calories / 650) * 100).clamp(0, 100).round()}%',
+                                      style: CFType.number(20, color: c.text),
                                     ),
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
                                     'of 650 kcal meal',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: _textSecondary,
+                                    style: CFType.body(
+                                      11,
+                                      color: c.textMuted,
+                                      weight: FontWeight.w600,
                                     ),
                                   ),
                                 ],
                               ),
                             ],
                           ),
-                          const SizedBox(height: 18),
+                          const SizedBox(height: 16),
 
-                          // 3 Unified Single-Color Macro Cards
+                          // 3 Colour-Coded Macro Cards
                           Row(
                             children: [
                               Expanded(
                                 child: _UnifiedMacroBox(
-                                  label: 'Protein',
+                                  label: 'PROTEIN',
                                   value: '${protein}g',
                                   subValue: '${(protein * 4).round()} kcal',
-                                  surface: _surface,
-                                  border: _border,
-                                  textPrimary: _textPrimary,
-                                  textSecondary: _textSecondary,
+                                  accent: CF.protein,
                                 ),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: _UnifiedMacroBox(
-                                  label: 'Carbs',
+                                  label: 'CARBS',
                                   value: '${carbs}g',
                                   subValue: '${(carbs * 4).round()} kcal',
-                                  surface: _surface,
-                                  border: _border,
-                                  textPrimary: _textPrimary,
-                                  textSecondary: _textSecondary,
+                                  accent: CF.carbs,
                                 ),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: _UnifiedMacroBox(
-                                  label: 'Fat',
+                                  label: 'FAT',
                                   value: '${fat}g',
                                   subValue: '${(fat * 9).round()} kcal',
-                                  surface: _surface,
-                                  border: _border,
-                                  textPrimary: _textPrimary,
-                                  textSecondary: _textSecondary,
+                                  accent: CF.fat,
                                 ),
                               ),
                             ],
@@ -1157,26 +1050,22 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Serving Size / Amount',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: _textPrimary,
-                          ),
+                          'SERVING SIZE',
+                          style: CFType.display(20, color: c.text),
                         ),
                         Text(
                           'Base: ${widget.food.servingLabel}',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            color: _textSecondary,
+                          style: CFType.body(
+                            12.5,
+                            color: c.textMuted,
+                            weight: FontWeight.w600,
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 10),
 
-                    // Unit Selector Pills (e.g. 🥚 Egg (50g) | ⚖️ Grams)
+                    // Unit Selector Chips
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       physics: const BouncingScrollPhysics(),
@@ -1185,43 +1074,10 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                           final isSelected = unit.id == _selectedUnit.id;
                           return Padding(
                             padding: const EdgeInsets.only(right: 8),
-                            child: GestureDetector(
+                            child: CFChip(
+                              label: '${unit.icon} ${unit.chipTitle}',
+                              selected: isSelected,
                               onTap: () => _switchUnit(unit),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 180),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 8,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isSelected ? _purple : _surfaceAlt,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: isSelected ? _purple : _border,
-                                    width: isSelected ? 1.5 : 1.0,
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      unit.icon,
-                                      style: const TextStyle(fontSize: 15),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      unit.chipTitle,
-                                      style: TextStyle(
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: isSelected
-                                            ? Colors.white
-                                            : _textPrimary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
                             ),
                           );
                         }).toList(),
@@ -1233,32 +1089,30 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
-                        vertical: 9,
+                        vertical: 10,
                       ),
                       decoration: BoxDecoration(
-                        color: _purple.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: _purple.withValues(alpha: 0.18),
-                        ),
+                        color: c.surfaceAlt,
+                        borderRadius: BorderRadius.circular(CF.rTile),
+                        border: Border.all(color: c.border),
                       ),
                       child: Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.tune_rounded,
                             size: 16,
-                            color: _purple,
+                            color: c.accentText,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               _selectedUnit.id != 'g' && _selectedUnit.id != 'ml'
-                                  ? '${_selectedUnit.formatAmount(_quantity)} ${_selectedUnit.getUnitLabel(_quantity)} ≈ ${totalGrams.round()}${_selectedUnit.isLiquid ? 'ml' : 'g'} • $calories kcal'
-                                  : '${totalGrams.round()}g total • $calories kcal',
-                              style: const TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                                color: _purple,
+                                  ? '${_selectedUnit.formatAmount(_quantity)} ${_selectedUnit.getUnitLabel(_quantity)} ≈ ${totalGrams.round()}${_selectedUnit.isLiquid ? 'ml' : 'g'} · $calories kcal'
+                                  : '${totalGrams.round()}g total · $calories kcal',
+                              style: CFType.title(
+                                13,
+                                color: c.text,
+                                weight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -1279,9 +1133,6 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                                 ? -10
                                 : -1,
                           ),
-                          surfaceAlt: _surfaceAlt,
-                          border: _border,
-                          textPrimary: _textPrimary,
                         ),
                         const SizedBox(width: 8),
                         _StepButton(
@@ -1293,9 +1144,6 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                                 ? -1
                                 : -0.5,
                           ),
-                          surfaceAlt: _surfaceAlt,
-                          border: _border,
-                          textPrimary: _textPrimary,
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -1303,9 +1151,9 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                             height: 48,
                             padding: const EdgeInsets.symmetric(horizontal: 10),
                             decoration: BoxDecoration(
-                              color: _surface,
+                              color: c.surfaceAlt,
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: _purple, width: 1.8),
+                              border: Border.all(color: CF.volt, width: 1.6),
                             ),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -1318,11 +1166,7 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                                       decimal: true,
                                     ),
                                     textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w800,
-                                      color: _textPrimary,
-                                    ),
+                                    style: CFType.number(24, color: c.text),
                                     decoration: AppTheme.borderlessDecoration(
                                       isDense: true,
                                       contentPadding:
@@ -1343,10 +1187,9 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                                 const SizedBox(width: 4),
                                 Text(
                                   _selectedUnit.getUnitLabel(_quantity),
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w800,
-                                    color: _purple,
+                                  style: CFType.label(
+                                    color: c.accentText,
+                                    size: 12,
                                   ),
                                 ),
                               ],
@@ -1363,9 +1206,6 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                                 ? 1
                                 : 0.5,
                           ),
-                          surfaceAlt: _surfaceAlt,
-                          border: _border,
-                          textPrimary: _textPrimary,
                         ),
                         const SizedBox(width: 8),
                         _StepButton(
@@ -1377,9 +1217,6 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                                 ? 10
                                 : 1,
                           ),
-                          surfaceAlt: _surfaceAlt,
-                          border: _border,
-                          textPrimary: _textPrimary,
                         ),
                       ],
                     ),
@@ -1391,95 +1228,80 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                       runSpacing: 8,
                       children: _selectedUnit.presets.map((preset) {
                         final isSelected = (_quantity - preset).abs() < 0.05;
-                        final label = _selectedUnit.id == 'g' || _selectedUnit.id == 'ml'
-                            ? '${preset.round()}${_selectedUnit.id}'
-                            : '${_selectedUnit.formatAmount(preset)} ${_selectedUnit.getUnitLabel(preset)}';
+                        final label =
+                            _selectedUnit.id == 'g' || _selectedUnit.id == 'ml'
+                                ? '${preset.round()}${_selectedUnit.id}'
+                                : '${_selectedUnit.formatAmount(preset)} ${_selectedUnit.getUnitLabel(preset)}';
 
-                        return GestureDetector(
+                        return CFChip(
+                          label: label,
+                          selected: isSelected,
                           onTap: () => _setQuantity(preset),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 150),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 13,
-                              vertical: 7,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isSelected ? _purple : _surfaceAlt,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: isSelected ? _purple : _border,
-                              ),
-                            ),
-                            child: Text(
-                              label,
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                                color: isSelected ? Colors.white : _textPrimary,
-                              ),
-                            ),
-                          ),
                         );
                       }).toList(),
                     ),
                     const SizedBox(height: 8),
 
                     // Interactive Smooth Slider
-                    Slider(
-                      value: _quantity.clamp(
-                        _selectedUnit.presets.first,
-                        _selectedUnit.presets.last,
+                    SliderTheme(
+                      data: SliderTheme.of(context).copyWith(
+                        activeTrackColor: CF.volt,
+                        inactiveTrackColor: c.track,
+                        thumbColor: CF.volt,
+                        overlayColor: CF.volt.withValues(alpha: 0.18),
                       ),
-                      min: _selectedUnit.presets.first,
-                      max: _selectedUnit.presets.last,
-                      divisions: _selectedUnit.id == 'g' || _selectedUnit.id == 'ml'
-                          ? null
-                          : ((_selectedUnit.presets.last - _selectedUnit.presets.first) /
-                                  _selectedUnit.step)
-                              .round(),
-                      label:
-                          '${_selectedUnit.formatAmount(_quantity)} ${_selectedUnit.getUnitLabel(_quantity)}',
-                      activeColor: _purple,
-                      inactiveColor: _purple.withValues(alpha: 0.16),
-                      onChanged: _setQuantity,
+                      child: Slider(
+                        value: _quantity.clamp(
+                          _selectedUnit.presets.first,
+                          _selectedUnit.presets.last,
+                        ),
+                        min: _selectedUnit.presets.first,
+                        max: _selectedUnit.presets.last,
+                        divisions: _selectedUnit.id == 'g' ||
+                                _selectedUnit.id == 'ml'
+                            ? null
+                            : ((_selectedUnit.presets.last -
+                                        _selectedUnit.presets.first) /
+                                    _selectedUnit.step)
+                                .round(),
+                        label:
+                            '${_selectedUnit.formatAmount(_quantity)} ${_selectedUnit.getUnitLabel(_quantity)}',
+                        onChanged: _setQuantity,
+                      ),
                     ),
                     const SizedBox(height: 12),
 
                     // ─── Meal Category Selector ───
                     Text(
-                      'Meal Type',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: _textPrimary,
-                      ),
+                      'MEAL TYPE',
+                      style: CFType.display(20, color: c.text),
                     ),
                     const SizedBox(height: 10),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        _FoodCategoryChip(
+                        CFChip(
                           label: 'Breakfast',
-                          isSelected: selectedMealType == 'breakfast',
+                          selected: selectedMealType == 'breakfast',
                           onTap: () =>
                               setState(() => selectedMealType = 'breakfast'),
                         ),
-                        _FoodCategoryChip(
+                        CFChip(
                           label: 'Lunch',
-                          isSelected: selectedMealType == 'lunch',
+                          selected: selectedMealType == 'lunch',
                           onTap: () =>
                               setState(() => selectedMealType = 'lunch'),
                         ),
-                        _FoodCategoryChip(
+                        CFChip(
                           label: 'Dinner',
-                          isSelected: selectedMealType == 'dinner',
+                          selected: selectedMealType == 'dinner',
                           onTap: () =>
                               setState(() => selectedMealType = 'dinner'),
                         ),
-                        _FoodCategoryChip(
+                        CFChip(
                           label: 'Snack',
-                          isSelected: selectedMealType == 'snack',
+                          selected: selectedMealType == 'snack',
                           onTap: () =>
                               setState(() => selectedMealType = 'snack'),
                         ),
@@ -1487,29 +1309,25 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                     ),
                     const SizedBox(height: 24),
 
-                    // ─── Unified Professional Micronutrients Section ───
+                    // ─── Micronutrients Section ───
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Expanded(
                           child: Text(
-                            'Micronutrients & Minerals',
+                            'MICRONUTRIENTS',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
-                              color: _textPrimary,
-                            ),
+                            style: CFType.display(20, color: c.text),
                           ),
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          'Per ${totalGrams.round()}${_selectedUnit.isLiquid ? 'ml' : 'g'} serving',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: _textSecondary,
+                          'Per ${totalGrams.round()}${_selectedUnit.isLiquid ? 'ml' : 'g'}',
+                          style: CFType.body(
+                            12.5,
+                            color: c.textMuted,
+                            weight: FontWeight.w600,
                           ),
                         ),
                       ],
@@ -1519,53 +1337,49 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                       title: 'Micronutrients are a Pro feature',
                       subtitle:
                           'Fiber, sodium, potassium, calcium, iron & vitamin C for every food.',
-                      child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: _surfaceAlt,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: _border),
+                      child: CFCard(
+                        color: c.surfaceAlt,
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          children: [
+                            _MicronutrientRow(
+                              label: 'Dietary Fiber',
+                              value: '$fiber g',
+                              dvRatio: (fiber / 28.0).clamp(0.0, 1.0),
+                            ),
+                            Divider(height: 20, color: c.border),
+                            _MicronutrientRow(
+                              label: 'Potassium (K)',
+                              value: '$potassium mg',
+                              dvRatio: (potassium / 3400.0).clamp(0.0, 1.0),
+                            ),
+                            Divider(height: 20, color: c.border),
+                            _MicronutrientRow(
+                              label: 'Sodium (Na)',
+                              value: '$sodium mg',
+                              dvRatio: (sodium / 2300.0).clamp(0.0, 1.0),
+                            ),
+                            Divider(height: 20, color: c.border),
+                            _MicronutrientRow(
+                              label: 'Calcium (Ca)',
+                              value: '$calcium mg',
+                              dvRatio: (calcium / 1000.0).clamp(0.0, 1.0),
+                            ),
+                            Divider(height: 20, color: c.border),
+                            _MicronutrientRow(
+                              label: 'Iron (Fe)',
+                              value: '$iron mg',
+                              dvRatio: (iron / 18.0).clamp(0.0, 1.0),
+                            ),
+                            Divider(height: 20, color: c.border),
+                            _MicronutrientRow(
+                              label: 'Vitamin C',
+                              value: '$vitaminC mg',
+                              dvRatio: (vitaminC / 90.0).clamp(0.0, 1.0),
+                            ),
+                          ],
+                        ),
                       ),
-                      child: Column(
-                        children: [
-                          _MicronutrientRow(
-                            label: 'Dietary Fiber',
-                            value: '$fiber g',
-                            dvRatio: (fiber / 28.0).clamp(0.0, 1.0),
-                          ),
-                          Divider(height: 20, color: _border),
-                          _MicronutrientRow(
-                            label: 'Potassium (K)',
-                            value: '$potassium mg',
-                            dvRatio: (potassium / 3400.0).clamp(0.0, 1.0),
-                          ),
-                          Divider(height: 20, color: _border),
-                          _MicronutrientRow(
-                            label: 'Sodium (Na)',
-                            value: '$sodium mg',
-                            dvRatio: (sodium / 2300.0).clamp(0.0, 1.0),
-                          ),
-                          Divider(height: 20, color: _border),
-                          _MicronutrientRow(
-                            label: 'Calcium (Ca)',
-                            value: '$calcium mg',
-                            dvRatio: (calcium / 1000.0).clamp(0.0, 1.0),
-                          ),
-                          Divider(height: 20, color: _border),
-                          _MicronutrientRow(
-                            label: 'Iron (Fe)',
-                            value: '$iron mg',
-                            dvRatio: (iron / 18.0).clamp(0.0, 1.0),
-                          ),
-                          Divider(height: 20, color: _border),
-                          _MicronutrientRow(
-                            label: 'Vitamin C',
-                            value: '$vitaminC mg',
-                            dvRatio: (vitaminC / 90.0).clamp(0.0, 1.0),
-                          ),
-                        ],
-                      ),
-                    ),
                     ),
                     const SizedBox(height: 16),
                   ],
@@ -1578,47 +1392,21 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton(
+                  child: CFButton(
+                    label: 'Back',
+                    variant: CFButtonVariant.outline,
+                    height: 54,
                     onPressed: () => Navigator.pop(context),
-                    style: OutlinedButton.styleFrom(
-                      side: BorderSide(color: _border, width: 1.4),
-                      padding: const EdgeInsets.symmetric(vertical: 15),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: Text(
-                      'Back',
-                      style: TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w700,
-                        color: _textPrimary,
-                      ),
-                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   flex: 2,
-                  child: ElevatedButton(
+                  child: CFButton(
+                    label: 'Log Meal',
+                    icon: Icons.check_rounded,
+                    height: 54,
                     onPressed: _handleLogMeal,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _purple,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(vertical: 15),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: const Text(
-                      'Log Meal',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
                   ),
                 ),
               ],
@@ -1635,141 +1423,91 @@ class _UnifiedMacroBox extends StatelessWidget {
     required this.label,
     required this.value,
     required this.subValue,
-    required this.surface,
-    required this.border,
-    required this.textPrimary,
-    required this.textSecondary,
+    required this.accent,
   });
 
   final String label;
   final String value;
   final String subValue;
-  final Color surface;
-  final Color border;
-  final Color textPrimary;
-  final Color textSecondary;
+  final Color accent;
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        decoration: BoxDecoration(
-          color: surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: border),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: textSecondary,
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
               ),
-            ),
-            const SizedBox(height: 6),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                value,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: textPrimary,
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: CFType.label(color: c.textMuted, size: 9.5),
                 ),
               ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: CFType.number(24, color: c.text),
             ),
-            const SizedBox(height: 2),
-            Text(
-              subValue,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: _purple,
-              ),
-            ),
-          ],
-        ),
-      );
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subValue,
+            style: CFType.body(11, color: accent, weight: FontWeight.w700),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _StepButton extends StatelessWidget {
   const _StepButton({
     required this.label,
     required this.onTap,
-    required this.surfaceAlt,
-    required this.border,
-    required this.textPrimary,
   });
 
   final String label;
-  final VoidCallback onTap;
-  final Color surfaceAlt;
-  final Color border;
-  final Color textPrimary;
-
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-          height: 48,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: surfaceAlt,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: border),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
-              color: textPrimary,
-            ),
-          ),
-        ),
-      );
-}
-
-class _FoodCategoryChip extends StatelessWidget {
-  const _FoodCategoryChip({
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool isSelected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final border = isDark ? AppDarkColors.border : const Color(0xFFE6E3F0);
-    final surfaceAlt =
-        isDark ? AppDarkColors.surfaceAlt : const Color(0xFFF6F5FA);
-    final textPrimary =
-        isDark ? AppDarkColors.textPrimary : const Color(0xFF181826);
-    return GestureDetector(
+    final c = context.cf;
+    return CFPressable(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+        height: 48,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: isSelected ? _purple : surfaceAlt,
+          color: c.surfaceAlt,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: isSelected ? _purple : border),
+          border: Border.all(color: c.border),
         ),
         child: Text(
           label,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w700,
-            color: isSelected ? Colors.white : textPrimary,
-          ),
+          style: CFType.title(14, color: c.text, weight: FontWeight.w800),
         ),
       ),
     );
@@ -1789,11 +1527,7 @@ class _MicronutrientRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textPrimary =
-        isDark ? AppDarkColors.textPrimary : const Color(0xFF181826);
-    final textSecondary =
-        isDark ? AppDarkColors.textSecondary : const Color(0xFF6B687A);
+    final c = context.cf;
     final percent = (dvRatio * 100).round();
 
     return Row(
@@ -1802,22 +1536,14 @@ class _MicronutrientRow extends StatelessWidget {
           flex: 5,
           child: Text(
             label,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: textPrimary,
-            ),
+            style: CFType.title(14, color: c.text, weight: FontWeight.w600),
           ),
         ),
         Expanded(
           flex: 3,
           child: Text(
             value,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: textPrimary,
-            ),
+            style: CFType.number(20, color: c.text),
           ),
         ),
         Expanded(
@@ -1825,15 +1551,7 @@ class _MicronutrientRow extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: dvRatio,
-                    minHeight: 6,
-                    backgroundColor: _purple.withValues(alpha: 0.14),
-                    valueColor: const AlwaysStoppedAnimation<Color>(_purple),
-                  ),
-                ),
+                child: CFBar(value: dvRatio, height: 6),
               ),
               const SizedBox(width: 8),
               SizedBox(
@@ -1841,10 +1559,10 @@ class _MicronutrientRow extends StatelessWidget {
                 child: Text(
                   '$percent%',
                   textAlign: TextAlign.end,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: textSecondary,
+                  style: CFType.body(
+                    12,
+                    color: c.textMuted,
+                    weight: FontWeight.w700,
                   ),
                 ),
               ),

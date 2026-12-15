@@ -12,19 +12,13 @@ import '../../../../core/config/routes.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/domain/entities/calendar_tracking.dart';
 import '../../../../core/services/home_data_refresh_notifier.dart';
+import '../../../../core/theme/cf_tokens.dart';
+import '../../../../shared/widgets/cf_widgets.dart';
 import '../../../coach/providers/daily_summary_provider.dart';
 import '../bloc/analytics_bloc.dart';
-import '../../../../shared/theme/app_theme.dart';
 
-// Brand Accent Colors
-const Color _kPrimary = Color(0xFF6366F1);
-const Color _kCyan = Color(0xFF06B6D4);
-const Color _kAmber = Color(0xFFF59E0B);
-const Color _kEmerald = Color(0xFF10B981);
-const Color _kRose = Color(0xFFEF4444);
-
-/// High-performance, professional health analytics screen with interactive charts,
-/// macro distribution, consistency heatmap, AI coach insights, and dark/light modes.
+/// High-performance, athletic health analytics screen with interactive charts,
+/// macro distribution, consistency tracker, AI coach insights, and dark/light modes.
 class AnalyticsScreen extends StatefulWidget {
   const AnalyticsScreen({super.key});
 
@@ -38,18 +32,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
   late final AnalyticsBloc _analyticsBloc;
   bool isWeekly = true;
   int? _selectedBarIndex;
-
-  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
-  Color get _bg => _isDark ? AppDarkColors.background : const Color(0xFFF8F9FE);
-  Color get _surface => _isDark ? AppDarkColors.surface : Colors.white;
-  Color get _surfaceAlt =>
-      _isDark ? AppDarkColors.surfaceAlt : const Color(0xFFF1F5F9);
-  Color get _textPrimary =>
-      _isDark ? AppDarkColors.textPrimary : const Color(0xFF0F172A);
-  Color get _textSecondary =>
-      _isDark ? AppDarkColors.textSecondary : const Color(0xFF64748B);
-  Color get _borderColor =>
-      _isDark ? AppDarkColors.border : const Color(0xFFE2E8F0);
 
   /// The active dates shown by the charts/stats:
   /// - Weekly  → 7 days (today back 6).
@@ -69,7 +51,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
   void initState() {
     super.initState();
     _mainController = AnimationController(
-      duration: const Duration(milliseconds: 900),
+      duration: const Duration(milliseconds: 800),
       vsync: this,
     )..forward();
     _analyticsBloc = sl<AnalyticsBloc>();
@@ -94,205 +76,181 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
   }
 
   @override
-  Widget build(BuildContext context) => BlocProvider.value(
-        value: _analyticsBloc,
-        child: BlocBuilder<AnalyticsBloc, AnalyticsState>(
-          builder: (context, state) {
-            final isLoaded = state is AnalyticsLoaded;
+  Widget build(BuildContext context) {
+    final c = context.cf;
 
-            if (!isLoaded) {
-              return Scaffold(
-                backgroundColor: _bg,
-                appBar: _buildAppBar(),
-                body: const Center(
-                  child: CircularProgressIndicator(color: _kPrimary),
-                ),
-              );
-            }
+    return BlocProvider.value(
+      value: _analyticsBloc,
+      child: BlocBuilder<AnalyticsBloc, AnalyticsState>(
+        builder: (context, state) {
+          final isLoaded = state is AnalyticsLoaded;
 
-            final calendarData = state.calendarData;
-
+          if (!isLoaded) {
             return Scaffold(
-              backgroundColor: _bg,
-              appBar: _buildAppBar(),
-              body: RefreshIndicator(
-                color: _kPrimary,
-                backgroundColor: _surface,
+              backgroundColor: c.bg,
+              body: SafeArea(
+                bottom: false,
+                child: Column(
+                  children: [
+                    _buildHeader(c),
+                    Expanded(
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          color: c.accentText,
+                          strokeWidth: 2.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          final calendarData = state.calendarData;
+
+          return Scaffold(
+            backgroundColor: c.bg,
+            body: SafeArea(
+              bottom: false,
+              child: RefreshIndicator(
+                color: CF.onVolt,
+                backgroundColor: CF.volt,
                 onRefresh: _loadData,
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(
                     parent: BouncingScrollPhysics(),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildTimeRangeBar(),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const SizedBox(height: 16),
-                            _buildKpiCards(calendarData),
-                            const SizedBox(height: 20),
-                            _buildCalorieActivityChart(calendarData),
-                            const SizedBox(height: 20),
-                            _buildMacroDistribution(),
-                            const SizedBox(height: 20),
-                            _buildConsistencyHeatmap(calendarData),
-                            const SizedBox(height: 20),
-                            _buildAICoachInsight(calendarData),
-                            const SizedBox(height: 20),
-                            _buildWeightTrackerShortcut(),
-                            const SizedBox(height: 140),
-                          ],
-                        ),
-                      ),
-                    ],
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: CF.pagePad),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildHeader(c, padded: false),
+                        const SizedBox(height: 12),
+                        _buildTimeRangeBar(c),
+                        const SizedBox(height: 20),
+                        _buildKpiCards(calendarData),
+                        const SizedBox(height: 16),
+                        _buildCalorieActivityChart(calendarData, c),
+                        const SizedBox(height: 16),
+                        _buildMacroDistribution(c),
+                        const SizedBox(height: 16),
+                        _buildConsistencyHeatmap(calendarData, c),
+                        const SizedBox(height: 16),
+                        _buildAICoachInsight(calendarData, c),
+                        const SizedBox(height: 16),
+                        _buildWeightTrackerShortcut(c),
+                        const SizedBox(height: 140),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            );
-          },
-        ),
-      );
+            ),
+          );
+        },
+      ),
+    );
+  }
 
-  PreferredSizeWidget _buildAppBar() => AppBar(
-        elevation: 0,
-        backgroundColor: _surface,
-        leadingWidth: 0,
-        leading: const SizedBox.shrink(),
-        titleSpacing: 16,
-        title: Row(
+  Widget _buildHeader(CFPalette c, {bool padded = true}) => Padding(
+        padding: padded
+            ? const EdgeInsets.fromLTRB(CF.pagePad, 12, CF.pagePad, 4)
+            : const EdgeInsets.only(top: 12, bottom: 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [_kPrimary, Color(0xFF4F46E5)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(10),
-                boxShadow: [
-                  BoxShadow(
-                    color: _kPrimary.withValues(alpha: 0.25),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CFLabel(
+                    isWeekly ? 'LAST 7 DAYS SUMMARY' : 'CURRENT MONTH OVERVIEW',
+                    color: c.accentText,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'STATS & TRENDS',
+                    style: CFType.display(34, color: c.text),
                   ),
                 ],
               ),
-              child: const Icon(Icons.bar_chart_rounded, color: Colors.white, size: 20),
             ),
-            const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Stats & Trends',
-                  style: TextStyle(
-                    color: _textPrimary,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                Text(
-                  isWeekly ? 'Last 7 Days Summary' : 'Current Month Overview',
-                  style: TextStyle(
-                    color: _textSecondary,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
+            CFIconButton(
+              icon: Icons.refresh_rounded,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                _loadData();
+              },
             ),
           ],
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Refresh Data',
-            icon: Icon(Icons.refresh_rounded, color: _textSecondary, size: 22),
-            onPressed: () {
-              HapticFeedback.selectionClick();
-              _loadData();
-            },
-          ),
-          const SizedBox(width: 8),
-        ],
       );
 
-  Widget _buildTimeRangeBar() => Container(
-        color: _surface,
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-        child: Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: _surfaceAlt,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: _borderColor),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: _rangeTab(
-                  label: 'Weekly (7 Days)',
-                  icon: Icons.calendar_view_week_rounded,
-                  isActive: isWeekly,
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    setState(() {
-                      isWeekly = true;
-                      _selectedBarIndex = null;
-                    });
-                    _loadData();
-                  },
-                ),
+  Widget _buildTimeRangeBar(CFPalette c) => Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(CF.rPill),
+          border: Border.all(color: c.border),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: _rangeTab(
+                c: c,
+                label: 'WEEKLY (7D)',
+                icon: Icons.calendar_view_week_rounded,
+                isActive: isWeekly,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() {
+                    isWeekly = true;
+                    _selectedBarIndex = null;
+                  });
+                  _loadData();
+                },
               ),
-              Expanded(
-                child: _rangeTab(
-                  label: 'This Month',
-                  icon: Icons.calendar_month_rounded,
-                  isActive: !isWeekly,
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    setState(() {
-                      isWeekly = false;
-                      _selectedBarIndex = null;
-                    });
-                    _loadData();
-                  },
-                ),
+            ),
+            Expanded(
+              child: _rangeTab(
+                c: c,
+                label: 'THIS MONTH',
+                icon: Icons.calendar_month_rounded,
+                isActive: !isWeekly,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() {
+                    isWeekly = false;
+                    _selectedBarIndex = null;
+                  });
+                  _loadData();
+                },
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       );
 
   Widget _rangeTab({
+    required CFPalette c,
     required String label,
     required IconData icon,
     required bool isActive,
     required VoidCallback onTap,
-  }) => GestureDetector(
+  }) =>
+      GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
-            color: isActive ? (_isDark ? const Color(0xFF283252) : Colors.white) : Colors.transparent,
-            borderRadius: BorderRadius.circular(9),
-            boxShadow: isActive
-                ? [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: _isDark ? 0.25 : 0.05),
-                      blurRadius: 4,
-                      offset: const Offset(0, 1),
-                    ),
-                  ]
-                : null,
+            color: isActive ? CF.volt : Colors.transparent,
+            borderRadius: BorderRadius.circular(CF.rPill),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -300,15 +258,15 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
               Icon(
                 icon,
                 size: 15,
-                color: isActive ? _kPrimary : _textSecondary,
+                color: isActive ? CF.onVolt : c.textMuted,
               ),
               const SizedBox(width: 6),
               Text(
                 label,
-                style: TextStyle(
-                  color: isActive ? (_isDark ? Colors.white : const Color(0xFF0F172A)) : _textSecondary,
-                  fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
-                  fontSize: 12.5,
+                style: CFType.label(
+                  color: isActive ? CF.onVolt : c.textMuted,
+                  size: 11.5,
+                  weight: FontWeight.w800,
                 ),
               ),
             ],
@@ -347,9 +305,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
           index: 0,
           icon: Icons.local_fire_department_rounded,
           value: '$avgCal',
-          suffix: ' kcal',
-          label: 'Avg Daily Intake',
-          color: _kPrimary,
+          suffix: 'kcal',
+          label: 'AVG INTAKE',
+          color: CF.burn,
         ),
         const SizedBox(width: 10),
         _KpiCard(
@@ -357,9 +315,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
           index: 1,
           icon: Icons.water_drop_rounded,
           value: avgWater,
-          suffix: ' L',
-          label: 'Avg Hydration',
-          color: _kCyan,
+          suffix: 'L',
+          label: 'HYDRATION',
+          color: CF.water,
         ),
         const SizedBox(width: 10),
         _KpiCard(
@@ -368,14 +326,17 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
           icon: Icons.verified_rounded,
           value: '$activityPercent',
           suffix: '%',
-          label: 'Goal Adherence',
-          color: _kAmber,
+          label: 'ADHERENCE',
+          color: CF.success,
         ),
       ],
     );
   }
 
-  Widget _buildCalorieActivityChart(CalendarTracking? calendarData) {
+  Widget _buildCalorieActivityChart(
+    CalendarTracking? calendarData,
+    CFPalette c,
+  ) {
     final days = _rangeDays.map((d) {
       final label = isWeekly ? DateFormat('E').format(d) : '${d.day}';
       final cal = calendarData?.caloriesOn(d) ?? 0;
@@ -386,27 +347,16 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
         ? calendarData.targetCalories.toDouble()
         : 2000.0;
 
-    final selectedDay = _selectedBarIndex != null && _selectedBarIndex! < days.length
-        ? days[_selectedBarIndex!]
-        : null;
+    final selectedDay =
+        _selectedBarIndex != null && _selectedBarIndex! < days.length
+            ? days[_selectedBarIndex!]
+            : null;
 
     final selectedDayDate = selectedDay?['date'] as DateTime?;
     final selectedDayValue = (selectedDay?['value'] as num?)?.toDouble();
 
-    return Container(
+    return CFCard(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: _surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _borderColor),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: _isDark ? 0.25 : 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -418,25 +368,29 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Calorie Intake Activity',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: _textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
+                    const CFLabel('CALORIE ACTIVITY'),
+                    const SizedBox(height: 4),
                     Text(
                       selectedDayDate != null && selectedDayValue != null
-                          ? '${DateFormat('EEEE, MMM d').format(selectedDayDate)}: ${selectedDayValue.round()} kcal'
-                          : 'Daily consumption vs target budget',
+                          ? '${selectedDayValue.round()} KCAL'
+                          : 'DAILY INTAKE',
+                      style: CFType.display(24, color: c.text),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      selectedDayDate != null && selectedDayValue != null
+                          ? DateFormat('EEEE, MMM d').format(selectedDayDate)
+                          : 'Tap any bar to inspect daily total',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: selectedDayDate != null ? _kPrimary : _textSecondary,
-                        fontWeight: selectedDayDate != null ? FontWeight.w600 : FontWeight.normal,
+                      style: CFType.body(
+                        12,
+                        color: selectedDayDate != null
+                            ? c.accentText
+                            : c.textMuted,
+                        weight: selectedDayDate != null
+                            ? FontWeight.w600
+                            : FontWeight.w500,
                       ),
                     ),
                   ],
@@ -444,23 +398,24 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
               ),
               const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: _kPrimary.withValues(alpha: _isDark ? 0.20 : 0.10),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: _kPrimary.withValues(alpha: 0.3)),
+                  color: c.surfaceAlt,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: c.border),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.flag_rounded, size: 12, color: _kPrimary),
-                    const SizedBox(width: 4),
+                    Icon(Icons.flag_rounded, size: 12, color: c.accentText),
+                    const SizedBox(width: 5),
                     Text(
-                      'Target: ${maxCal.toInt()} kcal',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: _kPrimary,
-                        fontWeight: FontWeight.bold,
+                      '${maxCal.toInt()} KCAL',
+                      style: CFType.label(
+                        size: 10,
+                        color: c.text,
+                        weight: FontWeight.w800,
                       ),
                     ),
                   ],
@@ -487,7 +442,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
     );
   }
 
-  Widget _buildMacroDistribution() => ListenableBuilder(
+  Widget _buildMacroDistribution(CFPalette c) => ListenableBuilder(
         listenable: dailySummaryProvider,
         builder: (context, _) {
           final summary = dailySummaryProvider.value;
@@ -506,20 +461,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
           final cPct = ((cCal / totalCal) * 100).round();
           final fPct = (100 - pPct - cPct).clamp(5, 90);
 
-          return Container(
+          return CFCard(
             padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: _surface,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: _borderColor),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: _isDark ? 0.25 : 0.04),
-                  blurRadius: 10,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -530,73 +473,75 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          const CFLabel('ENERGY RATIO'),
+                          const SizedBox(height: 4),
                           Text(
-                            'Macronutrient Distribution',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: _textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            'Caloric energy ratio from daily logs',
-                            style: TextStyle(fontSize: 12, color: _textSecondary),
+                            'MACRONUTRIENTS',
+                            style: CFType.display(22, color: c.text),
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(width: 8),
-                    const Icon(Icons.pie_chart_outline_rounded, color: _kPrimary, size: 20),
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: c.surfaceAlt,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        Icons.pie_chart_rounded,
+                        color: c.accentText,
+                        size: 18,
+                      ),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 18),
                 Row(
                   children: [
                     Expanded(
                       flex: 4,
                       child: SizedBox(
-                        height: 150,
+                        height: 146,
                         child: Stack(
                           alignment: Alignment.center,
                           children: [
                             PieChart(
-                              centerColor: _surface,
+                              centerColor: c.surface,
                               sections: [
                                 PieChartSectionData(
-                                  color: _kEmerald,
+                                  color: CF.protein,
                                   value: pPct.toDouble(),
                                   title: '$pPct%',
-                                  titleStyle: const TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
+                                  titleStyle: CFType.number(
+                                    11,
                                     color: Colors.white,
                                   ),
-                                  radius: 46,
+                                  radius: 50,
                                   titlePositionPercentageOffset: 0.62,
                                 ),
                                 PieChartSectionData(
-                                  color: _kAmber,
+                                  color: CF.carbs,
                                   value: cPct.toDouble(),
                                   title: '$cPct%',
-                                  titleStyle: const TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
+                                  titleStyle: CFType.number(
+                                    11,
+                                    color: CF.ink,
                                   ),
-                                  radius: 46,
+                                  radius: 50,
                                   titlePositionPercentageOffset: 0.62,
                                 ),
                                 PieChartSectionData(
-                                  color: _kRose,
+                                  color: CF.fat,
                                   value: fPct.toDouble(),
                                   title: '$fPct%',
-                                  titleStyle: const TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
+                                  titleStyle: CFType.number(
+                                    11,
                                     color: Colors.white,
                                   ),
-                                  radius: 46,
+                                  radius: 50,
                                   titlePositionPercentageOffset: 0.62,
                                 ),
                               ],
@@ -608,23 +553,16 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                               children: [
                                 Text(
                                   '${totalCal.round()}',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w800,
-                                    color: _textPrimary,
-                                  ),
+                                  style: CFType.number(24, color: c.text),
                                 ),
-                                Text(
-                                  'kcal',
-                                  style: TextStyle(fontSize: 10, color: _textSecondary),
-                                ),
+                                const CFLabel('KCAL', size: 9),
                               ],
                             ),
                           ],
                         ),
                       ),
                     ),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: 16),
                     Expanded(
                       flex: 5,
                       child: Column(
@@ -634,27 +572,24 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                             label: 'Protein',
                             grams: '${pG.round()}g',
                             percent: '$pPct%',
-                            color: _kEmerald,
+                            color: CF.protein,
                             ratio: pPct / 100,
-                            isDark: _isDark,
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 14),
                           _MacroProgressRow(
-                            label: 'Carbohydrates',
+                            label: 'Carbs',
                             grams: '${cG.round()}g',
                             percent: '$cPct%',
-                            color: _kAmber,
+                            color: CF.carbs,
                             ratio: cPct / 100,
-                            isDark: _isDark,
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 14),
                           _MacroProgressRow(
-                            label: 'Healthy Fats',
+                            label: 'Fats',
                             grams: '${fG.round()}g',
                             percent: '$fPct%',
-                            color: _kRose,
+                            color: CF.fat,
                             ratio: fPct / 100,
-                            isDark: _isDark,
                           ),
                         ],
                       ),
@@ -667,37 +602,25 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
         },
       );
 
-  Widget _buildConsistencyHeatmap(CalendarTracking? calendarData) {
+  Widget _buildConsistencyHeatmap(CalendarTracking? calendarData, CFPalette c) {
     final range = _rangeDays;
-    final hitCount = range.where((d) => calendarData?.anyHitOn(d) ?? false).length;
+    final hitCount =
+        range.where((d) => calendarData?.anyHitOn(d) ?? false).length;
+    final successPct =
+        ((hitCount / (range.isEmpty ? 1 : range.length)) * 100).round();
 
-    return Container(
+    return CFCard(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: _surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _borderColor),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: _isDark ? 0.25 : 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: _kEmerald.withValues(alpha: _isDark ? 0.20 : 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.check_circle_rounded, color: _kEmerald, size: 22),
+              const CFIconBadge(
+                icon: Icons.bolt_rounded,
+                color: CF.volt,
+                solid: true,
+                size: 40,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -705,39 +628,21 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Habit Consistency Tracker',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: _textPrimary,
-                      ),
+                      'HABIT CONSISTENCY',
+                      style: CFType.display(20, color: c.text),
                     ),
+                    const SizedBox(height: 2),
                     Text(
-                      '$hitCount of ${range.length} days achieved target goals',
-                      style: TextStyle(fontSize: 12, color: _textSecondary),
+                      '$hitCount of ${range.length} days hit target goals',
+                      style: CFType.body(12, color: c.textMuted),
                     ),
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: _kEmerald.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  '${((hitCount / (range.isEmpty ? 1 : range.length)) * 100).round()}% Success',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: _kEmerald,
-                  ),
-                ),
-              ),
+              CFTag('$successPct% HIT'),
             ],
           ),
-          const SizedBox(height: 16),
-          // 7-day or month micro streak pills
+          const SizedBox(height: 18),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: range.take(7).map((d) {
@@ -751,41 +656,44 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                 child: Column(
                   children: [
                     Text(
-                      DateFormat('E').format(d).substring(0, 1),
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: isToday ? FontWeight.bold : FontWeight.w500,
-                        color: isToday ? _kPrimary : _textSecondary,
+                      DateFormat('E').format(d).substring(0, 1).toUpperCase(),
+                      style: CFType.label(
+                        size: 10,
+                        color: isToday ? c.accentText : c.textFaint,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 7),
                     Container(
-                      width: 32,
-                      height: 32,
+                      width: 34,
+                      height: 34,
                       decoration: BoxDecoration(
                         color: isHit
                             ? (isCalHit && isWaterHit
-                                ? _kEmerald
-                                : _kEmerald.withValues(alpha: 0.75))
-                            : (_isDark ? const Color(0xFF232B45) : const Color(0xFFF1F5F9)),
+                                ? CF.volt
+                                : CF.volt.withValues(alpha: 0.72))
+                            : c.surfaceAlt,
                         shape: BoxShape.circle,
                         border: isToday
-                            ? Border.all(color: _kPrimary, width: 2)
-                            : null,
+                            ? Border.all(
+                                color: isHit ? c.text : c.accentText,
+                                width: 2,
+                              )
+                            : Border.all(
+                                color: isHit ? Colors.transparent : c.border,
+                              ),
                       ),
                       child: Icon(
                         isHit ? Icons.check_rounded : Icons.remove_rounded,
                         size: 16,
-                        color: isHit ? Colors.white : _textSecondary,
+                        color: isHit ? CF.onVolt : c.textFaint,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 5),
                     Text(
                       '${d.day}',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: isToday ? FontWeight.bold : FontWeight.normal,
-                        color: isToday ? _kPrimary : _textSecondary,
+                      style: CFType.number(
+                        13,
+                        color: isToday ? c.accentText : c.textMuted,
                       ),
                     ),
                   ],
@@ -798,7 +706,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
     );
   }
 
-  Widget _buildAICoachInsight(CalendarTracking? calendarData) {
+  Widget _buildAICoachInsight(CalendarTracking? calendarData, CFPalette c) {
     final avgCal = _rangeDays.fold<int>(
           0,
           (sum, d) => sum + (calendarData?.caloriesOn(d) ?? 0),
@@ -823,83 +731,66 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
           'Exceptional balance! Your caloric intake aligns within 5% of your target. Your macronutrient synthesis is in an optimal zone.';
     }
 
-    return Container(
+    return CFCard(
+      color: CF.ink,
+      borderColor: c.isDark ? CF.volt.withValues(alpha: 0.35) : CF.ink,
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: _isDark
-              ? const [Color(0xFF1E2242), Color(0xFF2B2858)]
-              : const [Color(0xFF6366F1), Color(0xFF4F46E5)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: _kPrimary.withValues(alpha: 0.3),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.20),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.auto_awesome, color: Colors.white, size: 18),
+              const CFIconBadge(
+                icon: Icons.auto_awesome_rounded,
+                color: CF.volt,
+                solid: true,
+                size: 36,
               ),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'NIBBLO AI VISION INSIGHT',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                    letterSpacing: 0.6,
-                  ),
+                  'CALFIT AI INSIGHT',
+                  style: CFType.display(20, color: CF.chalk),
                 ),
               ),
+              const CFTag('COACH'),
             ],
           ),
           const SizedBox(height: 12),
           Text(
             insightMessage,
-            style: TextStyle(
-              fontSize: 13.5,
-              color: Colors.white.withValues(alpha: 0.95),
+            style: CFType.body(
+              13.5,
+              color: CF.chalk.withValues(alpha: 0.88),
               height: 1.45,
-              fontWeight: FontWeight.w400,
             ),
           ),
           const SizedBox(height: 14),
-          Divider(color: Colors.white.withValues(alpha: 0.2), height: 1),
+          Container(
+            height: 1,
+            color: CF.chalk.withValues(alpha: 0.12),
+          ),
           const SizedBox(height: 12),
-          GestureDetector(
+          CFPressable(
             onTap: () {
-              HapticFeedback.selectionClick();
               context.push(AppRoutes.aiCoach);
             },
-            child: const Row(
+            child: Row(
               children: [
                 Text(
-                  'Discuss adjustments with AI Coach',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
+                  'DISCUSS WITH AI COACH',
+                  style: CFType.label(
+                    color: CF.volt,
+                    size: 12,
+                    weight: FontWeight.w800,
                   ),
                 ),
-                SizedBox(width: 6),
-                Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 16),
+                const SizedBox(width: 6),
+                const Icon(
+                  Icons.arrow_forward_rounded,
+                  color: CF.volt,
+                  size: 16,
+                ),
               ],
             ),
           ),
@@ -908,30 +799,17 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
     );
   }
 
-  Widget _buildWeightTrackerShortcut() => Container(
+  Widget _buildWeightTrackerShortcut(CFPalette c) => CFCard(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: _surface,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: _borderColor),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: _isDark ? 0.25 : 0.04),
-              blurRadius: 10,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
+        onTap: () {
+          context.push(AppRoutes.weightTracker);
+        },
         child: Row(
           children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: _kCyan.withValues(alpha: _isDark ? 0.20 : 0.12),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(Icons.monitor_weight_outlined, color: _kCyan, size: 22),
+            const CFIconBadge(
+              icon: Icons.monitor_weight_rounded,
+              color: CF.weight,
+              size: 44,
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -939,27 +817,18 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Body Weight Progress',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: _textPrimary,
-                    ),
+                    'BODY WEIGHT PROGRESS',
+                    style: CFType.display(19, color: c.text),
                   ),
+                  const SizedBox(height: 2),
                   Text(
                     'Log weight check-ins and track BMI trajectory',
-                    style: TextStyle(fontSize: 12, color: _textSecondary),
+                    style: CFType.body(12, color: c.textMuted),
                   ),
                 ],
               ),
             ),
-            IconButton(
-              icon: Icon(Icons.arrow_forward_ios_rounded, size: 16, color: _textSecondary),
-              onPressed: () {
-                HapticFeedback.selectionClick();
-                context.push(AppRoutes.weightTracker);
-              },
-            ),
+            Icon(Icons.chevron_right_rounded, size: 22, color: c.textFaint),
           ],
         ),
       );
@@ -986,7 +855,7 @@ class _KpiCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final c = context.cf;
     final staggerDelay = 0.02 + (index * 0.06);
 
     return Expanded(
@@ -995,79 +864,51 @@ class _KpiCard extends StatelessWidget {
         builder: (context, child) {
           final t = CurvedAnimation(
             parent: controller,
-            curve: Interval(staggerDelay, (staggerDelay + 0.22).clamp(0.0, 1.0), curve: Curves.easeOutBack),
+            curve: Interval(
+              staggerDelay,
+              (staggerDelay + 0.22).clamp(0.0, 1.0),
+              curve: Curves.easeOutCubic,
+            ),
           ).value.clamp(0.0, 1.0);
-          final scale = 0.90 + (t * 0.10);
+          final scale = 0.94 + (t * 0.06);
           return Transform.scale(
             scale: scale,
             child: Opacity(opacity: t, child: child),
           );
         },
-        child: Container(
+        child: CFCard(
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: isDark ? AppDarkColors.surface : Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: isDark ? AppDarkColors.border : const Color(0xFFE2E8F0),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
+          radius: CF.rTile,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: isDark ? 0.22 : 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, color: color, size: 18),
-              ),
-              const SizedBox(height: 10),
-              RichText(
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                text: TextSpan(
-                  children: [
-                    TextSpan(
-                      text: value,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
-                        letterSpacing: -0.3,
-                      ),
+              CFIconBadge(icon: icon, color: color, size: 32),
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Flexible(
+                    child: Text(
+                      value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: CFType.number(28, color: c.text),
                     ),
-                    TextSpan(
-                      text: suffix,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                      ),
+                  ),
+                  const SizedBox(width: 2),
+                  Text(
+                    suffix,
+                    style: CFType.title(
+                      11,
+                      color: c.textMuted,
+                      weight: FontWeight.w700,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                ),
-              ),
+              const SizedBox(height: 4),
+              CFLabel(label, size: 9.5),
             ],
           ),
         ),
@@ -1083,7 +924,6 @@ class _MacroProgressRow extends StatelessWidget {
     required this.percent,
     required this.color,
     required this.ratio,
-    required this.isDark,
   });
 
   final String label;
@@ -1091,58 +931,52 @@ class _MacroProgressRow extends StatelessWidget {
   final String percent;
   final Color color;
   final double ratio;
-  final bool isDark;
 
   @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: color,
-                      shape: BoxShape.circle,
-                    ),
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
                   ),
-                  const SizedBox(width: 6),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
-                    ),
-                  ),
-                ],
-              ),
-              Text(
-                '$grams ($percent)',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 5),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: ratio.clamp(0.0, 1.0),
-              minHeight: 5,
-              backgroundColor: color.withValues(alpha: isDark ? 0.2 : 0.12),
-              valueColor: AlwaysStoppedAnimation<Color>(color),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: CFType.title(12.5, color: c.text, weight: FontWeight.w600),
+                ),
+              ],
             ),
-          ),
-        ],
-      );
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(grams, style: CFType.number(16, color: c.text)),
+                const SizedBox(width: 4),
+                Text(
+                  percent,
+                  style: CFType.label(size: 10, color: c.textMuted),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        CFBar(value: ratio, color: color, height: 6),
+      ],
+    );
+  }
 }
 
 class BarChart extends StatelessWidget {
@@ -1162,35 +996,42 @@ class BarChart extends StatelessWidget {
   final ValueChanged<int>? onSelectBar;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, constraints) {
-          final barWidth = (constraints.maxWidth / data.length) * 0.44;
-          final spacing = (constraints.maxWidth / data.length) * 0.56;
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final count = math.max(data.length, 1);
+        final barWidth = ((constraints.maxWidth / count) * 0.46).clamp(4.0, 26.0);
+        final spacing = (constraints.maxWidth / count) - barWidth;
 
-          return GestureDetector(
-            onTapUp: (details) {
-              if (onSelectBar == null || data.isEmpty) {
-                return;
-              }
-              final totalSlot = constraints.maxWidth / data.length;
-              final idx = (details.localPosition.dx / totalSlot).floor().clamp(0, data.length - 1);
-              onSelectBar!(idx);
-            },
-            child: CustomPaint(
-              size: Size(constraints.maxWidth, 200),
-              painter: BarChartPainter(
-                data: data,
-                maxValue: maxValue,
-                targetLine: targetLine,
-                barWidth: barWidth,
-                spacing: spacing,
-                selectedIndex: selectedIndex,
-                isDark: Theme.of(context).brightness == Brightness.dark,
-              ),
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (details) {
+            if (onSelectBar == null || data.isEmpty) {
+              return;
+            }
+            final totalSlot = constraints.maxWidth / data.length;
+            final idx = (details.localPosition.dx / totalSlot)
+                .floor()
+                .clamp(0, data.length - 1);
+            onSelectBar!(idx);
+          },
+          child: CustomPaint(
+            size: Size(constraints.maxWidth, 200),
+            painter: BarChartPainter(
+              data: data,
+              maxValue: maxValue,
+              targetLine: targetLine,
+              barWidth: barWidth,
+              spacing: spacing,
+              selectedIndex: selectedIndex,
+              isDark: c.isDark,
             ),
-          );
-        },
-      );
+          ),
+        );
+      },
+    );
+  }
 }
 
 class BarChartPainter extends CustomPainter {
@@ -1214,19 +1055,31 @@ class BarChartPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final c = isDark ? CF.dark : CF.light;
     final textPainter = TextPainter(textDirection: ui.TextDirection.ltr);
-    final chartHeight = size.height - 34;
+    const topPad = 16.0;
+    const bottomPad = 28.0;
+    final chartHeight = size.height - topPad - bottomPad;
     final chartWidth = size.width;
 
-    // Draw Target Line
-    if (targetLine > 0) {
-      final targetY = chartHeight - (targetLine / maxValue) * chartHeight;
-      final targetPaint = Paint()
-        ..color = _kPrimary.withValues(alpha: 0.35)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2;
+    // Thin horizontal gridlines
+    final gridPaint = Paint()
+      ..color = c.border
+      ..strokeWidth = 1;
+    for (final frac in [0.0, 0.33, 0.66, 1.0]) {
+      final gy = topPad + chartHeight * (1 - frac);
+      canvas.drawLine(Offset(0, gy), Offset(chartWidth, gy), gridPaint);
+    }
 
-      // Dashed Target Line
+    // Dashed target line
+    if (targetLine > 0 && maxValue > 0) {
+      final targetY =
+          topPad + chartHeight - (targetLine / maxValue).clamp(0.0, 1.0) * chartHeight;
+      final targetPaint = Paint()
+        ..color = c.accentText.withValues(alpha: 0.7)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4;
+
       const dashWidth = 5.0;
       const dashSpace = 4.0;
       double startX = 0;
@@ -1240,81 +1093,87 @@ class BarChartPainter extends CustomPainter {
       }
     }
 
-    // Draw Bars
+    if (data.isEmpty) {
+      return;
+    }
+
+    final hasSelection = selectedIndex != null;
+    final slotWidth = size.width / data.length;
+    final labelStep = data.length > 10 ? (data.length / 7).ceil() : 1;
+
     for (var i = 0; i < data.length; i++) {
-      final slotWidth = size.width / data.length;
       final x = (i * slotWidth) + (slotWidth / 2);
-      final value = data[i]['value'] as double;
-      final barHeight = (value / maxValue).clamp(0.0, 1.0) * chartHeight;
-      final y = chartHeight - barHeight;
+      final value = (data[i]['value'] as num).toDouble();
+      final ratio = maxValue > 0 ? (value / maxValue).clamp(0.0, 1.0) : 0.0;
+      final barHeight = ratio * chartHeight;
+      final y = topPad + chartHeight - barHeight;
       final isSelected = selectedIndex == i;
 
-      // Background Track Slot
-      final trackPaint = Paint()
-        ..color = isDark ? const Color(0xFF232B45).withValues(alpha: 0.5) : const Color(0xFFF1F5F9);
+      // Track slot
+      final trackPaint = Paint()..color = c.track.withValues(alpha: 0.65);
       final trackRect = RRect.fromRectAndRadius(
-        Rect.fromLTWH(x - barWidth / 2, 0, barWidth, chartHeight),
+        Rect.fromLTWH(x - barWidth / 2, topPad, barWidth, chartHeight),
         const Radius.circular(6),
       );
       canvas.drawRRect(trackRect, trackPaint);
 
-      // Active Bar with Gradient
-      final barRect = Rect.fromLTWH(x - barWidth / 2, y, barWidth, barHeight);
-      final barPaint = Paint()
-        ..shader = LinearGradient(
-          colors: isSelected
-              ? const [Color(0xFF818CF8), _kPrimary]
-              : [
-                  _kPrimary.withValues(alpha: 0.80),
-                  const Color(0xFF4F46E5),
-                ],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ).createShader(barRect)
-        ..style = PaintingStyle.fill;
+      // Active volt bar
+      if (barHeight > 0) {
+        final barRect = Rect.fromLTWH(x - barWidth / 2, y, barWidth, barHeight);
+        final barColor = isSelected
+            ? CF.volt
+            : hasSelection
+                ? CF.volt.withValues(alpha: 0.35)
+                : CF.volt;
+        final barPaint = Paint()
+          ..color = barColor
+          ..style = PaintingStyle.fill;
 
-      final roundedBar = RRect.fromRectAndRadius(barRect, const Radius.circular(6));
-      canvas.drawRRect(roundedBar, barPaint);
+        final roundedBar =
+            RRect.fromRectAndRadius(barRect, const Radius.circular(6));
+        canvas.drawRRect(roundedBar, barPaint);
 
-      // Highlight Selection Ring
-      if (isSelected) {
-        final selectBorder = Paint()
-          ..color = Colors.white
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5;
-        canvas.drawRRect(roundedBar, selectBorder);
+        if (isSelected) {
+          final selectBorder = Paint()
+            ..color = isDark ? CF.chalk : CF.ink
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.6;
+          canvas.drawRRect(roundedBar, selectBorder);
+        }
       }
 
-      // X-Axis Day Label
-      textPainter
-        ..text = TextSpan(
-          text: data[i]['label'] as String,
-          style: TextStyle(
-            fontSize: 10.5,
-            color: isSelected
-                ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-          ),
-        )
-        ..layout()
-        ..paint(canvas, Offset(x - textPainter.width / 2, chartHeight + 10));
+      // X-Axis label (condensed)
+      if (isSelected || i % labelStep == 0 || i == data.length - 1) {
+        final rawLabel = (data[i]['label'] as String).toUpperCase();
+        textPainter
+          ..text = TextSpan(
+            text: rawLabel,
+            style: CFType.number(
+              12,
+              color: isSelected ? c.text : c.textFaint,
+              weight: isSelected ? FontWeight.w800 : FontWeight.w600,
+            ),
+          )
+          ..layout()
+          ..paint(
+            canvas,
+            Offset(x - textPainter.width / 2, topPad + chartHeight + 8),
+          );
+      }
 
-      // Value label on top of bar (if active or space allows)
+      // Value label above bar
       if (value > 0 && (isSelected || data.length <= 7)) {
         textPainter
           ..text = TextSpan(
             text: value.toInt().toString(),
-            style: TextStyle(
-              fontSize: 9,
-              color: isSelected
-                  ? _kPrimary
-                  : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
-              fontWeight: FontWeight.bold,
+            style: CFType.number(
+              11.5,
+              color: isSelected ? c.accentText : c.textMuted,
+              weight: FontWeight.w700,
             ),
           )
           ..layout()
-          ..paint(canvas, Offset(x - textPainter.width / 2, y - 13));
+          ..paint(canvas, Offset(x - textPainter.width / 2, math.max(0, y - 14)));
       }
     }
   }
@@ -1343,12 +1202,10 @@ class PieChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final defaultCenter = Theme.of(context).brightness == Brightness.dark
-        ? AppDarkColors.surface
-        : Colors.white;
+    final defaultCenter = context.cf.surface;
 
     return CustomPaint(
-      size: const Size(160, 160),
+      size: const Size(150, 150),
       painter: PieChartPainter(
         sections: sections,
         sectionsSpace: sectionsSpace,

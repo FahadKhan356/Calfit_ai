@@ -3,14 +3,11 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../../core/theme/cf_tokens.dart';
+import 'cf_widgets.dart';
+
 /// ─────────────────────────────────────────────────────────────────────────
-/// FITFUEL AI — AAA-Grade Custom Kinetic Loading & Progress Suite
-/// Features:
-/// • Breathing Neon Core with App Logo / Electric Energy Symbol
-/// • Dual Orbital Dynamic Progress Rings (Sweep Gradient + Glowing Comet Flare)
-/// • Reversible Counter-Clockwise Particle Track
-/// • Laser Shimmer Progress Pill with Live Percentage
-/// • Multi-phase Subtitle Message Crossfader
+/// CALFIT AI — Athletic Kinetic Loading & Progress Suite (VOLT Design System)
 /// ─────────────────────────────────────────────────────────────────────────
 
 class FitFuelLoadingProgress extends StatefulWidget {
@@ -18,7 +15,7 @@ class FitFuelLoadingProgress extends StatefulWidget {
     super.key,
     this.progress,
     this.size = 140.0,
-    this.title = 'NIBBLO',
+    this.title = 'CALFIT AI',
     this.subtitle,
     this.statusMessages,
     this.showPercentage = true,
@@ -28,7 +25,7 @@ class FitFuelLoadingProgress extends StatefulWidget {
     this.logoWidget,
   });
 
-  /// Explicit progress from 0.0 to 1.0. If null, runs smooth indeterminate physics.
+  /// Explicit progress from 0.0 to 1.0. If null, runs smooth indeterminate motion.
   final double? progress;
 
   /// Overall outer diameter of the circular progress ring.
@@ -43,16 +40,16 @@ class FitFuelLoadingProgress extends StatefulWidget {
   /// Optional list of dynamic rotating status messages.
   final List<String>? statusMessages;
 
-  /// Whether to display the live percentage number under the logo.
+  /// Whether to display the live percentage badge under the title.
   final bool showPercentage;
 
-  /// Whether to render the sleek glowing linear progress pill below.
+  /// Whether to render the linear progress bar below.
   final bool showLinearBar;
 
-  /// Dark mode glassmorphic styling switch.
+  /// Forces dark palette when rendered over a dark backdrop.
   final bool isDark;
 
-  /// Optional custom logo image asset (e.g., 'assets/images/app_logo.png').
+  /// Legacy optional logo asset parameter (kept for API compatibility).
   final String? logoAsset;
 
   /// Optional custom logo widget.
@@ -66,18 +63,18 @@ class _FitFuelLoadingProgressState extends State<FitFuelLoadingProgress>
     with TickerProviderStateMixin {
   late final AnimationController _spinController;
   late final AnimationController _pulseController;
-  late final AnimationController _shimmerController;
+  late final AnimationController _barController;
   late final AnimationController _messageFadeController;
 
   int _currentMessageIndex = 0;
 
   List<String> get _messages =>
       widget.statusMessages ??
-      [
-        'INITIALIZING NEURAL ENGINE...',
-        'CALIBRATING NUTRITION MODELS...',
-        'SYNCHRONIZING FITNESS METRICS...',
-        'READY TO FUEL YOUR DAY...',
+      const [
+        'CALIBRATING NUTRITION ENGINE...',
+        'LOADING PERFORMANCE TARGETS...',
+        'SYNCING DAILY METRICS...',
+        'READY TO FUEL YOUR SESSION...',
       ];
 
   @override
@@ -86,22 +83,22 @@ class _FitFuelLoadingProgressState extends State<FitFuelLoadingProgress>
 
     _spinController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2400),
+      duration: const Duration(milliseconds: 1600),
     )..repeat();
 
     _pulseController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1800),
+      duration: const Duration(milliseconds: 1400),
     )..repeat(reverse: true);
 
-    _shimmerController = AnimationController(
+    _barController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1400),
+      duration: const Duration(milliseconds: 1200),
     )..repeat();
 
     _messageFadeController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 400),
+      duration: const Duration(milliseconds: 300),
       value: 1,
     );
 
@@ -131,117 +128,79 @@ class _FitFuelLoadingProgressState extends State<FitFuelLoadingProgress>
   void dispose() {
     _spinController.dispose();
     _pulseController.dispose();
-    _shimmerController.dispose();
+    _barController.dispose();
     _messageFadeController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = widget.isDark ? CF.dark : context.cf;
     final effectiveProgress = widget.progress?.clamp(0.0, 1.0);
     final percentageInt =
         effectiveProgress != null ? (effectiveProgress * 100).toInt() : null;
-
-    final primaryTextColor =
-        widget.isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
-    final accentTextColor =
-        widget.isDark ? const Color(0xFF818CF8) : const Color(0xFF6366F1);
-    final secondaryTextColor =
-        widget.isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final displayTitle =
+        widget.title.toUpperCase() == 'NIBBLO' ? 'CALFIT AI' : widget.title;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // ── Orbital Ring & Logo Core ──
+        // ── Athletic Volt Ring & Logo Core ──
         SizedBox(
           width: widget.size,
           height: widget.size,
           child: Stack(
             alignment: Alignment.center,
             children: [
-              // Outer rotating gradient track & comet head
               AnimatedBuilder(
-                animation:
-                    Listenable.merge([_spinController, _pulseController]),
-                builder: (context, child) => CustomPaint(
+                animation: _spinController,
+                builder: (context, _) => CustomPaint(
                   size: Size(widget.size, widget.size),
-                  painter: _FitFuelOrbitalPainter(
+                  painter: _VoltRingPainter(
                     progress: effectiveProgress,
                     spinValue: _spinController.value,
-                    pulseValue: _pulseController.value,
-                    isDark: widget.isDark,
+                    trackColor: c.track,
+                    tickColor: c.border,
+                    accentColor: CF.volt,
                   ),
                 ),
               ),
-
-              // Inner pulsing aura
               AnimatedBuilder(
                 animation: _pulseController,
                 builder: (context, child) {
-                  final scale = 0.94 + (_pulseController.value * 0.08);
-                  final glowOpacity = 0.35 + (_pulseController.value * 0.35);
-
-                  return Transform.scale(
-                    scale: scale,
-                    child: Container(
-                      width: widget.size * 0.58,
-                      height: widget.size * 0.58,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF6366F1)
-                                .withValues(alpha: glowOpacity),
-                            blurRadius: 28,
-                            spreadRadius: 2,
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
+                  final scale = 0.96 + (_pulseController.value * 0.06);
+                  return Transform.scale(scale: scale, child: child);
                 },
-              ),
-
-              // Central App Logo Core
-              _CentralLogoBadge(
-                size: widget.size * 0.55,
-                isDark: widget.isDark,
-                logoAsset: widget.logoAsset,
-                logoWidget: widget.logoWidget,
+                child: widget.logoWidget ??
+                    CFLogo(
+                      size: widget.size * 0.44,
+                      showWordmark: false,
+                    ),
               ),
             ],
           ),
         ),
 
-        const SizedBox(height: 24),
+        const SizedBox(height: 22),
 
         // ── Brand Title ──
         Text(
-          widget.title,
+          displayTitle.toUpperCase(),
           textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w900,
-            color: primaryTextColor,
-            letterSpacing: 2.2,
-            fontFamily: 'SF Pro Display',
-          ),
+          style: CFType.display(26, color: c.text, weight: FontWeight.w900),
         ),
 
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
 
-        // ── Live Percentage Badge (if available) ──
+        // ── Live Percentage Pill ──
         if (widget.showPercentage) ...[
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
             decoration: BoxDecoration(
-              color: const Color(0xFF6366F1).withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: const Color(0xFF6366F1).withValues(alpha: 0.35),
-                width: 1,
-              ),
+              color: c.surfaceAlt,
+              borderRadius: BorderRadius.circular(CF.rPill),
+              border: Border.all(color: c.border),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -250,18 +209,18 @@ class _FitFuelLoadingProgressState extends State<FitFuelLoadingProgress>
                   width: 6,
                   height: 6,
                   decoration: const BoxDecoration(
-                    color: Color(0xFF6366F1),
+                    color: CF.volt,
                     shape: BoxShape.circle,
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 7),
                 Text(
-                  percentageInt != null ? '$percentageInt%' : 'AI LOADING',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.2,
-                    color: accentTextColor,
+                  percentageInt != null ? '$percentageInt%' : 'LOADING',
+                  style: CFType.label(
+                    color: c.accentText,
+                    size: 11,
+                    weight: FontWeight.w800,
+                  ).copyWith(
                     fontFeatures: const [ui.FontFeature.tabularFigures()],
                   ),
                 ),
@@ -271,31 +230,32 @@ class _FitFuelLoadingProgressState extends State<FitFuelLoadingProgress>
           const SizedBox(height: 14),
         ],
 
-        // ── Sleek Shimmering Linear Progress Pill ──
+        // ── Volt Linear Progress Bar ──
         if (widget.showLinearBar) ...[
           SizedBox(
-            width: widget.size * 1.35,
-            child: _ShimmerLinearProgressPill(
-              progress: effectiveProgress,
-              shimmerValue: _shimmerController.value,
-              isDark: widget.isDark,
+            width: widget.size * 1.45,
+            child: AnimatedBuilder(
+              animation: _barController,
+              builder: (context, _) => _VoltLinearBar(
+                progress: effectiveProgress,
+                animValue: _barController.value,
+                trackColor: c.track,
+              ),
             ),
           ),
           const SizedBox(height: 14),
         ],
 
-        // ── Kinetic Dynamic Status Subtitle ──
+        // ── Status Subtitle ──
         FadeTransition(
           opacity: _messageFadeController,
           child: Text(
-            widget.subtitle ?? _messages[_currentMessageIndex],
+            (widget.subtitle ?? _messages[_currentMessageIndex]).toUpperCase(),
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: secondaryTextColor,
-              letterSpacing: 1.8,
-              fontFamily: 'SF Pro Text',
+            style: CFType.label(
+              color: c.textMuted,
+              size: 10,
+              weight: FontWeight.w700,
             ),
           ),
         ),
@@ -304,312 +264,133 @@ class _FitFuelLoadingProgressState extends State<FitFuelLoadingProgress>
   }
 }
 
-/// ─────────────────────────────────────────────────────────────────────────
-/// CENTRAL FITFUEL LOGO BADGE
-/// Combines a rounded squircle with specular glass highlights and the
-/// high-voltage electric energy bolt.
-/// ─────────────────────────────────────────────────────────────────────────
-class _CentralLogoBadge extends StatelessWidget {
-  const _CentralLogoBadge({
-    required this.size,
-    required this.isDark,
-    this.logoAsset,
-    this.logoWidget,
-  });
-
-  final double size;
-  final bool isDark;
-  final String? logoAsset;
-  final Widget? logoWidget;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(size * 0.32),
-          gradient: const LinearGradient(
-            colors: [
-              Color(0xFF6366F1), // Indigo 500
-              Color(0xFF8B5CF6), // Purple 500
-              Color(0xFF4F46E5), // Indigo 600
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF6366F1).withValues(alpha: 0.45),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
-            ),
-          ],
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.55),
-            width: 1.6,
-          ),
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(size * 0.32),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              // Diagonal glass specular reflection
-              Positioned(
-                top: -size * 0.2,
-                left: -size * 0.2,
-                right: size * 0.3,
-                bottom: size * 0.4,
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        Colors.white.withValues(alpha: 0.4),
-                        Colors.white.withValues(alpha: 0),
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(size),
-                  ),
-                ),
-              ),
-
-              // Logo Content: Custom Widget, Logo Asset, or Electric Bolt
-              if (logoWidget != null)
-                logoWidget!
-              else if (logoAsset != null)
-                Image.asset(
-                  logoAsset!,
-                  width: size,
-                  height: size,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) =>
-                      _buildDefaultBolt(),
-                )
-              else
-                _buildDefaultBolt(),
-            ],
-          ),
-        ),
-      );
-
-  Widget _buildDefaultBolt() => ShaderMask(
-        shaderCallback: (bounds) => const LinearGradient(
-          colors: [Colors.white, Color(0xFFFDE047)],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ).createShader(bounds),
-        child: Icon(
-          Icons.bolt_rounded,
-          color: Colors.white,
-          size: size * 0.62,
-        ),
-      );
-}
-
-/// ─────────────────────────────────────────────────────────────────────────
-/// CUSTOM ORBITAL PAINTER
-/// Paints sweeping conic gradient arc + glowing comet head node.
-/// ─────────────────────────────────────────────────────────────────────────
-class _FitFuelOrbitalPainter extends CustomPainter {
-  _FitFuelOrbitalPainter({
+class _VoltRingPainter extends CustomPainter {
+  const _VoltRingPainter({
     required this.progress,
     required this.spinValue,
-    required this.pulseValue,
-    required this.isDark,
+    required this.trackColor,
+    required this.tickColor,
+    required this.accentColor,
   });
 
   final double? progress;
   final double spinValue;
-  final double pulseValue;
-  final bool isDark;
+  final Color trackColor;
+  final Color tickColor;
+  final Color accentColor;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = (size.width - 12) / 2;
 
-    // 1. Subtle Outer Track Ring
+    // 1. Crisp outer track ring
     final trackPaint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.5
-      ..color = isDark
-          ? Colors.white.withValues(alpha: 0.08)
-          : const Color(0xFFE2E8F0);
+      ..strokeWidth = 5.0
+      ..color = trackColor;
     canvas.drawCircle(center, radius, trackPaint);
 
-    // 2. Reverse-Spinning Micro-dash Track
-    final dashPaint = Paint()
+    // 2. Subtle athletic inner tick ring
+    final innerRadius = radius - 11.0;
+    final tickPaint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0
-      ..color = const Color(0xFF818CF8).withValues(alpha: 0.22);
-
-    final innerRadius = radius - 8.0;
-    const dashCount = 36;
-    final reverseAngle = -spinValue * 2 * math.pi;
-
-    for (var i = 0; i < dashCount; i++) {
-      if (i.isEven) {
-        final startAngle = reverseAngle + (i * (2 * math.pi / dashCount));
-        canvas.drawArc(
-          Rect.fromCircle(center: center, radius: innerRadius),
-          startAngle,
-          (2 * math.pi / dashCount) * 0.6,
-          false,
-          dashPaint,
-        );
-      }
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round
+      ..color = tickColor;
+    const tickCount = 24;
+    for (var i = 0; i < tickCount; i++) {
+      final angle = (i * 2 * math.pi) / tickCount;
+      final p1 = Offset(
+        center.dx + (innerRadius - 3) * math.cos(angle),
+        center.dy + (innerRadius - 3) * math.sin(angle),
+      );
+      final p2 = Offset(
+        center.dx + innerRadius * math.cos(angle),
+        center.dy + innerRadius * math.sin(angle),
+      );
+      canvas.drawLine(p1, p2, tickPaint);
     }
 
-    // 3. Active Sweeping Progress Arc
-    final sweepAngle = progress != null
-        ? progress! * 2 * math.pi
-        : math.pi * 1.35; // Indeterminate arc length
-
+    // 3. Active volt progress arc
+    final sweepAngle =
+        progress != null ? progress! * 2 * math.pi : math.pi * 0.85;
     final startAngle = progress != null
         ? -math.pi / 2
         : (spinValue * 2 * math.pi) - math.pi / 2;
 
-    final arcRect = Rect.fromCircle(center: center, radius: radius);
-
-    // Glow Bloom Pass
-    final glowPaint = Paint()
-      ..color = const Color(0xFF6366F1).withValues(alpha: 0.45)
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = 7.0
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6);
-    canvas.drawArc(arcRect, startAngle, sweepAngle, false, glowPaint);
-
-    // Sharp Foreground Arc
-    final arcPaint = Paint()
-      ..color = const Color(0xFF6366F1)
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = 4.0;
-    canvas.drawArc(arcRect, startAngle, sweepAngle, false, arcPaint);
-
-    // 4. Comet Head Node (Flare circle at leading tip)
-    final headAngle = startAngle + sweepAngle;
-    final headX = center.dx + radius * math.cos(headAngle);
-    final headY = center.dy + radius * math.sin(headAngle);
-    final headCenter = Offset(headX, headY);
-
-    // Flare shadow & solid bright node
-    canvas
-      ..drawCircle(
-        headCenter,
-        5.5 + (pulseValue * 2.0),
-        Paint()
-          ..color = const Color(0xFF6366F1).withValues(alpha: 0.45)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
-      )
-      ..drawCircle(
-        headCenter,
-        3.2,
-        Paint()..color = Colors.white,
-      );
+    if (sweepAngle > 0.001) {
+      final arcRect = Rect.fromCircle(center: center, radius: radius);
+      final arcPaint = Paint()
+        ..color = accentColor
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 5.0;
+      canvas.drawArc(arcRect, startAngle, sweepAngle, false, arcPaint);
+    }
   }
 
   @override
-  bool shouldRepaint(covariant _FitFuelOrbitalPainter oldDelegate) =>
+  bool shouldRepaint(covariant _VoltRingPainter oldDelegate) =>
       oldDelegate.progress != progress ||
       oldDelegate.spinValue != spinValue ||
-      oldDelegate.pulseValue != pulseValue;
+      oldDelegate.trackColor != trackColor ||
+      oldDelegate.tickColor != tickColor;
 }
 
-/// ─────────────────────────────────────────────────────────────────────────
-/// SHIMMER LINEAR PROGRESS PILL
-/// ─────────────────────────────────────────────────────────────────────────
-class _ShimmerLinearProgressPill extends StatelessWidget {
-  const _ShimmerLinearProgressPill({
+class _VoltLinearBar extends StatelessWidget {
+  const _VoltLinearBar({
     required this.progress,
-    required this.shimmerValue,
-    required this.isDark,
+    required this.animValue,
+    required this.trackColor,
   });
 
   final double? progress;
-  final double shimmerValue;
-  final bool isDark;
+  final double animValue;
+  final Color trackColor;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, constraints) {
-          final totalWidth = constraints.maxWidth;
-          final barWidth = progress != null
-              ? (totalWidth * progress!).clamp(6.0, totalWidth)
-              : totalWidth;
-
-          return Container(
-            height: 6,
-            decoration: BoxDecoration(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : const Color(0xFFE2E8F0),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Stack(
-              children: [
-                Align(
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(CF.rPill),
+        child: Container(
+          height: 6,
+          color: trackColor,
+          child: progress != null
+              ? Align(
                   alignment: Alignment.centerLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: progress!.clamp(0.04, 1.0),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: CF.volt,
+                        borderRadius: BorderRadius.circular(CF.rPill),
+                      ),
+                    ),
+                  ),
+                )
+              : FractionallySizedBox(
+                  widthFactor: 0.38,
+                  alignment: Alignment((animValue * 2.8) - 1.4, 0),
                   child: Container(
-                    width: barWidth,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(999),
-                      color: const Color(0xFF6366F1),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF6366F1).withValues(alpha: 0.4),
-                          blurRadius: 8,
-                          offset: const Offset(0, 1),
-                        ),
-                      ],
+                      color: CF.volt,
+                      borderRadius: BorderRadius.circular(CF.rPill),
                     ),
                   ),
                 ),
-
-                // Sliding laser beam effect
-                Positioned.fill(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
-                    child: FractionallySizedBox(
-                      widthFactor: 0.35,
-                      alignment: Alignment(
-                        (shimmerValue * 2.6) - 1.3,
-                        0,
-                      ),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              Colors.white.withValues(alpha: 0),
-                              Colors.white.withValues(alpha: 0.65),
-                              Colors.white.withValues(alpha: 0),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
+        ),
       );
 }
 
 /// ─────────────────────────────────────────────────────────────────────────
-/// FITFUEL COMPACT LOADER
-/// A drop-in replacement for standard CircularProgressIndicator anywhere in
-/// cards, buttons, or dialogs.
+/// COMPACT LOADER
+/// Drop-in athletic spinner for cards, buttons, or dialogs.
 /// ─────────────────────────────────────────────────────────────────────────
 class FitFuelCompactLoader extends StatefulWidget {
   const FitFuelCompactLoader({
     super.key,
     this.size = 32.0,
-    this.color = const Color(0xFF6366F1),
+    this.color = CF.volt,
   });
 
   final double size;
@@ -628,7 +409,7 @@ class _FitFuelCompactLoaderState extends State<FitFuelCompactLoader>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1400),
+      duration: const Duration(milliseconds: 1100),
     )..repeat();
   }
 
@@ -639,112 +420,108 @@ class _FitFuelCompactLoaderState extends State<FitFuelCompactLoader>
   }
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-        width: widget.size,
-        height: widget.size,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            // Rotating outer gradient ring
-            RotationTransition(
-              turns: _controller,
-              child: CustomPaint(
-                size: Size(widget.size, widget.size),
-                painter: _CompactRingPainter(color: widget.color),
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return SizedBox(
+      width: widget.size,
+      height: widget.size,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          RotationTransition(
+            turns: _controller,
+            child: CustomPaint(
+              size: Size(widget.size, widget.size),
+              painter: _CompactRingPainter(
+                color: widget.color,
+                trackColor: c.track,
               ),
             ),
-            // Center micro bolt
-            Icon(
-              Icons.bolt_rounded,
-              color: widget.color,
-              size: widget.size * 0.52,
-            ),
-          ],
-        ),
-      );
+          ),
+          Icon(
+            Icons.bolt_rounded,
+            color: widget.color == CF.volt ? c.accentText : widget.color,
+            size: widget.size * 0.48,
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _CompactRingPainter extends CustomPainter {
-  const _CompactRingPainter({required this.color});
+  const _CompactRingPainter({
+    required this.color,
+    required this.trackColor,
+  });
+
   final Color color;
+  final Color trackColor;
 
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Rect.fromLTWH(2, 2, size.width - 4, size.height - 4);
-    final paint = Paint()
+    final track = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.4
-      ..strokeCap = StrokeCap.round
-      ..shader = SweepGradient(
-        colors: [
-          color.withValues(alpha: 0),
-          color.withValues(alpha: 0.4),
-          color,
-        ],
-      ).createShader(rect);
+      ..strokeWidth = 2.6
+      ..color = trackColor;
+    canvas.drawOval(rect, track);
 
-    canvas.drawArc(rect, 0, math.pi * 1.5, false, paint);
+    final arc = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.6
+      ..strokeCap = StrokeCap.round
+      ..color = color;
+    canvas.drawArc(rect, -math.pi / 2, math.pi * 1.15, false, arc);
   }
 
   @override
   bool shouldRepaint(covariant _CompactRingPainter oldDelegate) =>
-      oldDelegate.color != color;
+      oldDelegate.color != color || oldDelegate.trackColor != trackColor;
 }
 
 /// ─────────────────────────────────────────────────────────────────────────
-/// FITFUEL FULLSCREEN LOADING OVERLAY DIALOG
-/// Helper utility to display a modal loading overlay during async processes.
+/// FULLSCREEN LOADING OVERLAY DIALOG
 /// ─────────────────────────────────────────────────────────────────────────
 class FitFuelLoadingOverlay {
   static void show(
     BuildContext context, {
-    String title = 'NIBBLO',
+    String title = 'CALFIT AI',
     String? message,
     List<String>? statusMessages,
     double? progress,
     String? logoAsset,
     Widget? logoWidget,
   }) {
-    showDialog(
+    showDialog<void>(
       context: context,
       barrierDismissible: false,
-      barrierColor: Colors.black.withValues(alpha: 0.55),
-      builder: (context) => PopScope(
-        canPop: false,
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+      barrierColor: CF.ink.withValues(alpha: 0.72),
+      builder: (dialogContext) {
+        final c = dialogContext.cf;
+        return PopScope(
+          canPop: false,
           child: Center(
             child: Container(
               margin: const EdgeInsets.symmetric(horizontal: 32),
-              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 36),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(28),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.18),
-                    blurRadius: 36,
-                    offset: const Offset(0, 14),
-                  ),
-                ],
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.8),
-                  width: 1.5,
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+              decoration: c.card(radius: CF.rCard),
+              child: Material(
+                color: Colors.transparent,
+                child: FitFuelLoadingProgress(
+                  size: 124,
+                  title: title,
+                  subtitle: message,
+                  statusMessages: statusMessages,
+                  progress: progress,
+                  logoAsset: logoAsset,
+                  logoWidget: logoWidget,
                 ),
-              ),
-              child: FitFuelLoadingProgress(
-                size: 130,
-                title: title,
-                subtitle: message,
-                statusMessages: statusMessages,
-                progress: progress,
-                logoAsset: logoAsset,
-                logoWidget: logoWidget,
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 

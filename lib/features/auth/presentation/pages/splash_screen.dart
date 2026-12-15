@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:fitfuel_ai/core/config/routes.dart';
 import 'package:fitfuel_ai/core/services/home_data_cache.dart';
+import 'package:fitfuel_ai/core/theme/cf_tokens.dart';
+import 'package:fitfuel_ai/shared/widgets/cf_widgets.dart';
 import 'package:fitfuel_ai/shared/widgets/fitfuel_loading.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -32,12 +34,12 @@ class _SplashScreenState extends State<SplashScreen>
 
     _rotationController = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 15),
+      duration: const Duration(seconds: 18),
     )..repeat();
 
     _pulseController = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 4),
+      duration: const Duration(milliseconds: 2200),
     )..repeat(reverse: true);
 
     _progressController = AnimationController(
@@ -123,96 +125,107 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return Scaffold(
+      backgroundColor: c.bg,
       body: SafeArea(
         child: Stack(
           alignment: Alignment.center,
           children: [
-            Positioned(
-              top: MediaQuery.of(context).size.height * 0.18,
-              child: AnimatedBuilder(
-                animation: Listenable.merge([_rotationController, _pulseController]),
-                builder: (context, child) {
-                  final pulse = (math.sin(_pulseController.value * math.pi * 2) + 1) / 2;
-                  final opacity = 0.4 + (pulse * 0.45);
-                  return Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Transform.rotate(
-                        angle: -_rotationController.value * 2 * math.pi * (15 / 18),
-                        child: CustomPaint(
-                          size: const Size(320, 320),
-                          painter: DottedCirclePainter(
-                            color: const Color(0xFF818CF8).withValues(alpha: opacity * 0.30),
-                            dashCount: 40,
-                            strokeWidth: 1.2,
-                          ),
+            // Subtle athletic precision rings in background
+            AnimatedBuilder(
+              animation: Listenable.merge([_rotationController, _pulseController]),
+              builder: (context, _) {
+                final pulse = 0.55 + (_pulseController.value * 0.45);
+                return Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Transform.rotate(
+                      angle: -_rotationController.value * 2 * math.pi * 0.6,
+                      child: CustomPaint(
+                        size: const Size(310, 310),
+                        painter: DottedCirclePainter(
+                          color: c.border.withValues(alpha: pulse * 0.7),
+                          dashCount: 44,
+                          strokeWidth: 1.2,
                         ),
                       ),
-                      Transform.rotate(
-                        angle: _rotationController.value * 2 * math.pi,
-                        child: CustomPaint(
-                          size: const Size(260, 260),
-                          painter: DottedCirclePainter(
-                            color: const Color(0xFF6366F1).withValues(alpha: opacity * 0.40),
-                            dashCount: 24,
-                            strokeWidth: 1.5,
-                          ),
+                    ),
+                    Transform.rotate(
+                      angle: _rotationController.value * 2 * math.pi,
+                      child: CustomPaint(
+                        size: const Size(240, 240),
+                        painter: DottedCirclePainter(
+                          color: CF.volt.withValues(alpha: pulse * 0.22),
+                          dashCount: 24,
+                          strokeWidth: 1.5,
                         ),
                       ),
-                    ],
-                  );
-                },
-              ),
+                    ),
+                  ],
+                );
+              },
             ),
+
+            // Center athletic pulse loader with CFLogo
             Center(
               child: AnimatedBuilder(
                 animation: _progressController,
-                builder: (context, child) => FitFuelLoadingProgress(
-                  size: 145,
+                builder: (context, _) => FitFuelLoadingProgress(
+                  size: 148,
                   progress: _progressController.value,
-                  title: 'NIBBLO',
-                  logoAsset: 'assets/images/app_logo.png',
+                  title: 'CALFIT AI',
+                  logoWidget: const CFLogo(size: 64, showWordmark: false),
                   showPercentage: true,
                   showLinearBar: true,
                   statusMessages: const [
-                    'INITIALIZING NEURAL ENGINE...',
-                    'SYNCHRONIZING PROFILE & METRICS...',
-                    'CALIBRATING VISUAL NUTRITION...',
-                    'PREPARING AI DASHBOARD...',
+                    'INITIALIZING VISION ENGINE...',
+                    'SYNCING ATHLETE PROFILE...',
+                    'CALIBRATING MACRO TARGETS...',
+                    'READY TO TRAIN...',
                   ],
                 ),
               ),
             ),
-            const Positioned(
+
+            // Bottom version eyebrow
+            Positioned(
               bottom: 24,
-              child: Text(
-                'VER 2.4.0 • DISTRIBUTED INTELLIGENCE',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: 'SF Pro Text',
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF94A3B8),
-                  letterSpacing: 1.5,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: const BoxDecoration(
+                      color: CF.volt,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  CFLabel(
+                    'CALFIT AI  •  VER 2.4.0',
+                    color: c.textFaint,
+                    size: 10,
+                  ),
+                ],
               ),
             ),
           ],
         ),
       ),
     );
+  }
 }
 
-
 class DottedCirclePainter extends CustomPainter {
-
   DottedCirclePainter({
     required this.color,
     required this.dashCount,
     required this.strokeWidth,
   });
+
   final Color color;
   final int dashCount;
   final double strokeWidth;
@@ -233,7 +246,7 @@ class DottedCirclePainter extends CustomPainter {
         canvas.drawArc(
           Rect.fromCircle(center: center, radius: radius),
           i * sweepAngle,
-          sweepAngle * 0.6,
+          sweepAngle * 0.55,
           false,
           paint,
         );
@@ -242,7 +255,8 @@ class DottedCirclePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant DottedCirclePainter oldDelegate) => oldDelegate.color != color ||
-        oldDelegate.dashCount != dashCount ||
-        oldDelegate.strokeWidth != strokeWidth;
+  bool shouldRepaint(covariant DottedCirclePainter oldDelegate) =>
+      oldDelegate.color != color ||
+      oldDelegate.dashCount != dashCount ||
+      oldDelegate.strokeWidth != strokeWidth;
 }

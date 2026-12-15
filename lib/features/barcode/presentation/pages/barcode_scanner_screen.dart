@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -10,8 +11,10 @@ import '../../../../core/di/service_locator.dart';
 import '../../../../core/domain/repositories/meal_repository.dart';
 import '../../../../core/services/home_data_refresh_notifier.dart';
 import '../../../../core/services/local_notification_service.dart';
+import '../../../../core/theme/cf_tokens.dart';
 import '../../../../core/utils/app_error_formatter.dart';
 import '../../../../screens/food_search_screen.dart';
+import '../../../../shared/widgets/cf_widgets.dart';
 import '../../../food_search/data/datasources/nutrition_api_datasource.dart';
 import '../../../meal_tracking/presentation/pages/meal_entry_screen.dart';
 
@@ -188,7 +191,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
       } else {
         await _showProductNotFoundSheet(displayLabel);
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) {
         Navigator.of(context, rootNavigator: true).pop(); // dismiss loading
         AppErrorFormatter.showFloatingSnackBar(
@@ -211,62 +214,54 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
   }
 
   void _showLoadingDialog(String code) {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => PopScope(
-        canPop: false,
-        child: Dialog(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-            decoration: BoxDecoration(
-              color: const Color(0xFF1E1714),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFF3D2F27), width: 1.2),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.6),
-                  blurRadius: 20,
-                  offset: const Offset(0, 10),
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) {
+          final c = ctx.cf;
+          return PopScope(
+            canPop: false,
+            child: Dialog(
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  borderRadius: BorderRadius.circular(CF.rCard),
+                  border: Border.all(color: c.border),
                 ),
-              ],
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: CircularProgressIndicator(
+                        color: CF.volt,
+                        backgroundColor: CF.volt.withValues(alpha: 0.16),
+                        strokeWidth: 3.5,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      'LOOKING UP PRODUCT',
+                      style: CFType.display(20, color: c.text),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Code: $code\nQuerying OpenFoodFacts Database',
+                      textAlign: TextAlign.center,
+                      style: CFType.body(12.5, color: c.textMuted),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: CircularProgressIndicator(
-                    color: Color(0xFF8F5BFF),
-                    strokeWidth: 3.5,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                const Text(
-                  'Looking Up Product...',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Barcode: $code\nQuerying OpenFoodFacts Database',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Color(0xFFB8A79B),
-                    fontSize: 12,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -301,36 +296,47 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                 date: now,
               );
               HomeDataRefreshNotifier.instance.refresh();
-            } catch (e) {
+            } on Object catch (e) {
               debugPrint('Failed to save barcode meal to Supabase: $e');
             }
           }
 
           // Trigger local notification
-          LocalNotificationService.instance.triggerMealLoggedNotification(
-            mealType: mealType,
-            foodName: foodName,
-            calories: calories,
+          unawaited(
+            LocalNotificationService.instance.triggerMealLoggedNotification(
+              mealType: mealType,
+              foodName: foodName,
+              calories: calories,
+            ),
           );
 
-          if (!mounted) return;
+          if (!mounted) {
+            return;
+          }
+          final c = context.cf;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              backgroundColor: const Color(0xFF10B981),
+              backgroundColor: c.surface,
               behavior: SnackBarBehavior.floating,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: c.border),
               ),
               content: Row(
                 children: [
-                  const Icon(Icons.check_circle_rounded, color: Colors.white),
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    color: CF.volt,
+                    size: 20,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       'Added "$foodName" ($calories kcal) to $mealType!',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
+                      style: CFType.body(
+                        13,
+                        color: c.text,
+                        weight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -348,193 +354,181 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
       context: context,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        decoration: BoxDecoration(
-          color: const Color(0xFF1E1714),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          border: Border.all(color: const Color(0xFF3D2F27)),
-        ),
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 38,
-                height: 4.5,
-                margin: const EdgeInsets.only(bottom: 16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF3D2F27),
-                  borderRadius: BorderRadius.circular(2.5),
-                ),
-              ),
-            ),
-            Container(
-              width: 52,
-              height: 52,
-              decoration: const BoxDecoration(
-                color: Color(0xFF331A18),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.search_off_rounded,
-                color: Color(0xFFFF6B6B),
-                size: 28,
-              ),
-            ),
-            const SizedBox(height: 14),
-            const Text(
-              'Product Not Found',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFFFAF4EE),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Barcode "$barcode" was not found in OpenFoodFacts database.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 13,
-                color: Color(0xFFB8A79B),
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton.icon(
-              onPressed: () {
-                Navigator.pop(ctx);
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const FoodSearchScreen(mealType: 'lunch'),
+      builder: (ctx) {
+        final c = ctx.cf;
+        return Container(
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            border: Border(top: BorderSide(color: c.border)),
+          ),
+          padding: const EdgeInsets.fromLTRB(CF.pagePad, 4, CF.pagePad, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const CFSheetHandle(),
+              Center(
+                child: Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: CF.error.withValues(alpha: 0.14),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: CF.error.withValues(alpha: 0.35),
+                    ),
                   ),
-                );
-              },
-              icon: const Icon(Icons.search_rounded, size: 18),
-              label: const Text('Search Food by Name'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF8F5BFF),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  child: const Icon(
+                    Icons.search_off_rounded,
+                    color: CF.error,
+                    size: 28,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 10),
-            OutlinedButton(
-              onPressed: () => Navigator.pop(ctx),
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: Color(0xFF3D2F27)),
-                foregroundColor: const Color(0xFFFAF4EE),
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
+              const SizedBox(height: 14),
+              Text(
+                'PRODUCT NOT FOUND',
+                textAlign: TextAlign.center,
+                style: CFType.display(24, color: c.text),
               ),
-              child: const Text('Scan Another Item'),
-            ),
-          ],
-        ),
-      ),
+              const SizedBox(height: 6),
+              Text(
+                'Barcode "$barcode" was not found in the OpenFoodFacts database.',
+                textAlign: TextAlign.center,
+                style: CFType.body(13, color: c.textMuted),
+              ),
+              const SizedBox(height: 22),
+              CFButton(
+                label: 'SEARCH FOOD BY NAME',
+                icon: Icons.search_rounded,
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  unawaited(
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            const FoodSearchScreen(mealType: 'lunch'),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 10),
+              CFButton(
+                label: 'SCAN ANOTHER ITEM',
+                variant: CFButtonVariant.outline,
+                onPressed: () => Navigator.pop(ctx),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
   void _showManualEntryDialog() {
     final controller = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E1714),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: Color(0xFF3D2F27), width: 1.2),
-        ),
-        title: const Row(
-          children: [
-            Icon(Icons.keyboard_rounded, color: Color(0xFF8F5BFF), size: 22),
-            SizedBox(width: 10),
-            Text(
-              'Enter Barcode',
-              style: TextStyle(
-                color: Color(0xFFFAF4EE),
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-              ),
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (ctx) {
+          final c = ctx.cf;
+          return AlertDialog(
+            backgroundColor: c.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(CF.rCard),
+              side: BorderSide(color: c.border),
             ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Type the 8, 12, or 13-digit code located beneath the product barcode:',
-              style: TextStyle(color: Color(0xFFB8A79B), fontSize: 13, height: 1.4),
+            title: Row(
+              children: [
+                const CFIconBadge(
+                  icon: Icons.keyboard_rounded,
+                  color: CF.volt,
+                  solid: true,
+                  size: 36,
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  'ENTER BARCODE',
+                  style: CFType.display(22, color: c.text),
+                ),
+              ],
             ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: controller,
-              keyboardType: TextInputType.number,
-              autofocus: true,
-              style: const TextStyle(
-                color: Color(0xFFFAF4EE),
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 1.2,
-              ),
-              decoration: InputDecoration(
-                hintText: 'e.g. 3017620422003',
-                hintStyle: TextStyle(
-                  color: const Color(0xFFB8A79B).withValues(alpha: 0.5),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Type the 8, 12, or 13-digit code located beneath the product barcode:',
+                  style: CFType.body(13, color: c.textMuted),
                 ),
-                filled: true,
-                fillColor: const Color(0xFF29201B),
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Color(0xFF3D2F27)),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: controller,
+                  keyboardType: TextInputType.number,
+                  autofocus: true,
+                  cursorColor: c.accentText,
+                  style: CFType.number(22, color: c.text),
+                  decoration: InputDecoration(
+                    hintText: 'e.g. 3017620422003',
+                    hintStyle: CFType.body(14, color: c.textFaint),
+                    filled: true,
+                    fillColor: c.surfaceAlt,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(color: c.border),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(color: c.border),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(
+                        color: CF.volt,
+                        width: 1.8,
+                      ),
+                    ),
+                  ),
                 ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Color(0xFF3D2F27)),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide:
-                      const BorderSide(color: Color(0xFF8F5BFF), width: 1.8),
-                ),
-              ),
+              ],
             ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel', style: TextStyle(color: Color(0xFFB8A79B))),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final code = controller.text.trim();
-              if (code.isNotEmpty) {
-                Navigator.pop(ctx);
-                _handleBarcodeDetected(code);
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF8F5BFF),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+            actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+            actions: [
+              Row(
+                children: [
+                  Expanded(
+                    child: CFButton(
+                      label: 'CANCEL',
+                      variant: CFButtonVariant.outline,
+                      height: 46,
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: CFButton(
+                      label: 'LOOKUP',
+                      height: 46,
+                      onPressed: () {
+                        final code = controller.text.trim();
+                        if (code.isNotEmpty) {
+                          Navigator.pop(ctx);
+                          unawaited(_handleBarcodeDetected(code));
+                        }
+                      },
+                    ),
+                  ),
+                ],
               ),
-            ),
-            child: const Text('Lookup'),
-          ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -545,7 +539,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
     final scanAreaSize = (size.width * 0.72).clamp(240.0, 310.0);
 
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: CF.ink,
       body: Stack(
         children: [
           // 1. Camera View or Fallback
@@ -555,12 +549,14 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                 : MobileScanner(
                     controller: _controller,
                     onDetect: (capture) {
-                      if (_isProcessing) return;
+                      if (_isProcessing) {
+                        return;
+                      }
                       final barcodes = capture.barcodes;
                       for (final barcode in barcodes) {
                         final raw = barcode.rawValue ?? barcode.displayValue;
                         if (raw != null && raw.trim().isNotEmpty) {
-                          _handleBarcodeDetected(raw);
+                          unawaited(_handleBarcodeDetected(raw));
                           break;
                         }
                       }
@@ -579,16 +575,12 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                   ),
           ),
 
-          // 2. Cutout Overlay & Laser
+          // 2. Cutout Overlay & Animated VOLT Laser
           Positioned.fill(
-            child: CustomPaint(
-              painter: _ScannerOverlayPainter(
-                scanAreaSize: scanAreaSize,
-                laserProgress: _laserAnimation.value,
-              ),
+            child: IgnorePointer(
               child: AnimatedBuilder(
                 animation: _laserAnimation,
-                builder: (context, child) => CustomPaint(
+                builder: (context, _) => CustomPaint(
                   painter: _ScannerOverlayPainter(
                     scanAreaSize: scanAreaSize,
                     laserProgress: _laserAnimation.value,
@@ -611,8 +603,8 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                 child: Row(
                   children: [
                     // Back button
-                    _buildGlassIconButton(
-                      icon: Icons.arrow_back_ios_new_rounded,
+                    _buildHudIconButton(
+                      icon: Icons.arrow_back_rounded,
                       onTap: () {
                         if (context.canPop()) {
                           context.pop();
@@ -621,53 +613,49 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                         }
                       },
                     ),
-                    const SizedBox(width: 14),
-                    const Expanded(
+                    const SizedBox(width: 12),
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Scan Barcode or QR Code',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                            ),
+                            'BARCODE SCAN',
+                            style: CFType.display(22, color: Colors.white),
                           ),
-                          SizedBox(height: 2),
+                          const SizedBox(height: 1),
                           Text(
-                            'Point camera at food packaging or QR code',
-                            style: TextStyle(
-                              color: Color(0xFFD1C7BD),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
+                            'Point at food packaging or QR code',
+                            style: CFType.body(
+                              12,
+                              color: Colors.white.withValues(alpha: 0.72),
                             ),
                           ),
                         ],
                       ),
                     ),
                     // Torch Toggle
-                    _buildGlassIconButton(
+                    _buildHudIconButton(
                       icon: _isFlashOn
                           ? Icons.flash_on_rounded
                           : Icons.flash_off_rounded,
-                      iconColor:
-                          _isFlashOn ? const Color(0xFFFBBF24) : Colors.white,
+                      iconColor: _isFlashOn ? CF.volt : Colors.white,
+                      borderColor:
+                          _isFlashOn ? CF.volt.withValues(alpha: 0.65) : null,
                       onTap: () async {
                         try {
                           await _controller.toggleTorch();
                           setState(() => _isFlashOn = !_isFlashOn);
-                        } catch (_) {}
+                        } on Object catch (_) {}
                       },
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     // Switch Camera
-                    _buildGlassIconButton(
+                    _buildHudIconButton(
                       icon: Icons.flip_camera_ios_rounded,
                       onTap: () async {
                         try {
                           await _controller.switchCamera();
-                        } catch (_) {}
+                        } on Object catch (_) {}
                       },
                     ),
                   ],
@@ -684,23 +672,12 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
             child: SafeArea(
               top: false,
               child: Container(
-                margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1E1714).withValues(alpha: 0.94),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: const Color(0xFF3D2F27),
-                    width: 1.2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.4),
-                      blurRadius: 16,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
+                  color: CF.dark.surface.withValues(alpha: 0.96),
+                  borderRadius: BorderRadius.circular(CF.rCard),
+                  border: Border.all(color: CF.dark.border),
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -709,55 +686,47 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                     Row(
                       children: [
                         const Icon(
-                          Icons.touch_app_rounded,
+                          Icons.bolt_rounded,
                           size: 16,
-                          color: Color(0xFF8F5BFF),
+                          color: CF.volt,
                         ),
                         const SizedBox(width: 6),
-                        const Text(
+                        Text(
                           'QUICK TEST BARCODES',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.1,
-                            color: Color(0xFFB8A79B),
+                          style: CFType.label(
+                            color: CF.dark.textMuted,
+                            size: 10.5,
+                            weight: FontWeight.w800,
                           ),
                         ),
                         const Spacer(),
                         Text(
                           'Tap to test',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: const Color(0xFFB8A79B).withValues(alpha: 0.8),
-                          ),
+                          style: CFType.body(11, color: CF.dark.textFaint),
                         ),
                       ],
                     ),
                     const SizedBox(height: 10),
-                    // Chips Carousel
+                    // Sample Barcodes Carousel
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       physics: const BouncingScrollPhysics(),
                       child: Row(
-                        children: _sampleBarcodes.map((sample) {
-                          return Padding(
+                        children: _sampleBarcodes.map((sample) => Padding(
                             padding: const EdgeInsets.only(right: 8),
-                            child: InkWell(
-                              onTap: () =>
-                                  _handleBarcodeDetected(sample['code']!),
-                              borderRadius: BorderRadius.circular(12),
+                            child: CFPressable(
+                              onTap: () => unawaited(
+                                _handleBarcodeDetected(sample['code']!),
+                              ),
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 12,
                                   vertical: 8,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF29201B),
+                                  color: CF.dark.surfaceAlt,
                                   borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: const Color(0xFF3D2F27),
-                                  ),
+                                  border: Border.all(color: CF.dark.border),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -769,44 +738,26 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                                     const SizedBox(width: 6),
                                     Text(
                                       sample['name']!,
-                                      style: const TextStyle(
-                                        color: Color(0xFFFAF4EE),
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w700,
+                                      style: CFType.title(
+                                        12.5,
+                                        color: CF.dark.text,
+                                        weight: FontWeight.w700,
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
                             ),
-                          );
-                        }).toList(),
+                          )).toList(),
                       ),
                     ),
                     const SizedBox(height: 14),
-                    // Manual entry button
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: _showManualEntryDialog,
-                        icon: const Icon(Icons.keyboard_rounded, size: 18),
-                        label: const Text(
-                          'Enter Barcode Manually',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF8F5BFF),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                      ),
+                    // Manual entry CTA
+                    CFButton(
+                      label: 'ENTER BARCODE MANUALLY',
+                      icon: Icons.keyboard_rounded,
+                      height: 50,
+                      onPressed: _showManualEntryDialog,
                     ),
                   ],
                 ),
@@ -818,28 +769,25 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
     );
   }
 
-  Widget _buildGlassIconButton({
+  Widget _buildHudIconButton({
     required IconData icon,
     required VoidCallback onTap,
     Color iconColor = Colors.white,
+    Color? borderColor,
   }) =>
-      GestureDetector(
-        onTap: () {
-          unawaited(HapticFeedback.selectionClick());
-          onTap();
-        },
+      CFPressable(
+        onTap: onTap,
         child: Container(
           width: 42,
           height: 42,
           decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.45),
+            color: CF.ink.withValues(alpha: 0.72),
             shape: BoxShape.circle,
             border: Border.all(
-              color: Colors.white.withValues(alpha: 0.15),
-              width: 1,
+              color: borderColor ?? Colors.white.withValues(alpha: 0.14),
             ),
           ),
-          child: Icon(icon, color: iconColor, size: 20),
+          child: Icon(icon, color: iconColor, size: 19),
         ),
       );
 
@@ -853,38 +801,30 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                 width: 72,
                 height: 72,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF8F5BFF).withValues(alpha: 0.15),
+                  color: CF.volt.withValues(alpha: 0.14),
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: const Color(0xFF8F5BFF).withValues(alpha: 0.4),
+                    color: CF.volt.withValues(alpha: 0.4),
                   ),
                 ),
                 child: const Icon(
                   Icons.qr_code_scanner_rounded,
-                  size: 36,
-                  color: Color(0xFF8F5BFF),
+                  size: 34,
+                  color: CF.volt,
                 ),
               ),
               const SizedBox(height: 18),
-              const Text(
-                'Ready to Scan',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                ),
+              Text(
+                'READY TO SCAN',
+                style: CFType.display(24, color: Colors.white),
               ),
               const SizedBox(height: 8),
               Text(
                 _cameraErrorMessage != null
-                    ? 'Camera hardware is not available on iOS Simulator.\nUse the sample barcode buttons below or enter any barcode manually!'
+                    ? 'Camera hardware is not available on this device.\nUse the sample barcodes below or enter any code manually.'
                     : 'Point your camera at any packaged food barcode to instantly pull nutritional data.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Color(0xFFB8A79B),
-                  fontSize: 13,
-                  height: 1.45,
-                ),
+                style: CFType.body(13, color: CF.dark.textMuted),
               ),
             ],
           ),
@@ -893,7 +833,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
 }
 
 // ─────────────────────────────────────────────
-//  Scanner Reticle & Animated Laser Painter
+//  VOLT Targeting Reticle & Animated Laser Painter
 // ─────────────────────────────────────────────
 class _ScannerOverlayPainter extends CustomPainter {
   _ScannerOverlayPainter({
@@ -912,108 +852,113 @@ class _ScannerOverlayPainter extends CustomPainter {
       height: scanAreaSize * 0.85,
     );
 
-    // 1. Dim background cutout
+    // 1. Dim athletic scrim cutout
     final backgroundPath = Path()
       ..addRect(Rect.fromLTWH(0, 0, size.width, size.height));
     final cutoutPath = Path()
-      ..addRRect(RRect.fromRectAndRadius(scanRect, const Radius.circular(20)));
+      ..addRRect(RRect.fromRectAndRadius(scanRect, const Radius.circular(18)));
 
     final overlayPath =
         Path.combine(PathOperation.difference, backgroundPath, cutoutPath);
     final overlayPaint = Paint()
-      ..color = Colors.black.withValues(alpha: 0.58)
+      ..color = CF.ink.withValues(alpha: 0.68)
       ..style = PaintingStyle.fill;
     canvas.drawPath(overlayPath, overlayPaint);
 
-    // 2. Corner brackets
+    // Subtle cutout guide outline
+    final guidePaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.12)
+      ..strokeWidth = 1
+      ..style = PaintingStyle.stroke;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(scanRect, const Radius.circular(18)),
+      guidePaint,
+    );
+
+    // 2. Sharp VOLT corner brackets
     final cornerPaint = Paint()
-      ..color = const Color(0xFF8F5BFF)
-      ..strokeWidth = 4.5
-      ..strokeCap = StrokeCap.round
+      ..color = CF.volt
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.square
       ..style = PaintingStyle.stroke;
 
-    const cornerLength = 26.0;
-    const cornerRadius = 20.0;
+    const cornerLength = 28.0;
+    const cornerRadius = 14.0;
 
-    // Top-Left
-    canvas.drawPath(
-      Path()
-        ..moveTo(scanRect.left, scanRect.top + cornerLength)
-        ..lineTo(scanRect.left, scanRect.top + cornerRadius)
-        ..arcToPoint(
-          Offset(scanRect.left + cornerRadius, scanRect.top),
-          radius: const Radius.circular(cornerRadius),
-        )
-        ..lineTo(scanRect.left + cornerLength, scanRect.top),
-      cornerPaint,
-    );
+    // Corner brackets (TL, TR, BL, BR)
+    canvas
+      ..drawPath(
+        Path()
+          ..moveTo(scanRect.left, scanRect.top + cornerLength)
+          ..lineTo(scanRect.left, scanRect.top + cornerRadius)
+          ..arcToPoint(
+            Offset(scanRect.left + cornerRadius, scanRect.top),
+            radius: const Radius.circular(cornerRadius),
+          )
+          ..lineTo(scanRect.left + cornerLength, scanRect.top),
+        cornerPaint,
+      )
+      ..drawPath(
+        Path()
+          ..moveTo(scanRect.right - cornerLength, scanRect.top)
+          ..lineTo(scanRect.right - cornerRadius, scanRect.top)
+          ..arcToPoint(
+            Offset(scanRect.right, scanRect.top + cornerRadius),
+            radius: const Radius.circular(cornerRadius),
+          )
+          ..lineTo(scanRect.right, scanRect.top + cornerLength),
+        cornerPaint,
+      )
+      ..drawPath(
+        Path()
+          ..moveTo(scanRect.left, scanRect.bottom - cornerLength)
+          ..lineTo(scanRect.left, scanRect.bottom - cornerRadius)
+          ..arcToPoint(
+            Offset(scanRect.left + cornerRadius, scanRect.bottom),
+            radius: const Radius.circular(cornerRadius),
+          )
+          ..lineTo(scanRect.left + cornerLength, scanRect.bottom),
+        cornerPaint,
+      )
+      ..drawPath(
+        Path()
+          ..moveTo(scanRect.right - cornerLength, scanRect.bottom)
+          ..lineTo(scanRect.right - cornerRadius, scanRect.bottom)
+          ..arcToPoint(
+            Offset(scanRect.right, scanRect.bottom - cornerRadius),
+            radius: const Radius.circular(cornerRadius),
+          )
+          ..lineTo(scanRect.right, scanRect.bottom - cornerLength),
+        cornerPaint,
+      );
 
-    // Top-Right
-    canvas.drawPath(
-      Path()
-        ..moveTo(scanRect.right - cornerLength, scanRect.top)
-        ..lineTo(scanRect.right - cornerRadius, scanRect.top)
-        ..arcToPoint(
-          Offset(scanRect.right, scanRect.top + cornerRadius),
-          radius: const Radius.circular(cornerRadius),
-        )
-        ..lineTo(scanRect.right, scanRect.top + cornerLength),
-      cornerPaint,
-    );
-
-    // Bottom-Left
-    canvas.drawPath(
-      Path()
-        ..moveTo(scanRect.left, scanRect.bottom - cornerLength)
-        ..lineTo(scanRect.left, scanRect.bottom - cornerRadius)
-        ..arcToPoint(
-          Offset(scanRect.left + cornerRadius, scanRect.bottom),
-          radius: const Radius.circular(cornerRadius),
-        )
-        ..lineTo(scanRect.left + cornerLength, scanRect.bottom),
-      cornerPaint,
-    );
-
-    // Bottom-Right
-    canvas.drawPath(
-      Path()
-        ..moveTo(scanRect.right - cornerLength, scanRect.bottom)
-        ..lineTo(scanRect.right - cornerRadius, scanRect.bottom)
-        ..arcToPoint(
-          Offset(scanRect.right, scanRect.bottom - cornerRadius),
-          radius: const Radius.circular(cornerRadius),
-        )
-        ..lineTo(scanRect.right, scanRect.bottom - cornerLength),
-      cornerPaint,
-    );
-
-    // 3. Animated Laser Beam
-    final laserY = scanRect.top + (scanRect.height * laserProgress);
+    // 3. Animated VOLT Laser Line
+    final laserY = scanRect.top + 12 + ((scanRect.height - 24) * laserProgress);
     final laserRect = Rect.fromLTWH(
-      scanRect.left + 8,
+      scanRect.left + 10,
       laserY - 1.5,
-      scanRect.width - 16,
+      scanRect.width - 20,
       3,
     );
 
-    final laserGlowPaint = Paint()
+    final laserPaint = Paint()
       ..shader = const LinearGradient(
         colors: [
           Colors.transparent,
-          Color(0xFF8F5BFF),
-          Color(0xFFC084FC),
-          Color(0xFF8F5BFF),
+          CF.volt,
+          CF.voltSoft,
+          CF.volt,
           Colors.transparent,
         ],
         stops: [0.0, 0.25, 0.5, 0.75, 1.0],
       ).createShader(laserRect)
-      ..strokeWidth = 3
+      ..strokeWidth = 2.8
       ..style = PaintingStyle.stroke;
 
     canvas.drawLine(
-      Offset(scanRect.left + 8, laserY),
-      Offset(scanRect.right - 8, laserY),
-      laserGlowPaint,
+      Offset(scanRect.left + 10, laserY),
+      Offset(scanRect.right - 10, laserY),
+      laserPaint,
     );
   }
 

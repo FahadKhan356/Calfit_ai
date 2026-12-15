@@ -9,8 +9,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthState;
 
 import '../../../../core/config/routes.dart';
-import '../../../../core/constants/app_colors.dart';
+import '../../../../core/theme/cf_tokens.dart';
 import '../../../../core/utils/app_error_formatter.dart';
+import '../../../../shared/widgets/cf_widgets.dart';
 import '../bloc/auth_bloc.dart';
 
 class SignupScreen extends StatefulWidget {
@@ -197,130 +198,141 @@ class _SignupScreenState extends State<SignupScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-      backgroundColor: const Color(AppColors.authBackground),
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return Scaffold(
+      backgroundColor: c.bg,
       body: SafeArea(
         child: Column(
           children: [
             Expanded(
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 22),
+                padding: const EdgeInsets.symmetric(horizontal: CF.pagePad),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SizedBox(height: 20),
-                    // Back button
-                    GestureDetector(
-                      onTap: _handleBack,
-                      child: Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: const Color(AppColors.backgroundLight),
-                          borderRadius: BorderRadius.circular(10),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.06),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
+                    const SizedBox(height: 16),
+
+                    // ── Top bar ──
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        CFIconButton(
+                          icon: Icons.arrow_back_rounded,
+                          onTap: _handleBack,
                         ),
-                        child: const Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          size: 16,
-                          color: Color(AppColors.authHeadline),
-                        ),
+                        const CFLogo(size: 30),
+                      ],
+                    ),
+
+                    const SizedBox(height: 30),
+
+                    // ── Display Heading ──
+                    CFLabel('NEW ATHLETE', color: c.accentText),
+                    const SizedBox(height: 8),
+                    Text(
+                      'JOIN CALFIT AI',
+                      style: CFType.display(
+                        42,
+                        color: c.text,
+                        weight: FontWeight.w900,
                       ),
                     ),
-                    const SizedBox(height: 28),
-                    const Text(
-                      'Join Calfit AI',
-                      style: TextStyle(
-                        fontSize: 27,
-                        fontWeight: FontWeight.w800,
-                        color: Color(AppColors.authHeadline),
-                        height: 1.22,
-                        letterSpacing: -0.3,
-                      ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Start your personalized nutrition & performance plan.',
+                      style: CFType.body(14, color: c.textMuted),
                     ),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'Start your personalized nutrition journey',
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        color: Color(AppColors.authBody),
-                        height: 1.6,
-                        fontWeight: FontWeight.w400,
-                        letterSpacing: 0.1,
-                      ),
-                    ),
-                    const SizedBox(height: 36),
+
+                    const SizedBox(height: 30),
+
+                    const CFLabel('FULL NAME'),
+                    const SizedBox(height: 8),
                     _buildTextField(
+                      context,
                       controller: _nameController,
-                      hintText: 'Full Name',
-                      icon: Icons.person_outlined,
+                      hintText: 'Your full name',
+                      icon: Icons.person_outline_rounded,
                       textCapitalization: TextCapitalization.words,
                     ),
+
                     const SizedBox(height: 16),
+
+                    const CFLabel('EMAIL'),
+                    const SizedBox(height: 8),
                     _buildTextField(
+                      context,
                       controller: _emailController,
-                      hintText: 'Email',
-                      icon: Icons.email_outlined,
+                      hintText: 'you@example.com',
+                      icon: Icons.mail_outline_rounded,
                       keyboardType: TextInputType.emailAddress,
                     ),
+
                     const SizedBox(height: 16),
+
+                    const CFLabel('PASSWORD'),
+                    const SizedBox(height: 8),
                     _buildTextField(
+                      context,
                       controller: _passwordController,
-                      hintText: 'Password',
-                      icon: Icons.lock_outlined,
+                      hintText: 'Minimum 8 characters',
+                      icon: Icons.lock_outline_rounded,
                       obscureText: _obscurePassword,
                       onToggleObscure: () =>
                           setState(() => _obscurePassword = !_obscurePassword),
                     ),
+
                     const SizedBox(height: 16),
+
+                    const CFLabel('CONFIRM PASSWORD'),
+                    const SizedBox(height: 8),
                     _buildTextField(
+                      context,
                       controller: _confirmPasswordController,
-                      hintText: 'Confirm Password',
-                      icon: Icons.lock_outlined,
+                      hintText: 'Re-enter your password',
+                      icon: Icons.lock_outline_rounded,
                       obscureText: _obscureConfirm,
                       onToggleObscure: () =>
                           setState(() => _obscureConfirm = !_obscureConfirm),
                     ),
-                    const SizedBox(height: 24),
-                    _AuthButton(
-                      label: 'Create Account',
-                      isLoading: _isLoading,
-                      onTap: _handleSignUp,
+
+                    const SizedBox(height: 28),
+
+                    CFButton(
+                      label: 'CREATE ACCOUNT',
+                      loading: _isLoading,
+                      onPressed: _handleSignUp,
                     ),
-                    const SizedBox(height: 20),
+
+                    const SizedBox(height: 24),
                   ],
                 ),
               ),
             ),
+
+            // ── Bottom sign-in prompt ──
             Container(
-              color: const Color(AppColors.authBackground),
-              padding: const EdgeInsets.fromLTRB(22, 12, 22, 24),
+              decoration: BoxDecoration(
+                color: c.bg,
+                border: Border(top: BorderSide(color: c.borderSubtle)),
+              ),
+              padding: const EdgeInsets.fromLTRB(CF.pagePad, 14, CF.pagePad, 20),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Text(
+                  Text(
                     'Already have an account? ',
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      color: Color(AppColors.authBody),
-                      fontWeight: FontWeight.w400,
-                    ),
+                    style: CFType.body(13.5, color: c.textMuted),
                   ),
                   GestureDetector(
                     onTap: () => context.go(AppRoutes.login),
-                    child: const Text(
+                    child: Text(
                       'Sign In',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        color: Color(AppColors.authPurple),
-                        fontWeight: FontWeight.w700,
+                      style: CFType.title(
+                        13.5,
+                        color: c.accentText,
+                        weight: FontWeight.w800,
                       ),
                     ),
                   ),
@@ -331,8 +343,10 @@ class _SignupScreenState extends State<SignupScreen> {
         ),
       ),
     );
+  }
 
-  Widget _buildTextField({
+  Widget _buildTextField(
+    BuildContext context, {
     required TextEditingController controller,
     required String hintText,
     required IconData icon,
@@ -340,125 +354,50 @@ class _SignupScreenState extends State<SignupScreen> {
     TextCapitalization textCapitalization = TextCapitalization.none,
     bool obscureText = false,
     VoidCallback? onToggleObscure,
-  }) => TextField(
+  }) {
+    final c = context.cf;
+    return TextField(
       controller: controller,
       keyboardType: keyboardType,
       textCapitalization: textCapitalization,
       obscureText: obscureText,
+      style: CFType.body(15, color: c.text, weight: FontWeight.w600),
+      cursorColor: CF.volt,
       decoration: InputDecoration(
         hintText: hintText,
-        prefixIcon: Icon(
-          icon,
-          color: const Color(AppColors.authBody),
-          size: 22,
-        ),
+        hintStyle: CFType.body(14, color: c.textFaint),
+        prefixIcon: Icon(icon, color: c.textMuted, size: 20),
         suffixIcon: onToggleObscure != null
             ? IconButton(
                 icon: Icon(
                   obscureText
                       ? Icons.visibility_outlined
                       : Icons.visibility_off_outlined,
-                  color: const Color(AppColors.authBody),
-                  size: 22,
+                  color: c.textMuted,
+                  size: 20,
                 ),
                 onPressed: onToggleObscure,
               )
             : null,
         filled: true,
-        fillColor: const Color(AppColors.backgroundLight),
+        fillColor: c.surfaceAlt,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 16,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(
-            color: Color(AppColors.authBorder),
-            width: 1.2,
-          ),
+          borderRadius: BorderRadius.circular(CF.rTile),
+          borderSide: BorderSide(color: c.border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(
-            color: Color(AppColors.authBorder),
-            width: 1.2,
-          ),
+          borderRadius: BorderRadius.circular(CF.rTile),
+          borderSide: BorderSide(color: c.border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(
-            color: Color(AppColors.authPurple),
-            width: 1.8,
-          ),
-        ),
-        hintStyle: TextStyle(
-          fontSize: 14,
-          color: const Color(AppColors.authBody).withValues(alpha: 0.7),
+          borderRadius: BorderRadius.circular(CF.rTile),
+          borderSide: const BorderSide(color: CF.volt, width: 1.8),
         ),
       ),
     );
-}
-
-class _AuthButton extends StatelessWidget {
-  const _AuthButton({
-    required this.label,
-    required this.onTap,
-    this.isLoading = false,
-  });
-
-  final String label;
-  final VoidCallback onTap;
-  final bool isLoading;
-
-  @override
-  Widget build(BuildContext context) => Container(
-      width: double.infinity,
-      height: 56,
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [
-            Color(AppColors.authPurpleLight),
-            Color(AppColors.authPurpleDark),
-          ],
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(AppColors.authPurple).withValues(alpha: 0.38),
-            blurRadius: 22,
-            offset: const Offset(0, 9),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          splashColor: Colors.white.withValues(alpha: 0.12),
-          onTap: isLoading ? null : onTap,
-          child: Center(
-            child: isLoading
-                ? const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                    ),
-                  )
-                : Text(
-                    label,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.2,
-                    ),
-                  ),
-          ),
-        ),
-      ),
-    );
+  }
 }

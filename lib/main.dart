@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -15,11 +17,16 @@ void main() async {
   // Load environment variables
   await dotenv.load(fileName: '.env', isOptional: true);
 
-  // Initialize Supabase
-  await Supabase.initialize(
-    url: AppConstants.supabaseUrl,
-    anonKey: AppConstants.supabaseAnonKey,
-  );
+  // Initialize Supabase with a timeout guard so deep-link / auth checks
+  // never block first-frame rendering on iOS.
+  try {
+    await Supabase.initialize(
+      url: AppConstants.supabaseUrl,
+      anonKey: AppConstants.supabaseAnonKey,
+    ).timeout(const Duration(seconds: 4));
+  } catch (e) {
+    debugPrint('Supabase init warning: $e');
+  }
 
   // Initialize Dependency Injection
   await initDependencies();
@@ -38,8 +45,8 @@ void main() async {
   // Pre-load theme mode preference
   await AppThemeController.instance.loadTheme();
 
-  // Initialize Local Notifications Service
-  await LocalNotificationService.instance.init();
-  
+  // Initialize Local Notifications without blocking the first frame
+  unawaited(LocalNotificationService.instance.init());
+
   runApp(const FitFuelApp());
 }

@@ -86,7 +86,7 @@ class _IntroPage extends StatelessWidget {
 
                     // ── Body text ──
                     const Text(
-                      'Nibblo uses advanced vision to instantly scan your meals, track macros, and help you reach your health goals effortlessly.',
+                      'Calfit AI uses advanced vision to instantly scan your meals, track macros, and help you reach your health goals effortlessly.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 15.5,

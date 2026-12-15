@@ -409,7 +409,7 @@ class _ProTipBanner extends StatelessWidget {
                   ),
                   TextSpan(
                     text:
-                        'You can always change your goal later in settings. Nibblo adjusts dynamically as you progress.',
+                        'You can always change your goal later in settings. Calfit AI adjusts dynamically as you progress.',
                   ),
                 ],
               ),

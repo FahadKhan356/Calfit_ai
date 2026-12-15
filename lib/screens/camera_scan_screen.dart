@@ -959,7 +959,7 @@ class _CameraViewfinder extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 const Text(
-                  'Nibblo AI Vision',
+                  'Calfit AI Vision',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 14,
@@ -1219,7 +1219,7 @@ class _ResultsSheet extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${results.length} item${results.length == 1 ? '' : 's'} identified by Nibblo AI',
+                        '${results.length} item${results.length == 1 ? '' : 's'} identified by Calfit AI',
                         style: TextStyle(
                           fontSize: 12.5,
                           color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),

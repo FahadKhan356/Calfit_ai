@@ -17,7 +17,7 @@ class FitFuelApp extends StatelessWidget {
         child: ListenableBuilder(
           listenable: AppThemeController.instance,
           builder: (context, _) => MaterialApp.router(
-            title: 'Nibblo',
+            title: 'Calfit AI',
             debugShowCheckedModeBanner: false,
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,

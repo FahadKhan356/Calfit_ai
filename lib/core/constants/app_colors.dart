@@ -1,67 +1,67 @@
+/// Legacy integer colour tokens, remapped onto the Calfit AI "VOLT" palette.
+/// New code should use `CF` / `context.cf` from `core/theme/cf_tokens.dart`.
 class AppColors {
-  // Arctic Glass palette (App-wide)
-  static const primary = 0xFF2563EB; // Primary blue
-  static const primaryDark = 0xFF1346B8;
-  static const primaryLight = 0xFF60A5FA;
+  // Primary = electric volt
+  static const primary = 0xFFC6F432;
+  static const primaryDark = 0xFF4F6B00;
+  static const primaryLight = 0xFFDDFB7A;
 
-  // Secondary (kept similar to accent usage)
-  static const secondary = 0xFF0EA5E9; // Accent/secondary cyan
-  static const secondaryDark = 0xFF0A84B3;
-  static const secondaryLight = 0xFF67E8F9;
+  static const secondary = 0xFF2FD5F5;
+  static const secondaryDark = 0xFF0FA3C0;
+  static const secondaryLight = 0xFF8AEBFB;
 
-  // Accent (alias to secondary for this palette)
-  static const accent = 0xFF0EA5E9;
+  static const accent = 0xFFC6F432;
 
-  // Onboarding & Auth Purple Theme
-  static const authPurple = 0xFF5B4EE8;
-  static const authPurpleLight = 0xFF7B6FF0;
-  static const authPurpleBg = 0xFFEDEBFB;
-  static const authPurpleTip = 0xFFE8E5FB;
-  static const authPurpleDark = 0xFF4B3FD8;
+  // Former onboarding/auth purple → ink (high-contrast athletic CTA colour)
+  static const authPurple = 0xFF0A0A0B;
+  static const authPurpleLight = 0xFF2A2A2E;
+  static const authPurpleBg = 0xFFEAEAE4;
+  static const authPurpleTip = 0xFFF1FBD2;
+  static const authPurpleDark = 0xFF000000;
 
   // Background
-  static const background = 0xFFF5F7FB; // Arctic Glass background
+  static const background = 0xFFF2F2EE;
   static const backgroundLight = 0xFFFFFFFF;
-  static const authBackground = 0xFFF5F5FA; // Onboarding/auth light bg
+  static const authBackground = 0xFFF2F2EE;
 
   // Surface
   static const surface = 0xFFFFFFFF;
-  static const surfaceLight = 0xFFF8FAFC;
+  static const surfaceLight = 0xFFF7F7F3;
 
   // Card
-  static const card = 0xFFE8EEF7;
-  static const cardLight = 0xFFF1F6FB;
-  static const authCardBg = 0xFFF7F7FA;
+  static const card = 0xFFEAEAE4;
+  static const cardLight = 0xFFF7F7F3;
+  static const authCardBg = 0xFFF7F7F3;
 
-  // Status Colors
-  static const success = 0xFF10B981;
-  static const warning = 0xFFF59E0B;
-  static const error = 0xFFEF4444;
+  // Status
+  static const success = 0xFF3DDC84;
+  static const warning = 0xFFFFB627;
+  static const error = 0xFFFF453A;
 
   // Text
-  static const textPrimary = 0xFF0F172A;
-  static const textSecondary = 0xFF64748B;
-  static const textTertiary = 0xFF94A3B8;
-  static const authHeadline = 0xFF14142B;
-  static const authBody = 0xFF8A8A9A;
+  static const textPrimary = 0xFF0A0A0B;
+  static const textSecondary = 0xFF5C5C60;
+  static const textTertiary = 0xFF8E8E93;
+  static const authHeadline = 0xFF0A0A0B;
+  static const authBody = 0xFF5C5C60;
 
   // Borders
-  static const borderLight = 0xFF374151;
-  static const borderDark = 0xFF1F2937;
-  static const authBorder = 0xFFE4E4EE;
+  static const borderLight = 0xFF2A2A2E;
+  static const borderDark = 0xFF1F1F22;
+  static const authBorder = 0xFFE0E0D8;
 
   // Icon backgrounds
-  static const authIconBg = 0xFFEEEEF4;
-  static const authDotInactive = 0xFFD8D6EE;
+  static const authIconBg = 0xFFEAEAE4;
+  static const authDotInactive = 0xFFD5D5CC;
 
-  // Gradients (arctic glass blue -> cyan)
-  static const gradientStart = 0xFF2563EB;
-  static const gradientEnd = 0xFF0EA5E9;
+  // Gradients (volt → mint)
+  static const gradientStart = 0xFFC6F432;
+  static const gradientEnd = 0xFF7EE8A0;
 
   // Gamification
-  static const xpGold = 0xFFFCD34D;
-  static const streakOrange = 0xFFFF8A50;
-  static const rareBlue = 0xFF60A5FA;
-  static const epicPurple = 0xFFA78BFA;
-  static const legendaryRed = 0xFFF87171;
+  static const xpGold = 0xFFFFD23F;
+  static const streakOrange = 0xFFFF6B2C;
+  static const rareBlue = 0xFF3D9BFF;
+  static const epicPurple = 0xFFB98CFF;
+  static const legendaryRed = 0xFFFF453A;
 }

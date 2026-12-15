@@ -96,7 +96,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
   Future<void> _sendTestNotification() async {
     HapticFeedback.mediumImpact();
     await LocalNotificationService.instance.showNotification(
-      title: 'Nibblo Hydration Reminder 💧',
+      title: 'Calfit AI Hydration Reminder 💧',
       body: 'Time to drink 250ml water! Stay hydrated to keep your fitness streak on track.',
       type: NotificationType.hydration,
       payload: '/water-tracker',

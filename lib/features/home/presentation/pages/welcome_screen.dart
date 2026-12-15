@@ -77,7 +77,7 @@ class WelcomeScreen extends StatelessWidget {
                           text: const TextSpan(
                             children: [
                               TextSpan(
-                                text: 'Nibblo ',
+                                text: 'Calfit AI ',
                                 style: TextStyle(
                                   color: text,
                                   fontSize: 26,

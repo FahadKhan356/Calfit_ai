@@ -463,7 +463,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Select how Nibblo looks on your device.',
+                  'Select how Calfit AI looks on your device.',
                   style: TextStyle(
                     fontSize: 13.5,
                     color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
@@ -1129,7 +1129,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Nibblo v2.4.0 • Crafted for Health',
+                      'Calfit AI v2.4.0 • Crafted for Health',
                       style: TextStyle(
                         color: textSecondary,
                         fontSize: 11.5,

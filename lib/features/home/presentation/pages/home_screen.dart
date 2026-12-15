@@ -2640,7 +2640,7 @@ class _AICoachCardState extends State<_AICoachCard>
               ),
               const SizedBox(height: 16),
               Text(
-                'Nibblo AI Coach continuously synchronizes with your logged meals, calories, macro goals, and hydration to offer personalized coaching, deficit adjustments, and instant recipe suggestions 24/7.',
+                'Calfit AI Coach continuously synchronizes with your logged meals, calories, macro goals, and hydration to offer personalized coaching, deficit adjustments, and instant recipe suggestions 24/7.',
                 style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 13.5,

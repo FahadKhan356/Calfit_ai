@@ -1070,7 +1070,7 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Nibblo AI Nutrition Insight',
+                  'Calfit AI Nutrition Insight',
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,

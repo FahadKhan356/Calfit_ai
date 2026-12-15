@@ -1209,7 +1209,7 @@ class _BmiScreenState extends State<BmiScreen>
                     Icon(Icons.bookmark_add_rounded, size: 18),
                     SizedBox(width: 8),
                     Text(
-                      'Save & Log Weight to Nibblo',
+                      'Save & Log Weight to Calfit AI',
                       style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w800,

@@ -236,7 +236,7 @@ class _SignupScreenState extends State<SignupScreen> {
                     ),
                     const SizedBox(height: 28),
                     const Text(
-                      'Join Nibblo',
+                      'Join Calfit AI',
                       style: TextStyle(
                         fontSize: 27,
                         fontWeight: FontWeight.w800,

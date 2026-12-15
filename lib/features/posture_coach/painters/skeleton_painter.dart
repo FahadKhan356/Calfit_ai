@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
+import '../../../core/theme/cf_tokens.dart';
 import '../models/posture_result.dart';
 import 'coordinates_translator.dart';
 
@@ -68,6 +69,36 @@ class SkeletonPainter extends CustomPainter {
     );
   }
 
+  Color _boneColor(PoseLandmarkType a, PoseLandmarkType b) {
+    if (postureResult.problemJoints.contains(a) ||
+        postureResult.problemJoints.contains(b)) {
+      if (postureResult.severity == FormSeverity.high) return CF.error;
+      return CF.warning;
+    }
+    return CF.volt;
+  }
+
+  Color _jointColor(PoseLandmarkType type) {
+    if (postureResult.problemJoints.contains(type)) {
+      return postureResult.severity == FormSeverity.high
+          ? CF.error
+          : CF.warning;
+    }
+    return CF.volt;
+  }
+
+  Color _arcColor() {
+    switch (postureResult.severity) {
+      case FormSeverity.good:
+        return CF.volt;
+      case FormSeverity.low:
+      case FormSeverity.medium:
+        return CF.warning;
+      case FormSeverity.high:
+        return CF.error;
+    }
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     if (absoluteImageSize == Size.zero) return;
@@ -83,14 +114,14 @@ class SkeletonPainter extends CustomPainter {
 
       final p1 = _toCanvas(a, size);
       final p2 = _toCanvas(b, size);
-      final boneColor = postureResult.colorForBone(typeA, typeB);
+      final boneColor = _boneColor(typeA, typeB);
 
       // Soft outer glow
       canvas.drawLine(
         p1,
         p2,
         Paint()
-          ..color = boneColor.withValues(alpha: 0.28)
+          ..color = boneColor.withValues(alpha: 0.30)
           ..strokeWidth = 10.0
           ..strokeCap = StrokeCap.round
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
@@ -101,7 +132,7 @@ class SkeletonPainter extends CustomPainter {
         p1,
         p2,
         Paint()
-          ..color = boneColor.withValues(alpha: 0.92)
+          ..color = boneColor.withValues(alpha: 0.95)
           ..strokeWidth = 3.8
           ..strokeCap = StrokeCap.round,
       );
@@ -116,7 +147,7 @@ class SkeletonPainter extends CustomPainter {
       final pt = _toCanvas(lm, size);
       final isProblem = postureResult.problemJoints.contains(entry.key);
       final isPrimary = postureResult.primaryJoint == entry.key;
-      final jointColor = postureResult.colorForLandmark(entry.key);
+      final jointColor = _jointColor(entry.key);
       final radius = isProblem ? 9.0 : (isPrimary ? 8.5 : 6.5);
 
       // Pulse ring on primary or problem joint
@@ -125,7 +156,7 @@ class SkeletonPainter extends CustomPainter {
           pt,
           radius + 6,
           Paint()
-            ..color = jointColor.withValues(alpha: 0.22)
+            ..color = jointColor.withValues(alpha: 0.24)
             ..style = PaintingStyle.fill,
         );
       }
@@ -139,22 +170,22 @@ class SkeletonPainter extends CustomPainter {
           ..style = PaintingStyle.fill,
       );
 
-      // White border stroke
+      // Crisp dark contrast stroke
       canvas.drawCircle(
         pt,
         radius,
         Paint()
-          ..color = Colors.white
+          ..color = CF.ink
           ..strokeWidth = 2.0
           ..style = PaintingStyle.stroke,
       );
 
-      // Inner white dot
+      // Inner high-contrast dot
       canvas.drawCircle(
         pt,
         isProblem ? 3.5 : 2.5,
         Paint()
-          ..color = Colors.white
+          ..color = isProblem ? Colors.white : CF.ink
           ..style = PaintingStyle.fill,
       );
     }
@@ -179,7 +210,7 @@ class SkeletonPainter extends CustomPainter {
     if (vertex == null || vertex.likelihood < _minLikelihood) return;
 
     final center = _toCanvas(vertex, size);
-    final arcColor = postureResult.feedbackColor;
+    final arcColor = _arcColor();
 
     // Partial arc representing angle magnitude
     const arcRadius = 24.0;
@@ -191,7 +222,7 @@ class SkeletonPainter extends CustomPainter {
       sweepRadians,
       false,
       Paint()
-        ..color = arcColor.withValues(alpha: 0.70)
+        ..color = arcColor.withValues(alpha: 0.80)
         ..strokeWidth = 3.0
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round,
@@ -202,8 +233,8 @@ class SkeletonPainter extends CustomPainter {
     final tp = TextPainter(
       text: TextSpan(
         text: text,
-        style: const TextStyle(
-          color: Colors.white,
+        style: TextStyle(
+          color: arcColor,
           fontSize: 12,
           fontWeight: FontWeight.w900,
           letterSpacing: -0.2,
@@ -230,12 +261,12 @@ class SkeletonPainter extends CustomPainter {
 
     canvas.drawRRect(
       bgRect,
-      Paint()..color = const Color(0xDD0F172A),
+      Paint()..color = CF.ink.withValues(alpha: 0.88),
     );
     canvas.drawRRect(
       bgRect,
       Paint()
-        ..color = arcColor.withValues(alpha: 0.85)
+        ..color = arcColor.withValues(alpha: 0.90)
         ..strokeWidth = 1.5
         ..style = PaintingStyle.stroke,
     );

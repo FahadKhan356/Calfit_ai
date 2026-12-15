@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../../core/theme/cf_tokens.dart';
+import '../../../shared/widgets/cf_widgets.dart';
 import '../models/posture_result.dart';
 
 /// A single rep's snapshot data
@@ -48,7 +51,9 @@ class _AiRepBreakdownPanelState extends State<AiRepBreakdownPanel>
   void initState() {
     super.initState();
     _controller = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 340));
+      vsync: this,
+      duration: const Duration(milliseconds: 280),
+    );
     _slideAnim = Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero)
         .chain(CurveTween(curve: Curves.easeOutCubic))
         .animate(_controller);
@@ -76,148 +81,165 @@ class _AiRepBreakdownPanelState extends State<AiRepBreakdownPanel>
 
   @override
   Widget build(BuildContext context) {
-    return SlideTransition(
-      position: _slideAnim,
-      child: Container(
-        constraints: const BoxConstraints(maxHeight: 340),
-        decoration: const BoxDecoration(
-          color: Color(0xFF0F0F1E),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // ── Handle bar ──
-            Center(
-              child: Container(
-                margin: const EdgeInsets.only(top: 10, bottom: 6),
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(2),
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: SlideTransition(
+        position: _slideAnim,
+        child: Container(
+          constraints: const BoxConstraints(maxHeight: 360),
+          decoration: BoxDecoration(
+            color: CF.dark.surface.withValues(alpha: 0.95),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            border: Border(
+              top: BorderSide(color: CF.dark.border),
+            ),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // ── Handle bar ──
+                Center(
+                  child: Container(
+                    margin: const EdgeInsets.only(top: 10, bottom: 8),
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: CF.dark.surfaceHigh,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
                 ),
-              ),
-            ),
 
-            // ── Header ──
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 4, 18, 0),
-              child: Row(
-                children: [
-                  const Text(
-                    '🤖 AI Rep Analysis',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const Spacer(),
-                  GestureDetector(
-                    onTap: widget.onDismiss,
-                    child: Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.08),
-                        shape: BoxShape.circle,
+                // ── Header ──
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 2, 18, 0),
+                  child: Row(
+                    children: [
+                      const CFIconBadge(
+                        icon: Icons.auto_awesome_rounded,
+                        color: CF.volt,
+                        size: 32,
+                        solid: true,
                       ),
-                      child: const Icon(Icons.keyboard_arrow_down_rounded,
-                          color: Colors.white70, size: 18),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // ── Rep selector chips ──
-            if (widget.repHistory.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              SizedBox(
-                height: 36,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: widget.repHistory.length,
-                  itemBuilder: (context, i) {
-                    final snap = widget.repHistory[i];
-                    final isSelected = i == _selectedRep;
-                    final scoreColor = _scoreColor(snap.formScore);
-                    return GestureDetector(
-                      onTap: () => setState(() => _selectedRep = i),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        margin: const EdgeInsets.only(right: 8),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? scoreColor.withValues(alpha: 0.22)
-                              : Colors.white.withValues(alpha: 0.06),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: isSelected
-                                ? scoreColor.withValues(alpha: 0.7)
-                                : Colors.white.withValues(alpha: 0.1),
-                            width: isSelected ? 1.5 : 1.0,
+                      const SizedBox(width: 10),
+                      Text(
+                        'AI REP ANALYSIS',
+                        style: CFType.display(20, color: CF.dark.text),
+                      ),
+                      const Spacer(),
+                      CFPressable(
+                        onTap: widget.onDismiss,
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: CF.dark.surfaceAlt,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: CF.dark.border),
+                          ),
+                          child: const Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            color: Colors.white70,
+                            size: 20,
                           ),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Rep ${snap.repNumber}',
-                              style: TextStyle(
-                                color: isSelected ? scoreColor : Colors.white60,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              snap.grade,
-                              style: TextStyle(
-                                color: isSelected
-                                    ? scoreColor
-                                    : Colors.white.withValues(alpha: 0.4),
-                                fontSize: 10,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                          ],
-                        ),
                       ),
-                    );
-                  },
+                    ],
+                  ),
                 ),
-              ),
 
-              const SizedBox(height: 10),
+                // ── Rep selector chips ──
+                if (widget.repHistory.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 36,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      itemCount: widget.repHistory.length,
+                      itemBuilder: (context, i) {
+                        final snap = widget.repHistory[i];
+                        final isSelected = i == _selectedRep;
+                        final scoreColor = _scoreColor(snap.formScore);
+                        return GestureDetector(
+                          onTap: () => setState(() => _selectedRep = i),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 160),
+                            margin: const EdgeInsets.only(right: 8),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? scoreColor
+                                  : CF.dark.surfaceAlt,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: isSelected ? scoreColor : CF.dark.border,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'REP ${snap.repNumber}',
+                                  style: CFType.label(
+                                    color: isSelected
+                                        ? CF.onVolt
+                                        : CF.dark.textMuted,
+                                    size: 10.5,
+                                    weight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  snap.grade,
+                                  style: CFType.number(
+                                    14,
+                                    color: isSelected
+                                        ? CF.onVolt
+                                        : scoreColor,
+                                    weight: FontWeight.w800,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
 
-              // ── Selected rep detail ──
-              if (_selectedRep < widget.repHistory.length)
-                Expanded(
-                  child: _RepDetail(snap: widget.repHistory[_selectedRep]),
-                ),
-            ] else ...[
-              const SizedBox(height: 30),
-              const Text(
-                'Complete a rep to see AI analysis',
-                style: TextStyle(color: Colors.white38, fontSize: 13),
-              ),
-              const SizedBox(height: 20),
-            ],
-          ],
+                  const SizedBox(height: 12),
+
+                  // ── Selected rep detail ──
+                  if (_selectedRep < widget.repHistory.length)
+                    Expanded(
+                      child: _RepDetail(snap: widget.repHistory[_selectedRep]),
+                    ),
+                ] else ...[
+                  const SizedBox(height: 28),
+                  Text(
+                    'Complete a rep to see AI analysis',
+                    style: CFType.body(13, color: CF.dark.textFaint),
+                  ),
+                  const SizedBox(height: 24),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
   Color _scoreColor(double s) {
-    if (s >= 85) return const Color(0xFF34C759);
-    if (s >= 65) return const Color(0xFFFFCC00);
-    if (s >= 45) return const Color(0xFFFFA040);
-    return const Color(0xFFEF4444);
+    if (s >= 85) return CF.volt;
+    if (s >= 65) return CF.warning;
+    return CF.error;
   }
 }
 
@@ -229,110 +251,115 @@ class _RepDetail extends StatelessWidget {
   Widget build(BuildContext context) {
     final scoreColor = _scoreColor(snap.formScore);
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // ── Score row ──
-          Row(
-            children: [
-              // Score ring
-              SizedBox(
-                width: 52,
-                height: 52,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    CircularProgressIndicator(
-                      value: snap.formScore / 100,
-                      strokeWidth: 4,
-                      backgroundColor: Colors.white.withValues(alpha: 0.08),
-                      valueColor: AlwaysStoppedAnimation<Color>(scoreColor),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: CF.dark.surfaceAlt,
+              borderRadius: BorderRadius.circular(CF.rTile),
+              border: Border.all(color: CF.dark.border),
+            ),
+            child: Row(
+              children: [
+                CFRing(
+                  value: snap.formScore / 100,
+                  size: 56,
+                  stroke: 5,
+                  color: scoreColor,
+                  trackColor: CF.dark.track,
+                  child: Text(
+                    '${snap.formScore.round()}',
+                    style: CFType.number(
+                      20,
+                      color: scoreColor,
+                      weight: FontWeight.w800,
                     ),
-                    Text(
-                      '${snap.formScore.round()}',
-                      style: TextStyle(
-                        color: scoreColor,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          'Grade: ',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.55),
-                            fontSize: 12,
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            'GRADE',
+                            style: CFType.label(
+                              color: CF.dark.textMuted,
+                              size: 10,
+                            ),
                           ),
-                        ),
-                        Text(
-                          snap.grade,
-                          style: TextStyle(
+                          const SizedBox(width: 6),
+                          CFTag(
+                            snap.grade,
                             color: scoreColor,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w900,
+                            textColor: CF.onVolt,
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      snap.feedback,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        height: 1.3,
+                        ],
                       ),
-                      maxLines: 2,
-                    ),
-                  ],
+                      const SizedBox(height: 6),
+                      Text(
+                        snap.feedback,
+                        style: CFType.body(
+                          12.5,
+                          color: CF.dark.text,
+                          height: 1.3,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
 
           // ── Joint breakdown ──
           if (snap.joints.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            const Text(
+            const SizedBox(height: 14),
+            Text(
               'JOINT ANALYSIS',
-              style: TextStyle(
-                color: Color(0xFF818CF8),
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1.2,
+              style: CFType.label(
+                color: CF.volt,
+                size: 10.5,
+                weight: FontWeight.w800,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             ...snap.joints.map((j) => _JointRow(joint: j)),
           ] else ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                color: const Color(0xFF34C759).withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(10),
+                color: CF.success.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: CF.success.withValues(alpha: 0.35),
+                ),
               ),
               child: Row(
                 children: [
-                  const Text('✅', style: TextStyle(fontSize: 16)),
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    color: CF.success,
+                    size: 18,
+                  ),
                   const SizedBox(width: 8),
-                  Text(
-                    'Perfect form! No corrections needed.',
-                    style: TextStyle(
-                      color: const Color(0xFF34C759).withValues(alpha: 0.9),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                  Expanded(
+                    child: Text(
+                      'Perfect form! No corrections needed.',
+                      style: CFType.title(
+                        12.5,
+                        color: CF.success,
+                        weight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -345,10 +372,9 @@ class _RepDetail extends StatelessWidget {
   }
 
   Color _scoreColor(double s) {
-    if (s >= 85) return const Color(0xFF34C759);
-    if (s >= 65) return const Color(0xFFFFCC00);
-    if (s >= 45) return const Color(0xFFFFA040);
-    return const Color(0xFFEF4444);
+    if (s >= 85) return CF.volt;
+    if (s >= 65) return CF.warning;
+    return CF.error;
   }
 }
 
@@ -359,66 +385,57 @@ class _JointRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final deviation = (joint.angle - joint.idealAngle).abs();
-    final severity = deviation > 25 ? 'high' : (deviation > 12 ? 'medium' : 'low');
-    final color = severity == 'high'
-        ? const Color(0xFFEF4444)
-        : (severity == 'medium' ? const Color(0xFFFFA040) : const Color(0xFFFFCC00));
+    final color = deviation > 25 ? CF.error : CF.warning;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
+        color: CF.dark.surfaceAlt,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Row(
         children: [
-          // Joint name pill
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.15),
+              color: color.withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
-              joint.joint,
-              style: TextStyle(
+              joint.joint.toUpperCase(),
+              style: CFType.label(
                 color: color,
-                fontSize: 9.5,
-                fontWeight: FontWeight.w800,
+                size: 9.5,
+                weight: FontWeight.w800,
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               joint.issue,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-              ),
+              style: CFType.body(11.5, color: CF.dark.text),
             ),
           ),
-          const SizedBox(width: 6),
-          // Angle vs ideal
+          const SizedBox(width: 8),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
                 '${joint.angle.round()}°',
-                style: TextStyle(
+                style: CFType.number(
+                  16,
                   color: color,
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w800,
+                  weight: FontWeight.w800,
                 ),
               ),
               Text(
-                'ideal ${joint.idealAngle.round()}°',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.35),
-                  fontSize: 8.5,
+                'IDEAL ${joint.idealAngle.round()}°',
+                style: CFType.label(
+                  color: CF.dark.textFaint,
+                  size: 8.5,
                 ),
               ),
             ],

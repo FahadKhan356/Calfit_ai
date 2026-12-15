@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../../core/theme/cf_tokens.dart';
 import '../models/posture_result.dart';
 
 class FeedbackBanner extends StatelessWidget {
@@ -6,29 +8,34 @@ class FeedbackBanner extends StatelessWidget {
 
   const FeedbackBanner({super.key, required this.result});
 
+  Color _statusColor() {
+    switch (result.severity) {
+      case FormSeverity.good:
+        return CF.success;
+      case FormSeverity.low:
+      case FormSeverity.medium:
+        return CF.warning;
+      case FormSeverity.high:
+        return CF.error;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final accentColor = result.feedbackColor;
+    final accentColor = _statusColor();
     final progress = result.phaseProgress.clamp(0.0, 1.0);
 
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
+      duration: const Duration(milliseconds: 200),
       curve: Curves.easeOutCubic,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFF0F172A).withValues(alpha: 0.90),
-        borderRadius: BorderRadius.circular(20),
+        color: CF.ink.withValues(alpha: 0.86),
+        borderRadius: BorderRadius.circular(CF.rTile),
         border: Border.all(
-          color: accentColor.withValues(alpha: 0.65),
-          width: 1.5,
+          color: accentColor.withValues(alpha: 0.72),
+          width: 1,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: accentColor.withValues(alpha: 0.25),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -39,8 +46,8 @@ class FeedbackBanner extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: accentColor.withValues(alpha: 0.20),
-                  borderRadius: BorderRadius.circular(8),
+                  color: accentColor.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(6),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -56,11 +63,10 @@ class FeedbackBanner extends StatelessWidget {
                       ),
                     Text(
                       result.severityLabel.toUpperCase(),
-                      style: TextStyle(
+                      style: CFType.label(
                         color: accentColor,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.8,
+                        size: 10,
+                        weight: FontWeight.w800,
                       ),
                     ),
                   ],
@@ -69,12 +75,11 @@ class FeedbackBanner extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  result.repPhaseLabel,
-                  style: const TextStyle(
+                  result.repPhaseLabel.toUpperCase(),
+                  style: CFType.label(
                     color: Colors.white70,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.6,
+                    size: 10,
+                    weight: FontWeight.w700,
                   ),
                   textAlign: TextAlign.right,
                   maxLines: 1,
@@ -84,18 +89,23 @@ class FeedbackBanner extends StatelessWidget {
               if (result.primaryAngle != null) ...[
                 const SizedBox(width: 8),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.10),
                     borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.12),
+                    ),
                   ),
                   child: Text(
                     '${result.primaryAngle!.round()}°',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w900,
+                    style: CFType.number(
+                      15,
+                      color: CF.volt,
+                      weight: FontWeight.w800,
                     ),
                   ),
                 ),
@@ -111,11 +121,9 @@ class FeedbackBanner extends StatelessWidget {
             child: LinearProgressIndicator(
               value: progress,
               minHeight: 5,
-              backgroundColor: Colors.white.withValues(alpha: 0.10),
+              backgroundColor: Colors.white.withValues(alpha: 0.12),
               valueColor: AlwaysStoppedAnimation<Color>(
-                result.isAtPeak
-                    ? const Color(0xFF34C759)
-                    : const Color(0xFF6366F1),
+                result.isAtPeak ? CF.volt : accentColor,
               ),
             ),
           ),
@@ -125,24 +133,22 @@ class FeedbackBanner extends StatelessWidget {
           // ── Main Coaching Feedback ──
           Text(
             result.feedback,
-            style: const TextStyle(
+            style: CFType.title(
+              15,
               color: Colors.white,
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              height: 1.25,
+              weight: FontWeight.w700,
             ),
             textAlign: TextAlign.center,
           ),
 
           // ── Actionable Coaching Tip ──
           if (result.tip != null && result.tip!.isNotEmpty) ...[
-            const SizedBox(height: 5),
+            const SizedBox(height: 4),
             Text(
               result.tip!,
-              style: TextStyle(
+              style: CFType.body(
+                12,
                 color: Colors.white.withValues(alpha: 0.72),
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
                 height: 1.3,
               ),
               textAlign: TextAlign.center,

@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
+import '../../../core/theme/cf_tokens.dart';
 
 /// Professional animated Rep/Hold & Set Counter HUD card:
 /// • Radial progress ring showing current set progress (reps/targetReps or holdSec/targetHoldSec)
@@ -41,9 +45,9 @@ class _RepCounterWidgetState extends State<RepCounterWidget>
     _prevRepCount = widget.repCount;
     _flashController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 260),
+      duration: const Duration(milliseconds: 240),
     );
-    _scaleAnim = Tween<double>(begin: 1.0, end: 1.30)
+    _scaleAnim = Tween<double>(begin: 1.0, end: 1.28)
         .chain(CurveTween(curve: Curves.easeOutBack))
         .animate(_flashController);
   }
@@ -74,30 +78,25 @@ class _RepCounterWidgetState extends State<RepCounterWidget>
     final progress = widget.targetReps > 0
         ? (widget.repCount / widget.targetReps).clamp(0.0, 1.0)
         : 0.0;
+    final ringColor = score != null ? _scoreColor(score) : CF.volt;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFF0F172A).withValues(alpha: 0.86),
-        borderRadius: BorderRadius.circular(20),
+        color: CF.ink.withValues(alpha: 0.84),
+        borderRadius: BorderRadius.circular(CF.rCard),
         border: Border.all(
           color: Colors.white.withValues(alpha: 0.14),
+          width: 1,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.35),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // ── Radial Set Progress Ring + Rep/Hold Count ──
+          // ── Radial Set Progress Ring + Giant Condensed Rep/Hold Count ──
           SizedBox(
-            width: 68,
-            height: 68,
+            width: 78,
+            height: 78,
             child: Stack(
               alignment: Alignment.center,
               children: [
@@ -105,9 +104,7 @@ class _RepCounterWidgetState extends State<RepCounterWidget>
                   child: CustomPaint(
                     painter: _SetProgressRingPainter(
                       progress: progress,
-                      ringColor: score != null
-                          ? _scoreColor(score)
-                          : const Color(0xFF6366F1),
+                      ringColor: ringColor,
                     ),
                   ),
                 ),
@@ -120,24 +117,22 @@ class _RepCounterWidgetState extends State<RepCounterWidget>
                         widget.isHoldExercise
                             ? '${widget.repCount}s'
                             : '${widget.repCount}',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w900,
-                          height: 1.0,
-                          letterSpacing: -0.5,
+                        style: CFType.number(
+                          34,
+                          color: CF.volt,
+                          weight: FontWeight.w800,
+                          height: 0.95,
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 1),
                       Text(
                         widget.isHoldExercise
-                            ? '/ ${widget.targetReps}s'
+                            ? '/ ${widget.targetReps}S'
                             : '/ ${widget.targetReps} REPS',
-                        style: const TextStyle(
+                        style: CFType.label(
                           color: Colors.white60,
-                          fontSize: 8.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.5,
+                          size: 8.5,
+                          weight: FontWeight.w700,
                         ),
                       ),
                     ],
@@ -154,16 +149,16 @@ class _RepCounterWidgetState extends State<RepCounterWidget>
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
               decoration: BoxDecoration(
                 color: score != null
-                    ? _scoreColor(score).withValues(alpha: 0.20)
+                    ? _scoreColor(score).withValues(alpha: 0.18)
                     : Colors.white.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(6),
               ),
               child: Text(
-                'Form $grade',
-                style: TextStyle(
+                'FORM $grade',
+                style: CFType.label(
                   color: score != null ? _scoreColor(score) : Colors.white,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
+                  size: 9.5,
+                  weight: FontWeight.w800,
                 ),
               ),
             ),
@@ -173,7 +168,7 @@ class _RepCounterWidgetState extends State<RepCounterWidget>
 
           Container(
             height: 1,
-            width: 48,
+            width: 52,
             color: Colors.white.withValues(alpha: 0.12),
           ),
 
@@ -181,12 +176,11 @@ class _RepCounterWidgetState extends State<RepCounterWidget>
 
           // ── Set Counter ──
           Text(
-            'SET ${widget.setCount} OF ${widget.targetSets}',
-            style: const TextStyle(
+            'SET ${widget.setCount} / ${widget.targetSets}',
+            style: CFType.label(
               color: Colors.white,
-              fontSize: 10.5,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.7,
+              size: 10,
+              weight: FontWeight.w800,
             ),
           ),
 
@@ -199,16 +193,16 @@ class _RepCounterWidgetState extends State<RepCounterWidget>
               final isComplete = i < widget.setCount - 1;
               final isCurrent = i == widget.setCount - 1;
               return AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
+                duration: const Duration(milliseconds: 200),
                 margin: const EdgeInsets.symmetric(horizontal: 2),
-                width: isCurrent ? 12 : 6,
-                height: 6,
+                width: isCurrent ? 14 : 6,
+                height: 5,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(3),
                   color: isComplete
-                      ? const Color(0xFF34C759)
+                      ? CF.success
                       : isCurrent
-                          ? const Color(0xFF6366F1)
+                          ? CF.volt
                           : Colors.white.withValues(alpha: 0.22),
                 ),
               );
@@ -220,10 +214,9 @@ class _RepCounterWidgetState extends State<RepCounterWidget>
   }
 
   Color _scoreColor(double score) {
-    if (score >= 85) return const Color(0xFF34C759);
-    if (score >= 65) return const Color(0xFFFFCC00);
-    if (score >= 45) return const Color(0xFFFFA040);
-    return const Color(0xFFEF4444);
+    if (score >= 85) return CF.volt;
+    if (score >= 65) return CF.warning;
+    return CF.error;
   }
 }
 
@@ -239,9 +232,9 @@ class _SetProgressRingPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    const radius = 30.0;
-    const strokeWidth = 4.0;
-    const startAngle = -3.14159 / 2;
+    final radius = (size.shortestSide / 2) - 4.0;
+    const strokeWidth = 4.5;
+    const startAngle = -math.pi / 2;
 
     canvas.drawCircle(
       center,
@@ -249,10 +242,10 @@ class _SetProgressRingPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = strokeWidth
-        ..color = Colors.white.withValues(alpha: 0.12),
+        ..color = Colors.white.withValues(alpha: 0.14),
     );
 
-    final sweepAngle = (progress.clamp(0.0, 1.0)) * 2 * 3.14159;
+    final sweepAngle = progress.clamp(0.0, 1.0) * 2 * math.pi;
     if (sweepAngle > 0.01) {
       canvas.drawArc(
         Rect.fromCircle(center: center, radius: radius),

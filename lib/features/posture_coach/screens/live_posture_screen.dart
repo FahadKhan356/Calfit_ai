@@ -9,6 +9,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vibration/vibration.dart';
 
 import '../../../core/services/local_notification_service.dart';
+import '../../../core/theme/cf_tokens.dart';
+import '../../../shared/widgets/cf_widgets.dart';
 import '../models/exercise_model.dart';
 import '../models/posture_result.dart';
 import '../painters/skeleton_painter.dart';
@@ -17,6 +19,7 @@ import '../services/pose_analyzer.dart';
 import '../services/pose_smoother.dart';
 import '../services/posture_audio_service.dart';
 import '../widgets/ai_rep_breakdown_panel.dart';
+import '../widgets/exercise_card.dart';
 import '../widgets/feedback_banner.dart';
 import '../widgets/rep_counter_widget.dart';
 
@@ -422,44 +425,43 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
+          final c = ctx.cf;
           return Container(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-            decoration: const BoxDecoration(
-              color: Color(0xFF141629),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            padding: const EdgeInsets.fromLTRB(CF.pagePad, 4, CF.pagePad, 32),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(28)),
+              border: Border(top: BorderSide(color: c.border)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.white24,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                const SizedBox(height: 18),
+                const CFSheetHandle(),
+                const SizedBox(height: 6),
                 Row(
                   children: [
-                    Text(
-                      widget.exercise.emoji,
-                      style: const TextStyle(fontSize: 24),
+                    CFIconBadge(
+                      icon: ExerciseCard.iconForType(widget.exercise.type),
+                      color: c.accentText,
+                      size: 42,
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        '${widget.exercise.name} Targets',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          CFLabel('SESSION TARGETS', color: c.accentText),
+                          Text(
+                            widget.exercise.name.toUpperCase(),
+                            style: CFType.display(22, color: c.text),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 18),
 
                 // Target Sets
                 _TargetStepperRow(
@@ -473,7 +475,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                       ? () => setSheetState(() => tempSets++)
                       : null,
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
 
                 // Target Reps or Hold Seconds
                 _TargetStepperRow(
@@ -499,7 +501,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                           )
                       : null,
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
 
                 // Rest Timer
                 _TargetStepperRow(
@@ -516,37 +518,20 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
 
                 const SizedBox(height: 22),
 
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      setState(() {
-                        _targetSets = tempSets;
-                        if (widget.exercise.hasReps) {
-                          _targetReps = tempReps;
-                        } else {
-                          _targetHoldSeconds = tempReps;
-                        }
-                        _restDurationSeconds = tempRest;
-                      });
-                      Navigator.pop(ctx);
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6366F1),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: const Text(
-                      'Save Workout Targets',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
+                CFButton(
+                  label: 'Save Workout Targets',
+                  onPressed: () {
+                    setState(() {
+                      _targetSets = tempSets;
+                      if (widget.exercise.hasReps) {
+                        _targetReps = tempReps;
+                      } else {
+                        _targetHoldSeconds = tempReps;
+                      }
+                      _restDurationSeconds = tempRest;
+                    });
+                    Navigator.pop(ctx);
+                  },
                 ),
               ],
             ),
@@ -658,17 +643,20 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
   @override
   Widget build(BuildContext context) {
     if (_cameraCtrl == null || !_cameraCtrl!.value.isInitialized) {
-      return const Scaffold(
-        backgroundColor: Colors.black,
+      return Scaffold(
+        backgroundColor: CF.ink,
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircularProgressIndicator(color: Color(0xFF6366F1)),
-              SizedBox(height: 16),
+              const CircularProgressIndicator(
+                color: CF.volt,
+                strokeWidth: 2.8,
+              ),
+              const SizedBox(height: 16),
               Text(
-                'Starting AI Vision Posture Engine...',
-                style: TextStyle(color: Colors.white70, fontSize: 13),
+                'STARTING AI VISION ENGINE...',
+                style: CFType.label(color: CF.dark.textMuted),
               ),
             ],
           ),
@@ -692,7 +680,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
     }
 
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: CF.ink,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -733,25 +721,25 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                 child: Row(
                   children: [
                     // Back button
-                    GestureDetector(
+                    CFPressable(
                       onTap: () async {
                         await _saveWorkoutSession();
                         if (mounted) Navigator.pop(context);
                       },
                       child: Container(
-                        width: 40,
-                        height: 40,
+                        width: 42,
+                        height: 42,
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.60),
+                          color: CF.ink.withValues(alpha: 0.76),
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.15),
+                            color: Colors.white.withValues(alpha: 0.14),
                           ),
                         ),
                         child: const Icon(
-                          Icons.arrow_back_ios_new_rounded,
+                          Icons.arrow_back_rounded,
                           color: Colors.white,
-                          size: 17,
+                          size: 20,
                         ),
                       ),
                     ),
@@ -760,7 +748,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
 
                     // Exercise Title Chip (tap to customize sets/reps)
                     Expanded(
-                      child: GestureDetector(
+                      child: CFPressable(
                         onTap: _showTargetCustomizerSheet,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
@@ -768,42 +756,42 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                             vertical: 8,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.60),
-                            borderRadius: BorderRadius.circular(20),
+                            color: CF.ink.withValues(alpha: 0.76),
+                            borderRadius: BorderRadius.circular(CF.rTile),
                             border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.15),
+                              color: Colors.white.withValues(alpha: 0.14),
                             ),
                           ),
                           child: Row(
                             children: [
-                              Text(
-                                widget.exercise.emoji,
-                                style: const TextStyle(fontSize: 17),
+                              Icon(
+                                ExerciseCard.iconForType(widget.exercise.type),
+                                color: CF.volt,
+                                size: 18,
                               ),
-                              const SizedBox(width: 7),
+                              const SizedBox(width: 8),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
-                                      widget.exercise.name,
-                                      style: const TextStyle(
+                                      widget.exercise.name.toUpperCase(),
+                                      style: CFType.display(
+                                        16,
                                         color: Colors.white,
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w800,
                                       ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     Text(
                                       widget.exercise.hasReps
-                                          ? '$_targetSets sets × $_targetReps reps'
-                                          : '$_targetSets sets × ${_targetHoldSeconds}s hold',
-                                      style: const TextStyle(
-                                        color: Color(0xFFA5B4FC),
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w600,
+                                          ? '$_targetSets SETS × $_targetReps REPS'
+                                          : '$_targetSets SETS × ${_targetHoldSeconds}S HOLD',
+                                      style: CFType.label(
+                                        color: CF.volt,
+                                        size: 9.5,
+                                        weight: FontWeight.w700,
                                       ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
@@ -814,7 +802,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                               const Icon(
                                 Icons.tune_rounded,
                                 color: Colors.white70,
-                                size: 15,
+                                size: 16,
                               ),
                             ],
                           ),
@@ -827,32 +815,35 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                     // Session Timer Pill
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 11,
-                        vertical: 8,
+                        horizontal: 12,
+                        vertical: 9,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.60),
-                        borderRadius: BorderRadius.circular(20),
+                        color: CF.ink.withValues(alpha: 0.76),
+                        borderRadius: BorderRadius.circular(CF.rTile),
                         border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.15),
+                          color: Colors.white.withValues(alpha: 0.14),
                         ),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const Icon(
-                            Icons.timer_outlined,
+                            Icons.timer_rounded,
                             size: 14,
-                            color: Color(0xFFFDE047),
+                            color: CF.volt,
                           ),
-                          const SizedBox(width: 4),
+                          const SizedBox(width: 5),
                           Text(
                             _timerDisplay,
-                            style: const TextStyle(
+                            style: CFType.number(
+                              17,
                               color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              fontFeatures: [FontFeature.tabularFigures()],
+                              weight: FontWeight.w700,
+                            ).copyWith(
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
                           ),
                         ],
@@ -885,17 +876,17 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                     lastRepGrade: _lastRepGrade,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
-                    vertical: 5,
+                    vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF0F172A).withValues(alpha: 0.88),
+                    color: CF.ink.withValues(alpha: 0.84),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: const Color(0xFFEF4444).withValues(alpha: 0.45),
+                      color: CF.burn.withValues(alpha: 0.45),
                     ),
                   ),
                   child: Row(
@@ -903,16 +894,24 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                     children: [
                       const Icon(
                         Icons.local_fire_department_rounded,
-                        color: Color(0xFFEF4444),
-                        size: 13,
+                        color: CF.burn,
+                        size: 14,
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        '${_liveBurnedKcal.toStringAsFixed(1)} kcal',
-                        style: const TextStyle(
+                        _liveBurnedKcal.toStringAsFixed(1),
+                        style: CFType.number(
+                          15,
                           color: Colors.white,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
+                          weight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(width: 3),
+                      Text(
+                        'KCAL',
+                        style: CFType.label(
+                          color: Colors.white60,
+                          size: 9,
                         ),
                       ),
                     ],
@@ -927,14 +926,14 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
             Positioned(
               top: 108,
               left: 14,
-              right: 118,
+              right: 126,
               child: Container(
-                padding: const EdgeInsets.all(11),
+                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0F172A).withValues(alpha: 0.90),
-                  borderRadius: BorderRadius.circular(16),
+                  color: CF.ink.withValues(alpha: 0.86),
+                  borderRadius: BorderRadius.circular(CF.rTile),
                   border: Border.all(
-                    color: const Color(0xFF6366F1).withValues(alpha: 0.45),
+                    color: CF.volt.withValues(alpha: 0.45),
                   ),
                 ),
                 child: Column(
@@ -945,48 +944,31 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Flexible(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF6366F1)
-                                  .withValues(alpha: 0.25),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              _cameraRequirementBadge,
-                              style: const TextStyle(
-                                color: Color(0xFFA5B4FC),
-                                fontSize: 8.5,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 0.5,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                          child: CFTag(
+                            _cameraRequirementBadge,
+                            color: CF.volt,
+                            textColor: CF.onVolt,
                           ),
                         ),
+                        const SizedBox(width: 6),
                         GestureDetector(
                           onTap: () =>
                               setState(() => _showGuideBanner = false),
                           child: const Icon(
                             Icons.close_rounded,
-                            size: 15,
-                            color: Colors.white54,
+                            size: 16,
+                            color: Colors.white60,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 6),
                     Text(
                       _cameraRequirementReason,
-                      style: const TextStyle(
+                      style: CFType.body(
+                        11.5,
                         color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        height: 1.25,
+                        height: 1.3,
                       ),
                     ),
                   ],
@@ -997,119 +979,92 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
           // ── 5. Between-Set Rest Timer Overlay ───────────────────────
           if (_isResting)
             Positioned(
-              left: 20,
-              right: 20,
-              bottom: 120,
+              left: 18,
+              right: 18,
+              bottom: 118,
               child: Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0F172A).withValues(alpha: 0.95),
-                  borderRadius: BorderRadius.circular(24),
+                  color: CF.ink.withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(CF.rCard),
                   border: Border.all(
-                    color: const Color(0xFF6366F1).withValues(alpha: 0.65),
-                    width: 1.5,
+                    color: CF.volt.withValues(alpha: 0.60),
+                    width: 1,
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.45),
-                      blurRadius: 24,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF34C759).withValues(alpha: 0.20),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        'SET ${_setCount - 1} COMPLETE • REST & RECOVER',
-                        style: const TextStyle(
-                          color: Color(0xFF34C759),
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
+                    CFTag(
+                      'SET ${_setCount - 1} COMPLETE • REST & RECOVER',
+                      color: CF.success,
+                      textColor: CF.onVolt,
                     ),
                     const SizedBox(height: 12),
                     Text(
                       '${_restSecondsRemaining}s',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 42,
-                        fontWeight: FontWeight.w900,
-                        height: 1.0,
+                      style: CFType.number(
+                        56,
+                        color: CF.volt,
+                        weight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Up Next: Set $_setCount of $_targetSets',
-                      style: const TextStyle(
+                      'UP NEXT: SET $_setCount OF $_targetSets',
+                      style: CFType.label(
                         color: Colors.white70,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                        size: 11,
                       ),
                     ),
                     const SizedBox(height: 16),
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        OutlinedButton(
-                          onPressed: () {
-                            setState(() {
-                              _restSecondsRemaining =
-                                  (_restSecondsRemaining + 15).clamp(5, 300);
-                            });
-                          },
-                          style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: Colors.white24),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: const Text(
-                            '+15s Rest',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
+                        Expanded(
+                          child: CFPressable(
+                            onTap: () {
+                              setState(() {
+                                _restSecondsRemaining =
+                                    (_restSecondsRemaining + 15).clamp(5, 300);
+                              });
+                            },
+                            child: Container(
+                              height: 46,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(CF.rButton),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.22),
+                                ),
+                              ),
+                              child: Text(
+                                '+15S REST',
+                                style: CFType.label(
+                                  color: Colors.white,
+                                  size: 13,
+                                  weight: FontWeight.w800,
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        ElevatedButton.icon(
-                          onPressed: () {
-                            HapticFeedback.mediumImpact();
-                            setState(() {
-                              _isResting = false;
-                              _restSecondsRemaining = 0;
-                            });
-                            PostureAudioService.speak('Start Set $_setCount!');
-                          },
-                          icon: const Icon(
-                            Icons.play_arrow_rounded,
-                            color: Colors.white,
-                            size: 18,
-                          ),
-                          label: Text(
-                            'Start Set $_setCount',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF6366F1),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: CFButton(
+                            label: 'Start Set $_setCount',
+                            icon: Icons.play_arrow_rounded,
+                            height: 46,
+                            onPressed: () {
+                              HapticFeedback.mediumImpact();
+                              setState(() {
+                                _isResting = false;
+                                _restSecondsRemaining = 0;
+                              });
+                              PostureAudioService.speak(
+                                'Start Set $_setCount!',
+                              );
+                            },
                           ),
                         ),
                       ],
@@ -1138,7 +1093,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                 gradient: LinearGradient(
                   colors: [
                     Colors.transparent,
-                    Colors.black.withValues(alpha: 0.90),
+                    CF.ink.withValues(alpha: 0.92),
                   ],
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
@@ -1173,7 +1128,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                   _BottomActionBtn(
                     icon: Icons.plus_one_rounded,
                     label: widget.exercise.hasReps ? '+1 Rep' : '+5s Hold',
-                    color: const Color(0xFF34C759),
+                    color: CF.volt,
                     onTap: _manualAddRep,
                   ),
 
@@ -1181,21 +1136,20 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                   _BottomActionBtn(
                     icon: Icons.auto_awesome_rounded,
                     label: 'AI Form',
-                    color: _repHistory.isNotEmpty
-                        ? const Color(0xFF6366F1)
-                        : Colors.white54,
+                    color: _repHistory.isNotEmpty ? CF.volt : Colors.white54,
                     onTap: () {
                       HapticFeedback.lightImpact();
                       if (_repHistory.isNotEmpty) {
                         setState(() => _showAiPanel = true);
                       } else {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
+                          SnackBar(
                             content: Text(
                               'Complete at least 1 rep to view AI joint analysis!',
+                              style: CFType.body(13, color: CF.dark.text),
                             ),
-                            duration: Duration(seconds: 2),
-                            backgroundColor: Color(0xFF1E1B4B),
+                            duration: const Duration(seconds: 2),
+                            backgroundColor: CF.dark.surface,
                           ),
                         );
                       }
@@ -1216,7 +1170,7 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
                   _BottomActionBtn(
                     icon: Icons.check_rounded,
                     label: 'Finish',
-                    color: const Color(0xFFEF4444),
+                    color: CF.error,
                     onTap: () {
                       HapticFeedback.mediumImpact();
                       _showSummary();
@@ -1351,202 +1305,182 @@ class _LivePostureScreenState extends State<LivePostureScreen> {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (_) => Container(
-        padding: const EdgeInsets.all(24),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: const Color(0xFFE8E6F5),
-                borderRadius: BorderRadius.circular(2),
+      builder: (sheetCtx) {
+        final c = sheetCtx.cf;
+        final double avgFormScore = _repHistory.isNotEmpty
+            ? (_repHistory
+                    .map((r) => r.formScore)
+                    .reduce((a, b) => a + b) /
+                _repHistory.length)
+            : (_lastRepScore ?? 92.0);
+        final String avgGrade = avgFormScore >= 90
+            ? 'A+'
+            : avgFormScore >= 80
+                ? 'A'
+                : avgFormScore >= 70
+                    ? 'B'
+                    : 'C';
+
+        return Container(
+          padding: const EdgeInsets.fromLTRB(CF.pagePad, 4, CF.pagePad, 32),
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius:
+                const BorderRadius.vertical(top: Radius.circular(28)),
+            border: Border(top: BorderSide(color: c.border)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CFSheetHandle(),
+              const SizedBox(height: 6),
+              const CFTag('WORKOUT SAVED'),
+              const SizedBox(height: 10),
+              Text(
+                '${widget.exercise.name.toUpperCase()} COMPLETE',
+                style: CFType.display(28, color: c.text),
+                textAlign: TextAlign.center,
               ),
-            ),
-            const SizedBox(height: 20),
+              const SizedBox(height: 18),
 
-            Text(
-              '${widget.exercise.emoji} Session Complete!',
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF14142B),
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 22),
-
-            Builder(
-              builder: (context) {
-                final double avgFormScore = _repHistory.isNotEmpty
-                    ? (_repHistory
-                            .map((r) => r.formScore)
-                            .reduce((a, b) => a + b) /
-                        _repHistory.length)
-                    : (_lastRepScore ?? 92.0);
-                final String avgGrade = avgFormScore >= 90
-                    ? 'A+'
-                    : avgFormScore >= 80
-                        ? 'A'
-                        : avgFormScore >= 70
-                            ? 'B'
-                            : 'C';
-
-                return Wrap(
-                  spacing: 18,
-                  runSpacing: 12,
-                  alignment: WrapAlignment.spaceEvenly,
+              // Scoreboard Stats Grid
+              CFCard(
+                color: c.surfaceAlt,
+                borderColor: c.border,
+                padding:
+                    const EdgeInsets.symmetric(vertical: 16, horizontal: 10),
+                child: Row(
                   children: [
-                    _SummaryStat('⏱', _timerDisplay, 'Duration'),
-                    _SummaryStat(
-                      '🔁',
-                      widget.exercise.hasReps
-                          ? '$_totalRepsCompleted'
-                          : '${_totalRepsCompleted}s',
-                      widget.exercise.hasReps ? 'Total Reps' : 'Total Hold',
+                    Expanded(
+                      child: CFStat(
+                        value: _timerDisplay,
+                        label: 'Duration',
+                        size: 24,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                      ),
                     ),
-                    _SummaryStat('💪', '$_effectiveCompletedSets', 'Sets Done'),
-                    _SummaryStat(
-                      '🎯',
-                      '${avgFormScore.round()}% ($avgGrade)',
-                      'Avg Form',
+                    Container(width: 1, height: 34, color: c.border),
+                    Expanded(
+                      child: CFStat(
+                        value: widget.exercise.hasReps
+                            ? '$_totalRepsCompleted'
+                            : '${_totalRepsCompleted}s',
+                        label: widget.exercise.hasReps ? 'Reps' : 'Hold',
+                        color: c.accentText,
+                        size: 24,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                      ),
+                    ),
+                    Container(width: 1, height: 34, color: c.border),
+                    Expanded(
+                      child: CFStat(
+                        value: '$_effectiveCompletedSets',
+                        label: 'Sets',
+                        size: 24,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                      ),
+                    ),
+                    Container(width: 1, height: 34, color: c.border),
+                    Expanded(
+                      child: CFStat(
+                        value: '${avgFormScore.round()}%',
+                        unit: avgGrade,
+                        label: 'Form',
+                        color: CF.success,
+                        size: 24,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                      ),
                     ),
                   ],
-                );
-              },
-            ),
-
-            const SizedBox(height: 18),
-
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 18),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF5B4EE8), Color(0xFF7B6FF0)],
                 ),
-                borderRadius: BorderRadius.circular(16),
               ),
-              child: Column(
-                children: [
-                  const Text(
-                    'CALORIES BURNED',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.4,
-                    ),
+
+              const SizedBox(height: 14),
+
+              // Calories Burned Scoreboard Card
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 20),
+                decoration: BoxDecoration(
+                  color: CF.ink,
+                  borderRadius: BorderRadius.circular(CF.rCard),
+                  border: Border.all(
+                    color: CF.volt.withValues(alpha: 0.40),
                   ),
-                  const SizedBox(height: 8),
-                  RichText(
-                    text: TextSpan(
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      'CALORIES BURNED',
+                      style: CFType.label(
+                        color: CF.dark.textMuted,
+                        size: 11,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
                       children: [
-                        TextSpan(
-                          text: caloriesBurned.toStringAsFixed(1),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 44,
-                            fontWeight: FontWeight.w900,
-                            height: 1,
+                        Text(
+                          caloriesBurned.toStringAsFixed(1),
+                          style: CFType.number(
+                            52,
+                            color: CF.volt,
+                            weight: FontWeight.w800,
                           ),
                         ),
-                        const TextSpan(
-                          text: ' kcal',
-                          style: TextStyle(
-                            color: Colors.white70,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
+                        const SizedBox(width: 6),
+                        Text(
+                          'KCAL',
+                          style: CFType.display(
+                            20,
+                            color: CF.dark.textMuted,
                           ),
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'MET ${kExerciseMET[widget.exercise.name]?.toStringAsFixed(1) ?? '4.0'} '
-                    '× ${_userWeight.round()}kg × $_timerDisplay',
-                    style: const TextStyle(
-                      color: Colors.white54,
-                      fontSize: 11,
+                    const SizedBox(height: 6),
+                    Text(
+                      'MET ${kExerciseMET[widget.exercise.name]?.toStringAsFixed(1) ?? '4.0'} '
+                      '× ${_userWeight.round()}kg × $_timerDisplay',
+                      style: CFType.body(
+                        11,
+                        color: CF.dark.textFaint,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
 
-            const SizedBox(height: 16),
+              const SizedBox(height: 16),
 
-            if (_repHistory.isNotEmpty) ...[
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: OutlinedButton.icon(
+              if (_repHistory.isNotEmpty) ...[
+                CFButton(
+                  label: 'Review AI Rep Breakdown',
+                  icon: Icons.auto_awesome_rounded,
+                  variant: CFButtonVariant.outline,
+                  height: 50,
                   onPressed: () {
                     Navigator.pop(context);
                     setState(() => _showAiPanel = true);
                   },
-                  icon: const Icon(
-                    Icons.auto_awesome_rounded,
-                    color: Color(0xFF5B4EE8),
-                    size: 18,
-                  ),
-                  label: const Text(
-                    'Review AI Rep Breakdown',
-                    style: TextStyle(
-                      color: Color(0xFF5B4EE8),
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(
-                      color: Color(0xFF5B4EE8),
-                      width: 1.5,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
                 ),
-              ),
-              const SizedBox(height: 10),
-            ],
+                const SizedBox(height: 10),
+              ],
 
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: ElevatedButton(
+              CFButton(
+                label: 'Done',
                 onPressed: () {
                   Navigator.pop(context);
                   Navigator.pop(context);
                 },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF5B4EE8),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  elevation: 0,
-                ),
-                child: const Text(
-                  'Done',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
               ),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -1568,12 +1502,13 @@ class _TargetStepperRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.cf;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+        color: c.surfaceAlt,
+        borderRadius: BorderRadius.circular(CF.rTile),
+        border: Border.all(color: c.border),
       ),
       child: Row(
         children: [
@@ -1583,19 +1518,12 @@ class _TargetStepperRow extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: CFType.title(14, color: c.text),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  style: const TextStyle(
-                    color: Colors.white54,
-                    fontSize: 11,
-                  ),
+                  style: CFType.body(11, color: c.textMuted),
                 ),
               ],
             ),
@@ -1604,62 +1532,26 @@ class _TargetStepperRow extends StatelessWidget {
             onPressed: onDecrement,
             icon: Icon(
               Icons.remove_circle_outline_rounded,
-              color: onDecrement != null ? Colors.white : Colors.white24,
+              color: onDecrement != null ? c.text : c.textFaint,
             ),
           ),
           Text(
             valueText,
-            style: const TextStyle(
-              color: Color(0xFFA5B4FC),
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
+            style: CFType.number(
+              19,
+              color: c.accentText,
+              weight: FontWeight.w800,
             ),
           ),
           IconButton(
             onPressed: onIncrement,
             icon: Icon(
               Icons.add_circle_outline_rounded,
-              color: onIncrement != null ? Colors.white : Colors.white24,
+              color: onIncrement != null ? c.text : c.textFaint,
             ),
           ),
         ],
       ),
-    );
-  }
-}
-
-class _SummaryStat extends StatelessWidget {
-  final String emoji;
-  final String value;
-  final String label;
-
-  const _SummaryStat(this.emoji, this.value, this.label);
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(emoji, style: const TextStyle(fontSize: 22)),
-        const SizedBox(height: 5),
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: Color(0xFF14142B),
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 11.5,
-            color: Color(0xFF8A8A9A),
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ],
     );
   }
 }
@@ -1679,8 +1571,9 @@ class _BottomActionBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return CFPressable(
       onTap: onTap,
+      haptic: false,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1688,29 +1581,22 @@ class _BottomActionBtn extends StatelessWidget {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.65),
+              color: CF.ink.withValues(alpha: 0.78),
               shape: BoxShape.circle,
               border: Border.all(
                 color: color.withValues(alpha: 0.45),
-                width: 1.5,
+                width: 1,
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: color.withValues(alpha: 0.18),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
-                ),
-              ],
             ),
             child: Icon(icon, color: color, size: 22),
           ),
           const SizedBox(height: 5),
           Text(
-            label,
-            style: TextStyle(
-              color: color.withValues(alpha: 0.90),
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
+            label.toUpperCase(),
+            style: CFType.label(
+              color: color.withValues(alpha: 0.92),
+              size: 9.5,
+              weight: FontWeight.w700,
             ),
           ),
         ],

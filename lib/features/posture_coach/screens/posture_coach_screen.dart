@@ -8,6 +8,8 @@ import '../../../core/config/routes.dart';
 import '../../../core/di/service_locator.dart';
 import '../../../core/domain/entities/user_ai_limits_entity.dart';
 import '../../../core/domain/repositories/ai_quota_repository.dart';
+import '../../../core/theme/cf_tokens.dart';
+import '../../../shared/widgets/cf_widgets.dart';
 import '../../coach/widgets/ai_quota_exceeded_dialog.dart';
 import '../models/exercise_model.dart';
 import '../widgets/exercise_card.dart';
@@ -41,7 +43,6 @@ class _PostureCoachScreenState extends State<PostureCoachScreen> {
   }
 
   void _openExerciseSetupSheet(BuildContext context, Exercise exercise) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     var selectedSets = exercise.targetSets;
     var selectedRepsOrHold =
         exercise.hasReps ? exercise.targetReps : exercise.targetHoldSeconds;
@@ -53,46 +54,29 @@ class _PostureCoachScreenState extends State<PostureCoachScreen> {
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
+          final c = ctx.cf;
           return Container(
-            padding: const EdgeInsets.fromLTRB(24, 14, 24, 32),
+            padding: const EdgeInsets.fromLTRB(CF.pagePad, 4, CF.pagePad, 32),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF181826) : Colors.white,
+              color: c.surface,
               borderRadius:
                   const BorderRadius.vertical(top: Radius.circular(28)),
+              border: Border(top: BorderSide(color: c.border)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Center(
-                  child: Container(
-                    width: 42,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: isDark ? Colors.white24 : const Color(0xFFE2E0F0),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 18),
+                const CFSheetHandle(),
+                const SizedBox(height: 6),
 
                 // Exercise Header
                 Row(
                   children: [
-                    Container(
-                      width: 54,
-                      height: 54,
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? const Color(0xFF28283E)
-                            : const Color(0xFFEDEBFB),
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        exercise.emoji,
-                        style: const TextStyle(fontSize: 28),
-                      ),
+                    CFIconBadge(
+                      icon: ExerciseCard.iconForType(exercise.type),
+                      color: exercise.hasReps ? c.accentText : CF.warning,
+                      size: 52,
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -100,23 +84,14 @@ class _PostureCoachScreenState extends State<PostureCoachScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            exercise.name,
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                              color: isDark
-                                  ? Colors.white
-                                  : const Color(0xFF14142B),
-                            ),
+                            exercise.name.toUpperCase(),
+                            style: CFType.display(24, color: c.text),
                           ),
                           const SizedBox(height: 2),
-                          Text(
+                          CFLabel(
                             exercise.targetMuscles,
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF5B4EE8),
-                            ),
+                            color: c.accentText,
+                            size: 10.5,
                           ),
                         ],
                       ),
@@ -128,11 +103,7 @@ class _PostureCoachScreenState extends State<PostureCoachScreen> {
 
                 Text(
                   exercise.description,
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.4,
-                    color: isDark ? Colors.white70 : const Color(0xFF6E7191),
-                  ),
+                  style: CFType.body(13, color: c.textMuted),
                 ),
 
                 const SizedBox(height: 18),
@@ -145,7 +116,6 @@ class _PostureCoachScreenState extends State<PostureCoachScreen> {
                         title: 'SETS',
                         value: '$selectedSets',
                         unit: 'sets',
-                        isDark: isDark,
                         onMinus: selectedSets > 1
                             ? () {
                                 unawaited(HapticFeedback.selectionClick());
@@ -166,7 +136,6 @@ class _PostureCoachScreenState extends State<PostureCoachScreen> {
                         title: exercise.hasReps ? 'REPS / SET' : 'HOLD / SET',
                         value: '$selectedRepsOrHold',
                         unit: exercise.hasReps ? 'reps' : 'sec',
-                        isDark: isDark,
                         onMinus: selectedRepsOrHold >
                                 (exercise.hasReps ? 3 : 10)
                             ? () {
@@ -188,20 +157,12 @@ class _PostureCoachScreenState extends State<PostureCoachScreen> {
                   ],
                 ),
 
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
 
                 // Rest Timer Selector Chips
                 Row(
                   children: [
-                    Text(
-                      'Rest Between Sets:',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color:
-                            isDark ? Colors.white70 : const Color(0xFF4E4B66),
-                      ),
-                    ),
+                    CFLabel('REST BETWEEN SETS', color: c.textMuted),
                     const Spacer(),
                     ...[15, 30, 45, 60].map((sec) {
                       final isSelected = selectedRest == sec;
@@ -210,30 +171,26 @@ class _PostureCoachScreenState extends State<PostureCoachScreen> {
                           unawaited(HapticFeedback.selectionClick());
                           setSheetState(() => selectedRest = sec);
                         },
-                        child: Container(
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
                           margin: const EdgeInsets.only(left: 6),
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
+                            horizontal: 11,
+                            vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            color: isSelected
-                                ? const Color(0xFF5B4EE8)
-                                : (isDark
-                                    ? Colors.white.withValues(alpha: 0.08)
-                                    : const Color(0xFFF3F2FA)),
+                            color: isSelected ? CF.volt : c.surfaceAlt,
                             borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: isSelected ? CF.volt : c.border,
+                            ),
                           ),
                           child: Text(
                             '${sec}s',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: isSelected
-                                  ? Colors.white
-                                  : (isDark
-                                      ? Colors.white70
-                                      : const Color(0xFF4E4B66)),
+                            style: CFType.label(
+                              color: isSelected ? CF.onVolt : c.textMuted,
+                              size: 11,
+                              weight: FontWeight.w800,
                             ),
                           ),
                         ),
@@ -244,100 +201,82 @@ class _PostureCoachScreenState extends State<PostureCoachScreen> {
 
                 const SizedBox(height: 22),
 
-                SizedBox(
-                  width: double.infinity,
-                  height: 54,
-                  child: ElevatedButton.icon(
-                    onPressed: () async {
-                      final userId = Supabase.instance.client.auth.currentUser?.id ?? 'guest';
-                      final quotaRepo = sl<AiQuotaRepository>();
-                      final currentLimits = _limits ?? await quotaRepo.getLimits(userId);
+                CFButton(
+                  label: 'Start AI Posture Coach',
+                  icon: Icons.videocam_rounded,
+                  onPressed: () async {
+                    final userId =
+                        Supabase.instance.client.auth.currentUser?.id ??
+                            'guest';
+                    final quotaRepo = sl<AiQuotaRepository>();
+                    final currentLimits =
+                        _limits ?? await quotaRepo.getLimits(userId);
 
-                      // Check daily quota limit for free tier
-                      if (currentLimits.isPostureLimitReached && !currentLimits.isPostureUnlimited) {
-                        Navigator.pop(ctx);
-                        if (!context.mounted) return;
-                        await AiQuotaExceededDialog.show(
-                          context,
-                          quotaType: 'posture',
-                          usedToday: currentLimits.postureUsedToday,
-                          dailyLimit: currentLimits.dailyPostureLimit,
-                          planType: currentLimits.planType,
-                        );
-                        return;
-                      }
-
-                      // Consume 1 posture session atomically / locally
-                      final quotaResult = await quotaRepo.checkAndConsumeQuota(
-                        userId: userId,
+                    // Check daily quota limit for free tier
+                    if (currentLimits.isPostureLimitReached &&
+                        !currentLimits.isPostureUnlimited) {
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      if (!context.mounted) return;
+                      await AiQuotaExceededDialog.show(
+                        context,
                         quotaType: 'posture',
+                        usedToday: currentLimits.postureUsedToday,
+                        dailyLimit: currentLimits.dailyPostureLimit,
+                        planType: currentLimits.planType,
                       );
+                      return;
+                    }
 
-                      if (!quotaResult.allowed) {
-                        Navigator.pop(ctx);
-                        if (!context.mounted) return;
-                        await AiQuotaExceededDialog.show(
-                          context,
-                          quotaType: 'posture',
-                          usedToday: quotaResult.usedToday,
-                          dailyLimit: quotaResult.dailyLimit,
+                    // Consume 1 posture session atomically / locally
+                    final quotaResult = await quotaRepo.checkAndConsumeQuota(
+                      userId: userId,
+                      quotaType: 'posture',
+                    );
+
+                    if (!quotaResult.allowed) {
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      if (!context.mounted) return;
+                      await AiQuotaExceededDialog.show(
+                        context,
+                        quotaType: 'posture',
+                        usedToday: quotaResult.usedToday,
+                        dailyLimit: quotaResult.dailyLimit,
+                        planType: quotaResult.planType,
+                      );
+                      return;
+                    }
+
+                    if (mounted) {
+                      setState(() {
+                        _limits = currentLimits.copyWith(
+                          postureUsedToday: quotaResult.usedToday,
+                          dailyPostureLimit: quotaResult.dailyLimit,
                           planType: quotaResult.planType,
                         );
-                        return;
-                      }
+                      });
+                    }
 
-                      if (mounted) {
-                        setState(() {
-                          _limits = currentLimits.copyWith(
-                            postureUsedToday: quotaResult.usedToday,
-                            dailyPostureLimit: quotaResult.dailyLimit,
-                            planType: quotaResult.planType,
-                          );
-                        });
-                      }
-
-                      final configuredExercise = exercise.copyWith(
-                        targetSets: selectedSets,
-                        targetReps: exercise.hasReps
-                            ? selectedRepsOrHold
-                            : exercise.targetReps,
-                        targetHoldSeconds: exercise.hasReps
-                            ? exercise.targetHoldSeconds
-                            : selectedRepsOrHold,
-                        defaultRestSeconds: selectedRest,
-                      );
-                      Navigator.pop(ctx);
-                      if (!context.mounted) return;
-                      await Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              LivePostureScreen(exercise: configuredExercise),
-                        ),
-                      );
-                      _loadLimits();
-                    },
-                    icon: const Icon(
-                      Icons.videocam_rounded,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                    label: const Text(
-                      'Start AI Posture Coach',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                    final configuredExercise = exercise.copyWith(
+                      targetSets: selectedSets,
+                      targetReps: exercise.hasReps
+                          ? selectedRepsOrHold
+                          : exercise.targetReps,
+                      targetHoldSeconds: exercise.hasReps
+                          ? exercise.targetHoldSeconds
+                          : selectedRepsOrHold,
+                      defaultRestSeconds: selectedRest,
+                    );
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (!context.mounted) return;
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            LivePostureScreen(exercise: configuredExercise),
                       ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF5B4EE8),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      elevation: 0,
-                    ),
-                  ),
+                    );
+                    _loadLimits();
+                  },
                 ),
               ],
             ),
@@ -349,126 +288,73 @@ class _PostureCoachScreenState extends State<PostureCoachScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final c = context.cf;
     final limits = _limits;
-    final isUnlimited = limits?.isPostureUnlimited == true || limits?.isPremium == true;
+    final isUnlimited =
+        limits?.isPostureUnlimited == true || limits?.isPremium == true;
     final remaining = limits?.postureRemaining ?? 3;
     final dailyLimit = limits?.dailyPostureLimit ?? 3;
 
     return Scaffold(
-      backgroundColor:
-          isDark ? const Color(0xFF12121C) : const Color(0xFFF5F5FA),
-      appBar: AppBar(
-        backgroundColor: isDark ? const Color(0xFF181826) : Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back_ios_new_rounded,
-            color: isDark ? Colors.white : const Color(0xFF14142B),
-            size: 18,
-          ),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          'AI Posture Coach',
-          style: TextStyle(
-            color: isDark ? Colors.white : const Color(0xFF14142B),
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        centerTitle: false,
-      ),
+      backgroundColor: c.bg,
       body: SafeArea(
         child: CustomScrollView(
           physics: const BouncingScrollPhysics(),
           slivers: [
-            // Top Feature Header Banner
+            // Screen Header
             SliverToBoxAdapter(
-              child: Container(
-                margin: const EdgeInsets.fromLTRB(20, 16, 20, 14),
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF5B4EE8), Color(0xFF7B6FF0)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(22),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF5B4EE8).withValues(alpha: 0.35),
-                      blurRadius: 20,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
+              child: CFScreenHeader(
+                title: 'POSTURE COACH',
+                subtitle: 'AI FORM TRACKING',
+                onBack: () => Navigator.pop(context),
+              ),
+            ),
+
+            // Top Athletic Hero Banner
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  CF.pagePad,
+                  4,
+                  CF.pagePad,
+                  CF.gap,
                 ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
+                child: CFCard(
+                  color: c.isDark ? c.surface : CF.ink,
+                  borderColor: c.isDark ? c.border : CF.ink,
+                  padding: const EdgeInsets.all(20),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const CFTag('REAL-TIME VISION AI'),
+                            const SizedBox(height: 12),
+                            Text(
+                              'PRO FORM & REP COACH',
+                              style: CFType.display(26, color: Colors.white),
                             ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: const Text(
-                              'REAL-TIME VISION AI',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 1.1,
+                            const SizedBox(height: 6),
+                            Text(
+                              '30fps joint tracking, automatic rep & set counting, rest timer, and live voice form cues.',
+                              style: CFType.body(
+                                12.5,
+                                color: CF.dark.textMuted,
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 10),
-                          const Text(
-                            '🤖 Pro Form & Rep Coach',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -0.5,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Smooth 30fps joint tracking, automatic rep & set counting, rest timer, and live voice form coaching.',
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.88),
-                              fontSize: 12.5,
-                              height: 1.4,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Container(
-                      width: 58,
-                      height: 58,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.16),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.25),
+                          ],
                         ),
                       ),
-                      alignment: Alignment.center,
-                      child: const Text(
-                        '🏋️',
-                        style: TextStyle(fontSize: 30),
+                      const SizedBox(width: 14),
+                      const CFIconBadge(
+                        icon: Icons.videocam_rounded,
+                        color: CF.volt,
+                        size: 54,
+                        solid: true,
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -476,77 +362,58 @@ class _PostureCoachScreenState extends State<PostureCoachScreen> {
             // Daily Quota Status Banner
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                padding: const EdgeInsets.fromLTRB(
+                  CF.pagePad,
+                  0,
+                  CF.pagePad,
+                  24,
+                ),
                 child: isUnlimited
-                    ? Container(
+                    ? CFCard(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 16,
-                          vertical: 10,
+                          vertical: 12,
                         ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF5B4EE8).withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: const Color(0xFF5B4EE8).withValues(alpha: 0.3),
-                          ),
-                        ),
-                        child: const Row(
+                        borderColor: c.accentText.withValues(alpha: 0.45),
+                        child: Row(
                           children: [
-                            Icon(
-                              Icons.workspace_premium_rounded,
-                              color: Color(0xFF5B4EE8),
-                              size: 18,
+                            CFIconBadge(
+                              icon: Icons.workspace_premium_rounded,
+                              color: c.accentText,
+                              size: 38,
                             ),
-                            SizedBox(width: 8),
+                            const SizedBox(width: 12),
                             Expanded(
-                              child: Text(
-                                'Pro Plan: Unlimited AI Posture Tracking & Rep Counting',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF5B4EE8),
-                                ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  CFLabel(
+                                    'PRO PLAN • UNLIMITED',
+                                    color: c.accentText,
+                                    size: 10.5,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Unlimited AI posture tracking & rep counting',
+                                    style: CFType.body(12.5, color: c.text),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
                       )
-                    : Container(
+                    : CFCard(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 16,
-                          vertical: 12,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF1E1E2E) : Colors.white,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: isDark
-                                ? Colors.white12
-                                : const Color(0xFFE2E0F0),
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.04),
-                              blurRadius: 10,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
+                          vertical: 14,
                         ),
                         child: Row(
                           children: [
-                            Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF5B4EE8)
-                                    .withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: const Icon(
-                                Icons.fitness_center_rounded,
-                                color: Color(0xFF5B4EE8),
-                                size: 18,
-                              ),
+                            CFIconBadge(
+                              icon: Icons.bolt_rounded,
+                              color: c.accentText,
+                              size: 40,
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -554,51 +421,24 @@ class _PostureCoachScreenState extends State<PostureCoachScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Free Plan: $remaining of $dailyLimit workouts left today',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      color: isDark
-                                          ? Colors.white
-                                          : const Color(0xFF14142B),
-                                    ),
+                                    '$remaining of $dailyLimit sessions left today',
+                                    style: CFType.title(13.5, color: c.text),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    'Upgrade for unlimited camera rep tracking & voice coaching',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: isDark
-                                          ? Colors.white60
-                                          : const Color(0xFF6E7191),
-                                    ),
+                                    'Upgrade for unlimited camera rep tracking',
+                                    style: CFType.body(11.5, color: c.textMuted),
                                   ),
                                 ],
                               ),
                             ),
-                            TextButton(
+                            const SizedBox(width: 10),
+                            CFButton(
+                              label: 'Upgrade',
                               onPressed: () =>
                                   context.push(AppRoutes.subscription),
-                              style: TextButton.styleFrom(
-                                backgroundColor: const Color(0xFF5B4EE8),
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 6,
-                                ),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                              ),
-                              child: const Text(
-                                'Upgrade',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
+                              expanded: false,
+                              height: 36,
                             ),
                           ],
                         ),
@@ -609,45 +449,23 @@ class _PostureCoachScreenState extends State<PostureCoachScreen> {
             // Section Title
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
-                  children: [
-                    const Text(
-                      'SELECT EXERCISE',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF8A8A9A),
-                        letterSpacing: 1.4,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      '${kExercises.length} Movements',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF5B4EE8),
-                      ),
-                    ),
-                  ],
+                padding: const EdgeInsets.symmetric(horizontal: CF.pagePad),
+                child: CFSectionHeader(
+                  'SELECT EXERCISE',
+                  action: '${kExercises.length} MOVEMENTS',
                 ),
               ),
             ),
 
-            const SliverToBoxAdapter(
-              child: SizedBox(height: 12),
-            ),
-
             // Exercise List
             SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: const EdgeInsets.symmetric(horizontal: CF.pagePad),
               sliver: SliverList(
                 delegate: SliverChildBuilderDelegate(
                   (context, index) {
                     final exercise = kExercises[index];
                     return Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.only(bottom: CF.gap),
                       child: ExerciseCard(
                         exercise: exercise,
                         onTap: () =>
@@ -661,7 +479,7 @@ class _PostureCoachScreenState extends State<PostureCoachScreen> {
             ),
 
             const SliverToBoxAdapter(
-              child: SizedBox(height: 24),
+              child: SizedBox(height: 28),
             ),
           ],
         ),
@@ -675,7 +493,6 @@ class _SetupCounterCard extends StatelessWidget {
     required this.title,
     required this.value,
     required this.unit,
-    required this.isDark,
     this.onMinus,
     this.onPlus,
   });
@@ -683,64 +500,44 @@ class _SetupCounterCard extends StatelessWidget {
   final String title;
   final String value;
   final String unit;
-  final bool isDark;
   final VoidCallback? onMinus;
   final VoidCallback? onPlus;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.cf;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF28283E) : const Color(0xFFF7F7FD),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: isDark ? Colors.white12 : const Color(0xFFE2E0F0),
-        ),
+        color: c.surfaceAlt,
+        borderRadius: BorderRadius.circular(CF.rTile),
+        border: Border.all(color: c.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              color: isDark ? Colors.white54 : const Color(0xFF8A8A9A),
-              letterSpacing: 0.8,
-            ),
-          ),
+          CFLabel(title, color: c.textMuted, size: 10),
           const SizedBox(height: 8),
           Row(
             children: [
               Text(
                 value,
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w900,
-                  color: isDark ? Colors.white : const Color(0xFF14142B),
-                ),
+                style: CFType.number(30, color: c.text),
               ),
               const SizedBox(width: 4),
               Text(
                 unit,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: isDark ? Colors.white54 : const Color(0xFF6E7191),
-                ),
+                style: CFType.body(12, color: c.textMuted),
               ),
               const Spacer(),
               _RoundIconButton(
-                icon: Icons.remove,
+                icon: Icons.remove_rounded,
                 onTap: onMinus,
-                isDark: isDark,
               ),
               const SizedBox(width: 6),
               _RoundIconButton(
-                icon: Icons.add,
+                icon: Icons.add_rounded,
                 onTap: onPlus,
-                isDark: isDark,
               ),
             ],
           ),
@@ -754,34 +551,29 @@ class _RoundIconButton extends StatelessWidget {
   const _RoundIconButton({
     required this.icon,
     required this.onTap,
-    required this.isDark,
   });
 
   final IconData icon;
   final VoidCallback? onTap;
-  final bool isDark;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.cf;
     final enabled = onTap != null;
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 28,
-        height: 28,
+        width: 30,
+        height: 30,
         decoration: BoxDecoration(
-          color: enabled
-              ? const Color(0xFF5B4EE8)
-              : (isDark ? Colors.white10 : const Color(0xFFE2E0F0)),
+          color: enabled ? CF.volt : c.surfaceHigh,
           shape: BoxShape.circle,
         ),
         alignment: Alignment.center,
         child: Icon(
           icon,
-          size: 16,
-          color: enabled
-              ? Colors.white
-              : (isDark ? Colors.white24 : Colors.black26),
+          size: 17,
+          color: enabled ? CF.onVolt : c.textFaint,
         ),
       ),
     );

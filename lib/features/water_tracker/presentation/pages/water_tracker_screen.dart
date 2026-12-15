@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -10,17 +8,10 @@ import '../../../../core/di/service_locator.dart';
 import '../../../../core/domain/entities/water_entry_entity.dart';
 import '../../../../core/services/home_data_cache.dart';
 import '../../../../core/services/water_goal_resolver.dart';
+import '../../../../core/theme/cf_tokens.dart';
 import '../../../../core/utils/app_error_formatter.dart';
+import '../../../../shared/widgets/cf_widgets.dart';
 import '../bloc/water_tracker_bloc.dart';
-import '../../../../shared/theme/app_theme.dart';
-
-// ─────────────────────────────────────────────
-//  Design Tokens & Accent Colors
-// ─────────────────────────────────────────────
-const Color _kWaterBlue = Color(0xFF0EA5E9);
-const Color _kWaterCyan = Color(0xFF06B6D4);
-const Color _kWaterDark = Color(0xFF0284C7);
-const Color _kWaterLight = Color(0xFFE0F2FE);
 
 class WaterTrackerScreen extends StatefulWidget {
   const WaterTrackerScreen({super.key});
@@ -29,10 +20,8 @@ class WaterTrackerScreen extends StatefulWidget {
   State<WaterTrackerScreen> createState() => _WaterTrackerScreenState();
 }
 
-class _WaterTrackerScreenState extends State<WaterTrackerScreen>
-    with SingleTickerProviderStateMixin {
+class _WaterTrackerScreenState extends State<WaterTrackerScreen> {
   late final WaterTrackerBloc _bloc;
-  late final AnimationController _waveCtrl;
 
   int waterGoal = WaterGoalResolver.defaultWaterMl;
   int _cachedIntake = 0;
@@ -48,22 +37,9 @@ class _WaterTrackerScreenState extends State<WaterTrackerScreen>
     'Room temperature water is absorbed faster during active recovery periods.',
   ];
 
-  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
-  Color get _bg => _isDark ? AppDarkColors.background : const Color(0xFFF8F9FE);
-  Color get _surface => _isDark ? AppDarkColors.surface : Colors.white;
-  Color get _surfaceAlt => _isDark ? AppDarkColors.surfaceAlt : const Color(0xFFF1F5F9);
-  Color get _textPrimary => _isDark ? AppDarkColors.textPrimary : const Color(0xFF0F172A);
-  Color get _textSecondary => _isDark ? AppDarkColors.textSecondary : const Color(0xFF64748B);
-  Color get _borderColor => _isDark ? AppDarkColors.border : const Color(0xFFE2E8F0);
-
   @override
   void initState() {
     super.initState();
-    _waveCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2600),
-    )..repeat();
-
     _bloc = sl<WaterTrackerBloc>();
     final userId = Supabase.instance.client.auth.currentUser?.id;
     if (userId != null) {
@@ -76,14 +52,10 @@ class _WaterTrackerScreenState extends State<WaterTrackerScreen>
         _goalReady = true;
       }
       _loadWaterGoal(userId);
-      _bloc.add(LoadWaterData(userId, DateTime.now(), initialTotalMl: _cachedIntake));
+      _bloc.add(
+        LoadWaterData(userId, DateTime.now(), initialTotalMl: _cachedIntake),
+      );
     }
-  }
-
-  @override
-  void dispose() {
-    _waveCtrl.dispose();
-    super.dispose();
   }
 
   Future<void> _loadWaterGoal(String userId) async {
@@ -141,32 +113,27 @@ class _WaterTrackerScreenState extends State<WaterTrackerScreen>
   }
 
   void _showGoalInfoDialog() {
+    final c = context.cf;
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: _surface,
+        backgroundColor: c.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: _borderColor),
+          borderRadius: BorderRadius.circular(CF.rCard),
+          side: BorderSide(color: c.border),
         ),
         title: Row(
           children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: _kWaterBlue.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(Icons.water_drop_rounded, color: _kWaterBlue, size: 20),
+            const CFIconBadge(
+              icon: Icons.water_drop_rounded,
+              color: CF.water,
+              size: 38,
             ),
-            const SizedBox(width: 10),
-            Text(
-              'Hydration Target',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: _textPrimary,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'HYDRATION TARGET',
+                style: CFType.display(22, color: c.text),
               ),
             ),
           ],
@@ -175,35 +142,41 @@ class _WaterTrackerScreenState extends State<WaterTrackerScreen>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Your daily target is $waterGoal ml.',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: _textPrimary,
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: c.tile(),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    '$waterGoal',
+                    style: CFType.number(32, color: CF.water),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'ml / day',
+                    style: CFType.title(13, color: c.textMuted),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Text(
               'Calculated based on your body weight, climate, and daily activity. '
               'Health guidelines recommend 30–35 ml of water per kg of body mass.',
-              style: TextStyle(
-                fontSize: 13.5,
-                height: 1.4,
-                color: _textSecondary,
-              ),
+              style: CFType.body(13, color: c.textMuted, height: 1.45),
             ),
           ],
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text(
-              'Got It',
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                color: _kWaterBlue,
-              ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: CFButton(
+              label: 'GOT IT',
+              height: 46,
+              onPressed: () => Navigator.pop(ctx),
             ),
           ),
         ],
@@ -212,440 +185,258 @@ class _WaterTrackerScreenState extends State<WaterTrackerScreen>
   }
 
   @override
-  Widget build(BuildContext context) => BlocProvider.value(
-        value: _bloc,
-        child: BlocListener<WaterTrackerBloc, WaterTrackerState>(
-          listener: (context, state) {
-            if (state is WaterTrackerError) {
-              AppErrorFormatter.showFloatingSnackBar(
-                context,
-                error: state.message,
-                onRetry: () {
-                  final userId = Supabase.instance.client.auth.currentUser?.id;
-                  if (userId != null) {
-                    _bloc.add(LoadWaterData(userId, DateTime.now(), initialTotalMl: _cachedIntake));
-                  }
-                },
-              );
-            }
-          },
-          child: Scaffold(
-            backgroundColor: _bg,
-            body: SafeArea(
-              child: Column(
-                children: [
-                  // ── Header Bar ──
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                    child: Row(
-                      children: [
-                        _IconButton(
-                          icon: Icons.arrow_back_ios_new_rounded,
-                          onTap: () => Navigator.of(context).maybePop(),
-                        ),
-                        const SizedBox(width: 12),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Water Intake',
-                              style: TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.4,
-                                color: _textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Daily Hydration Tracker',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                color: _textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const Spacer(),
-                        _IconButton(
-                          icon: Icons.info_outline_rounded,
-                          onTap: _showGoalInfoDialog,
-                        ),
-                      ],
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return BlocProvider.value(
+      value: _bloc,
+      child: BlocListener<WaterTrackerBloc, WaterTrackerState>(
+        listener: (context, state) {
+          if (state is WaterTrackerError) {
+            AppErrorFormatter.showFloatingSnackBar(
+              context,
+              error: state.message,
+              onRetry: () {
+                final userId = Supabase.instance.client.auth.currentUser?.id;
+                if (userId != null) {
+                  _bloc.add(
+                    LoadWaterData(
+                      userId,
+                      DateTime.now(),
+                      initialTotalMl: _cachedIntake,
                     ),
-                  ),
+                  );
+                }
+              },
+            );
+          }
+        },
+        child: Scaffold(
+          backgroundColor: c.bg,
+          body: SafeArea(
+            child: Column(
+              children: [
+                CFScreenHeader(
+                  title: 'HYDRATION',
+                  subtitle: 'DAILY WATER',
+                  actions: [
+                    CFIconButton(
+                      icon: Icons.info_outline_rounded,
+                      onTap: _showGoalInfoDialog,
+                    ),
+                  ],
+                ),
+                Expanded(
+                  child: BlocBuilder<WaterTrackerBloc, WaterTrackerState>(
+                    builder: (context, state) {
+                      var waterIntake = _cachedIntake;
+                      var entries = <WaterEntryEntity>[];
 
-                  // ── Scrollable Body ──
-                  Expanded(
-                    child: BlocBuilder<WaterTrackerBloc, WaterTrackerState>(
-                      builder: (context, state) {
-                        var waterIntake = _cachedIntake;
-                        var entries = <WaterEntryEntity>[];
+                      if (state is WaterDataLoaded) {
+                        waterIntake = state.totalMl;
+                        _cachedIntake = state.totalMl;
+                        entries = state.entries;
+                      }
 
-                        if (state is WaterDataLoaded) {
-                          waterIntake = state.totalMl;
-                          _cachedIntake = state.totalMl;
-                          entries = state.entries;
-                        }
+                      final progress = _goalReady && waterGoal > 0
+                          ? (waterIntake / waterGoal).clamp(0.0, 1.0)
+                          : 0.0;
+                      final percent = _goalReady && waterGoal > 0
+                          ? ((waterIntake / waterGoal) * 100).clamp(0.0, 999.0)
+                          : 0.0;
+                      final remaining = (waterGoal - waterIntake).clamp(0, 99999);
 
-                        final progress = _goalReady && waterGoal > 0
-                            ? (waterIntake / waterGoal).clamp(0.0, 1.0)
-                            : 0.0;
-                        final percent = _goalReady && waterGoal > 0
-                            ? ((waterIntake / waterGoal) * 100).clamp(0.0, 999.0)
-                            : 0.0;
-                        final remaining = (waterGoal - waterIntake).clamp(0, 99999);
+                      return ListView(
+                        physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(
+                          CF.pagePad,
+                          4,
+                          CF.pagePad,
+                          32,
+                        ),
+                        children: [
+                          // ── A. Athletic Hydration Hero Ring Card ──
+                          _HydrationHeroCard(
+                            progress: progress,
+                            percent: percent,
+                            waterIntake: waterIntake,
+                            waterGoal: waterGoal,
+                            remaining: remaining,
+                            goalReady: _goalReady,
+                            onQuickSip: () => _logWater(250),
+                          ),
+                          const SizedBox(height: 16),
 
-                        return ListView(
-                          physics: const BouncingScrollPhysics(),
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
-                          children: [
-                            // ── A. Interactive Liquid Reservoir Card ──
-                            _WaveReservoirCard(
-                              waveCtrl: _waveCtrl,
-                              progress: progress,
-                              percent: percent,
-                              waterIntake: waterIntake,
-                              waterGoal: waterGoal,
-                              remaining: remaining,
-                              goalReady: _goalReady,
-                              isDark: _isDark,
-                              surface: _surface,
-                              borderColor: _borderColor,
-                              textPrimary: _textPrimary,
-                              textSecondary: _textSecondary,
-                              onQuickSip: () => _logWater(250),
+                          // ── B. Mode Toggle (Add vs Remove) ──
+                          Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: c.surfaceAlt,
+                              borderRadius: BorderRadius.circular(CF.rTile),
+                              border: Border.all(color: c.border),
                             ),
-                            const SizedBox(height: 18),
-
-                            // ── B. Mode Toggle (Add vs Subtract) ──
-                            Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: BoxDecoration(
-                                color: _surfaceAlt,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: _borderColor),
-                              ),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: _ModeButton(
-                                      icon: Icons.add_rounded,
-                                      label: 'Add Intake',
-                                      selected: !_isSubtract,
-                                      activeColor: _kWaterBlue,
-                                      onTap: () {
-                                        HapticFeedback.selectionClick();
-                                        setState(() => _isSubtract = false);
-                                      },
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: _ModeButton(
-                                      icon: Icons.remove_rounded,
-                                      label: 'Remove Intake',
-                                      selected: _isSubtract,
-                                      activeColor: const Color(0xFFEF4444),
-                                      onTap: () {
-                                        HapticFeedback.selectionClick();
-                                        setState(() => _isSubtract = true);
-                                      },
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-
-                            // ── C. Quick Presets Header ──
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            child: Row(
                               children: [
-                                Row(
-                                  children: [
-                                    Icon(
-                                      _isSubtract
-                                          ? Icons.remove_circle_outline_rounded
-                                          : Icons.bolt_rounded,
-                                      size: 16,
-                                      color: _isSubtract
-                                          ? const Color(0xFFEF4444)
-                                          : _kWaterBlue,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      _isSubtract ? 'DEDUCT LOG' : 'QUICK LOG',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 0.7,
-                                        color: _textSecondary,
-                                      ),
-                                    ),
-                                  ],
+                                Expanded(
+                                  child: _ModeButton(
+                                    icon: Icons.add_rounded,
+                                    label: 'ADD INTAKE',
+                                    selected: !_isSubtract,
+                                    activeColor: CF.volt,
+                                    activeForeground: CF.onVolt,
+                                    onTap: () {
+                                      HapticFeedback.selectionClick();
+                                      setState(() => _isSubtract = false);
+                                    },
+                                  ),
                                 ),
-                                InkWell(
-                                  onTap: _showWaterEntryDialog,
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 4,
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Text(
-                                          _isSubtract ? 'Custom Remove' : 'Custom Amount',
-                                          style: const TextStyle(
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w700,
-                                            color: _kWaterBlue,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        const Icon(
-                                          Icons.arrow_forward_ios_rounded,
-                                          size: 11,
-                                          color: _kWaterBlue,
-                                        ),
-                                      ],
-                                    ),
+                                Expanded(
+                                  child: _ModeButton(
+                                    icon: Icons.remove_rounded,
+                                    label: 'REMOVE INTAKE',
+                                    selected: _isSubtract,
+                                    activeColor: CF.error,
+                                    activeForeground: Colors.white,
+                                    onTap: () {
+                                      HapticFeedback.selectionClick();
+                                      setState(() => _isSubtract = true);
+                                    },
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 12),
+                          ),
+                          const SizedBox(height: 24),
 
-                            // ── D. 4 Quick Vessel Cards ──
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _InteractiveQuickLogCard(
-                                    amount: 250,
-                                    label: 'Glass',
-                                    icon: Icons.local_drink_rounded,
-                                    isSubtract: _isSubtract,
-                                    isDark: _isDark,
-                                    surface: _surface,
-                                    borderColor: _borderColor,
-                                    textPrimary: _textPrimary,
-                                    textSecondary: _textSecondary,
-                                    onTap: () => _logWater(250),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: _InteractiveQuickLogCard(
-                                    amount: 500,
-                                    label: 'Bottle',
-                                    icon: Icons.water_rounded,
-                                    isSubtract: _isSubtract,
-                                    isDark: _isDark,
-                                    surface: _surface,
-                                    borderColor: _borderColor,
-                                    textPrimary: _textPrimary,
-                                    textSecondary: _textSecondary,
-                                    onTap: () => _logWater(500),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: _InteractiveQuickLogCard(
-                                    amount: 750,
-                                    label: 'Flask',
-                                    icon: Icons.sports_bar_rounded,
-                                    isSubtract: _isSubtract,
-                                    isDark: _isDark,
-                                    surface: _surface,
-                                    borderColor: _borderColor,
-                                    textPrimary: _textPrimary,
-                                    textSecondary: _textSecondary,
-                                    onTap: () => _logWater(750),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: _InteractiveQuickLogCard(
-                                    amount: 1000,
-                                    label: 'Jug',
-                                    icon: Icons.opacity_rounded,
-                                    isSubtract: _isSubtract,
-                                    isDark: _isDark,
-                                    surface: _surface,
-                                    borderColor: _borderColor,
-                                    textPrimary: _textPrimary,
-                                    textSecondary: _textSecondary,
-                                    onTap: () => _logWater(1000),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 24),
+                          // ── C. Quick Presets Header ──
+                          CFSectionHeader(
+                            _isSubtract ? 'DEDUCT LOG' : 'QUICK LOG',
+                            action: _isSubtract ? 'Custom Remove' : 'Custom Amount',
+                            onAction: _showWaterEntryDialog,
+                          ),
 
-                            // ── E. Today's History Log ──
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.history_rounded,
-                                  size: 16,
-                                  color: _textSecondary,
+                          // ── D. 4 Quick Vessel Tiles ──
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _QuickVesselTile(
+                                  amount: 250,
+                                  label: 'Glass',
+                                  icon: Icons.local_drink_rounded,
+                                  isSubtract: _isSubtract,
+                                  onTap: () => _logWater(250),
                                 ),
-                                const SizedBox(width: 6),
-                                Text(
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: _QuickVesselTile(
+                                  amount: 500,
+                                  label: 'Bottle',
+                                  icon: Icons.water_rounded,
+                                  isSubtract: _isSubtract,
+                                  onTap: () => _logWater(500),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: _QuickVesselTile(
+                                  amount: 750,
+                                  label: 'Flask',
+                                  icon: Icons.sports_bar_rounded,
+                                  isSubtract: _isSubtract,
+                                  onTap: () => _logWater(750),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: _QuickVesselTile(
+                                  amount: 1000,
+                                  label: 'Jug',
+                                  icon: Icons.opacity_rounded,
+                                  isSubtract: _isSubtract,
+                                  onTap: () => _logWater(1000),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 26),
+
+                          // ── E. Today's History Log ──
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              const Expanded(
+                                child: CFSectionHeader(
                                   "TODAY'S LOGS",
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.7,
-                                    color: _textSecondary,
+                                  padding: EdgeInsets.only(bottom: 12),
+                                ),
+                              ),
+                              if (entries.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: CFTag(
+                                    '${entries.length} ${entries.length == 1 ? 'ENTRY' : 'ENTRIES'}',
+                                    color: c.surfaceAlt,
+                                    textColor: c.textMuted,
                                   ),
                                 ),
-                                const Spacer(),
-                                if (entries.isNotEmpty)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: _surfaceAlt,
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(color: _borderColor),
-                                    ),
-                                    child: Text(
-                                      '${entries.length} ${entries.length == 1 ? 'entry' : 'entries'}',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                        color: _textSecondary,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
+                            ],
+                          ),
 
-                            if (state is WaterTrackerLoading && entries.isEmpty)
-                              _buildSkeleton(surface: _surface, borderColor: _borderColor)
-                            else if (entries.isEmpty)
-                              _buildEmptyState(
-                                surface: _surface,
-                                borderColor: _borderColor,
-                                textPrimary: _textPrimary,
-                                textSecondary: _textSecondary,
-                              )
-                            else
-                              _HistoryCard(
-                                entries: entries,
-                                isDark: _isDark,
-                                surface: _surface,
-                                borderColor: _borderColor,
-                                textPrimary: _textPrimary,
-                                textSecondary: _textSecondary,
-                                onDelete: _deleteEntry,
+                          if (state is WaterTrackerLoading && entries.isEmpty)
+                            _buildSkeleton(c)
+                          else if (entries.isEmpty)
+                            const CFCard(
+                              padding: EdgeInsets.zero,
+                              child: CFEmptyState(
+                                icon: Icons.water_drop_rounded,
+                                title: 'NO WATER LOGGED',
+                                message:
+                                    'Tap any quick vessel above to log your first drink today.',
                               ),
-                            const SizedBox(height: 16),
-
-                            // ── F. Interactive Hydration Pro-Tip ──
-                            _TipCard(
-                              tip: _hydrationTips[_tipIndex % _hydrationTips.length],
-                              isDark: _isDark,
-                              surface: _surface,
-                              borderColor: _borderColor,
-                              textPrimary: _textPrimary,
-                              textSecondary: _textSecondary,
-                              onCycleTip: () {
-                                HapticFeedback.selectionClick();
-                                setState(() => _tipIndex++);
-                              },
+                            )
+                          else
+                            _HistoryCard(
+                              entries: entries,
+                              onDelete: _deleteEntry,
                             ),
-                          ],
-                        );
-                      },
-                    ),
+                          const SizedBox(height: 16),
+
+                          // ── F. Hydration Pro-Tip ──
+                          _TipCard(
+                            tip: _hydrationTips[_tipIndex % _hydrationTips.length],
+                            onCycleTip: () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _tipIndex++);
+                            },
+                          ),
+                        ],
+                      );
+                    },
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
-      );
+      ),
+    );
+  }
 
-  Widget _buildEmptyState({
-    required Color surface,
-    required Color borderColor,
-    required Color textPrimary,
-    required Color textSecondary,
-  }) =>
-      Container(
-        padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
-        decoration: BoxDecoration(
-          color: surface,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: borderColor),
-        ),
-        child: Column(
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: _kWaterBlue.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.water_drop_outlined,
-                color: _kWaterBlue,
-                size: 26,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'No water logged yet today',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: textPrimary,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Tap any quick vessel above to log your first drink!',
-              style: TextStyle(
-                fontSize: 12.5,
-                color: textSecondary,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      );
-
-  Widget _buildSkeleton({
-    required Color surface,
-    required Color borderColor,
-  }) =>
-      Container(
+  Widget _buildSkeleton(CFPalette c) => CFCard(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: surface,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: borderColor),
-        ),
         child: Column(
           children: List.generate(
             2,
             (index) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
+              padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(
                 children: [
                   Container(
-                    width: 32,
-                    height: 32,
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
-                      color: _kWaterBlue.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(10),
+                      color: c.surfaceAlt,
+                      borderRadius: BorderRadius.circular(12),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -653,17 +444,17 @@ class _WaterTrackerScreenState extends State<WaterTrackerScreen>
                     child: Container(
                       height: 14,
                       decoration: BoxDecoration(
-                        color: _surfaceAlt,
+                        color: c.surfaceAlt,
                         borderRadius: BorderRadius.circular(6),
                       ),
                     ),
                   ),
                   const SizedBox(width: 24),
                   Container(
-                    width: 50,
-                    height: 14,
+                    width: 54,
+                    height: 16,
                     decoration: BoxDecoration(
-                      color: _surfaceAlt,
+                      color: c.surfaceAlt,
                       borderRadius: BorderRadius.circular(6),
                     ),
                   ),
@@ -676,276 +467,174 @@ class _WaterTrackerScreenState extends State<WaterTrackerScreen>
 }
 
 // ─────────────────────────────────────────────
-//  Top Squircle Icon Button
+//  Athletic Hero Hydration Ring Card
 // ─────────────────────────────────────────────
-class _IconButton extends StatelessWidget {
-  const _IconButton({
-    required this.icon,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: isDark ? AppDarkColors.surface : Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: isDark ? AppDarkColors.border : const Color(0xFFE2E8F0),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Icon(
-            icon,
-            size: 19,
-            color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF334155),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────
-//  Interactive Liquid Wave Hydration Reservoir
-// ─────────────────────────────────────────────
-class _WaveReservoirCard extends StatelessWidget {
-  const _WaveReservoirCard({
-    required this.waveCtrl,
+class _HydrationHeroCard extends StatelessWidget {
+  const _HydrationHeroCard({
     required this.progress,
     required this.percent,
     required this.waterIntake,
     required this.waterGoal,
     required this.remaining,
     required this.goalReady,
-    required this.isDark,
-    required this.surface,
-    required this.borderColor,
-    required this.textPrimary,
-    required this.textSecondary,
     required this.onQuickSip,
   });
 
-  final Animation<double> waveCtrl;
   final double progress;
   final double percent;
   final int waterIntake;
   final int waterGoal;
   final int remaining;
   final bool goalReady;
-  final bool isDark;
-  final Color surface;
-  final Color borderColor;
-  final Color textPrimary;
-  final Color textSecondary;
   final VoidCallback onQuickSip;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.cf;
     final isGoalMet = progress >= 1.0;
+    final ringColor = isGoalMet ? CF.success : CF.water;
 
-    return Container(
-      height: 250,
-      decoration: BoxDecoration(
-        color: surface,
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: borderColor),
-        boxShadow: [
-          BoxShadow(
-            color: _kWaterBlue.withValues(alpha: isDark ? 0.16 : 0.08),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(26),
-        child: Stack(
-          children: [
-            // Liquid Wave Animated Layer
-            Positioned.fill(
-              child: TweenAnimationBuilder<double>(
-                duration: const Duration(milliseconds: 400),
-                curve: Curves.easeOutCubic,
-                tween: Tween<double>(begin: 0, end: progress),
-                builder: (context, animatedVal, _) => AnimatedBuilder(
-                  animation: waveCtrl,
-                  builder: (context, _) => CustomPaint(
-                    painter: _LiquidWavePainter(
-                      progress: animatedVal,
-                      wavePhase: waveCtrl.value,
-                      isDark: isDark,
-                    ),
-                  ),
-                ),
+    return CFCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        children: [
+          // Top eyebrow row
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              CFTag(
+                isGoalMet ? 'GOAL ACHIEVED' : '$remaining ML LEFT',
+                color: ringColor.withValues(alpha: 0.16),
+                textColor: ringColor,
               ),
-            ),
+              CFLabel('TARGET $waterGoal ML', color: c.textMuted),
+            ],
+          ),
+          const SizedBox(height: 20),
 
-            // Top Status Bar Inside Reservoir
-            Positioned(
-              top: 14,
-              left: 16,
-              right: 16,
+          // Center Bold CFRing
+          CFRing(
+            value: progress,
+            size: 196,
+            stroke: 15,
+            color: ringColor,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CFLabel(
+                  goalReady ? '${percent.toStringAsFixed(0)}% GOAL' : '—',
+                  color: ringColor,
+                  size: 11,
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      '$waterIntake',
+                      style: CFType.number(54, color: c.text),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'ml',
+                      style: CFType.title(16, color: c.textMuted),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'of $waterGoal ml',
+                  style: CFType.body(12, color: c.textMuted),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // Quick Sip Action
+          CFPressable(
+            onTap: onQuickSip,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: c.surfaceAlt,
+                borderRadius: BorderRadius.circular(CF.rTile),
+                border: Border.all(color: c.border),
+              ),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: (isDark ? Colors.black : Colors.white).withValues(alpha: 0.65),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.40),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          isGoalMet ? Icons.check_circle_rounded : Icons.water_drop_rounded,
-                          size: 14,
-                          color: isGoalMet ? const Color(0xFF10B981) : _kWaterBlue,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          isGoalMet ? 'Goal Achieved!' : '$remaining ml to goal',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: isGoalMet ? const Color(0xFF10B981) : textPrimary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: (isDark ? Colors.black : Colors.white).withValues(alpha: 0.65),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.40),
-                      ),
-                    ),
-                    child: Text(
-                      'Target: $waterGoal ml',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: textSecondary,
-                      ),
+                  const Icon(Icons.water_drop_rounded, size: 18, color: CF.water),
+                  const SizedBox(width: 8),
+                  Text(
+                    '+250ML QUICK SIP',
+                    style: CFType.label(
+                      color: c.text,
+                      size: 12,
+                      weight: FontWeight.w800,
                     ),
                   ),
                 ],
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
-            // Central Frosted Metric Glass Badge
-            Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-                decoration: BoxDecoration(
-                  color: (isDark ? AppDarkColors.surface : Colors.white)
-                      .withValues(alpha: isDark ? 0.88 : 0.78),
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(
-                    color: isDark ? AppDarkColors.border : Colors.white.withValues(alpha: 0.70),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.10),
-                      blurRadius: 16,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TweenAnimationBuilder<double>(
-                      duration: const Duration(milliseconds: 350),
-                      curve: Curves.easeOutCubic,
-                      tween: Tween<double>(begin: 0, end: percent),
-                      builder: (context, val, _) => Text(
-                        goalReady ? '${val.toStringAsFixed(0)}%' : '—',
-                        style: TextStyle(
-                          fontSize: 38,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -1,
-                          color: textPrimary,
-                          height: 1,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '$waterIntake / $waterGoal ml',
-                      style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
-                        color: _kWaterBlue,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+// ─────────────────────────────────────────────
+//  Add / Remove Segment Mode Button
+// ─────────────────────────────────────────────
+class _ModeButton extends StatelessWidget {
+  const _ModeButton({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.activeColor,
+    required this.activeForeground,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final Color activeColor;
+  final Color activeForeground;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(vertical: 11),
+        decoration: BoxDecoration(
+          color: selected ? activeColor : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 17,
+              color: selected ? activeForeground : c.textMuted,
             ),
-
-            // Bottom Quick Sip Water Splash Hint
-            Positioned(
-              bottom: 12,
-              left: 0,
-              right: 0,
-              child: Center(
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: onQuickSip,
-                    borderRadius: BorderRadius.circular(20),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: (isDark ? Colors.black : Colors.white).withValues(alpha: 0.65),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.40),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.add_circle_outline_rounded, size: 14, color: _kWaterBlue),
-                          const SizedBox(width: 5),
-                          Text(
-                            '+250ml Quick Sip',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: textPrimary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: CFType.label(
+                color: selected ? activeForeground : c.textMuted,
+                size: 11.5,
+                weight: FontWeight.w800,
               ),
             ),
           ],
@@ -956,177 +645,14 @@ class _WaveReservoirCard extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────
-//  Dual Sine Wave Liquid Custom Painter
+//  Quick Vessel Tile
 // ─────────────────────────────────────────────
-class _LiquidWavePainter extends CustomPainter {
-  const _LiquidWavePainter({
-    required this.progress,
-    required this.wavePhase,
-    required this.isDark,
-  });
-
-  final double progress;
-  final double wavePhase;
-  final bool isDark;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (progress <= 0) {
-      return;
-    }
-
-    // Effective liquid surface Y level
-    final waterHeight = size.height * progress.clamp(0.04, 1.0);
-    final baseLevel = size.height - waterHeight;
-    final amplitude = 5.0 * (1.0 - (progress - 0.5).abs());
-
-    // 1. Secondary Back Wave (Soft Aqua)
-    final backPaint = Paint()
-      ..color = const Color(0xFF38BDF8).withValues(alpha: isDark ? 0.28 : 0.35)
-      ..style = PaintingStyle.fill;
-
-    final backPath = Path()
-      ..moveTo(0, size.height)
-      ..lineTo(0, baseLevel);
-
-    for (double x = 0; x <= size.width; x += 1.5) {
-      final radians = (x / size.width * 2 * math.pi) + (wavePhase * 2 * math.pi);
-      final y = baseLevel + math.sin(radians) * amplitude;
-      backPath.lineTo(x, y);
-    }
-    backPath
-      ..lineTo(size.width, size.height)
-      ..close();
-    canvas.drawPath(backPath, backPaint);
-
-    // 2. Primary Front Wave (Rich Liquid Gradient)
-    final frontRect = Rect.fromLTWH(0, baseLevel - amplitude, size.width, waterHeight + amplitude);
-    final frontPaint = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          Color(0xFF38BDF8),
-          _kWaterBlue,
-          _kWaterDark,
-        ],
-      ).createShader(frontRect)
-      ..style = PaintingStyle.fill;
-
-    final frontPath = Path()
-      ..moveTo(0, size.height)
-      ..lineTo(0, baseLevel);
-
-    for (double x = 0; x <= size.width; x += 1.5) {
-      final radians = (x / size.width * 2 * math.pi) + (wavePhase * 2 * math.pi + math.pi / 2);
-      final y = baseLevel + math.sin(radians) * amplitude;
-      frontPath.lineTo(x, y);
-    }
-    frontPath
-      ..lineTo(size.width, size.height)
-      ..close();
-    canvas.drawPath(frontPath, frontPaint);
-
-    // 3. Gentle Rising Floating Bubbles
-    final bubblePaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.35)
-      ..style = PaintingStyle.fill;
-
-    final bubblePositions = [
-      Offset(size.width * 0.25, baseLevel + (waterHeight * ((wavePhase + 0.2) % 1.0))),
-      Offset(size.width * 0.55, baseLevel + (waterHeight * ((wavePhase + 0.6) % 1.0))),
-      Offset(size.width * 0.80, baseLevel + (waterHeight * ((wavePhase + 0.85) % 1.0))),
-    ];
-
-    for (var i = 0; i < bubblePositions.length; i++) {
-      final pos = bubblePositions[i];
-      if (pos.dy < size.height && pos.dy > baseLevel) {
-        canvas.drawCircle(pos, 2.5 + (i % 2) * 1.5, bubblePaint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _LiquidWavePainter oldDelegate) =>
-      oldDelegate.progress != progress ||
-      oldDelegate.wavePhase != wavePhase ||
-      oldDelegate.isDark != isDark;
-}
-
-// ─────────────────────────────────────────────
-//  Add / Subtract Segment Mode Button
-// ─────────────────────────────────────────────
-class _ModeButton extends StatelessWidget {
-  const _ModeButton({
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.activeColor,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final Color activeColor;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          decoration: BoxDecoration(
-            color: selected ? activeColor : Colors.transparent,
-            borderRadius: BorderRadius.circular(11),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: activeColor.withValues(alpha: 0.35),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 17,
-                color: selected ? Colors.white : const Color(0xFF64748B),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: selected ? Colors.white : const Color(0xFF64748B),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-}
-
-// ─────────────────────────────────────────────
-//  Tactile Quick Log Card with Scale Bounce
-// ─────────────────────────────────────────────
-class _InteractiveQuickLogCard extends StatefulWidget {
-  const _InteractiveQuickLogCard({
+class _QuickVesselTile extends StatelessWidget {
+  const _QuickVesselTile({
     required this.amount,
     required this.label,
     required this.icon,
     required this.isSubtract,
-    required this.isDark,
-    required this.surface,
-    required this.borderColor,
-    required this.textPrimary,
-    required this.textSecondary,
     required this.onTap,
   });
 
@@ -1134,94 +660,35 @@ class _InteractiveQuickLogCard extends StatefulWidget {
   final String label;
   final IconData icon;
   final bool isSubtract;
-  final bool isDark;
-  final Color surface;
-  final Color borderColor;
-  final Color textPrimary;
-  final Color textSecondary;
   final VoidCallback onTap;
 
   @override
-  State<_InteractiveQuickLogCard> createState() => _InteractiveQuickLogCardState();
-}
-
-class _InteractiveQuickLogCardState extends State<_InteractiveQuickLogCard> {
-  bool _pressed = false;
-
-  @override
   Widget build(BuildContext context) {
-    final activeColor = widget.isSubtract ? const Color(0xFFEF4444) : _kWaterBlue;
-    final activeBg = widget.isSubtract
-        ? (widget.isDark
-            ? const Color(0xFF7F1D1D).withValues(alpha: 0.28)
-            : const Color(0xFFFEF2F2))
-        : (widget.isDark
-            ? const Color(0xFF0369A1).withValues(alpha: 0.24)
-            : _kWaterLight);
+    final c = context.cf;
+    final accent = isSubtract ? CF.error : CF.water;
 
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) => setState(() => _pressed = false),
-      onTapCancel: () => setState(() => _pressed = false),
-      onTap: widget.onTap,
-      child: AnimatedScale(
-        scale: _pressed ? 0.93 : 1.0,
-        duration: const Duration(milliseconds: 120),
-        curve: Curves.easeOutCubic,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-          decoration: BoxDecoration(
-            color: widget.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: widget.borderColor,
+    return CFCard(
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+      radius: CF.rTile,
+      child: Column(
+        children: [
+          CFIconBadge(
+            icon: isSubtract ? Icons.remove_rounded : icon,
+            color: accent,
+            size: 38,
+          ),
+          const SizedBox(height: 10),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '${isSubtract ? '-' : '+'}$amount',
+              style: CFType.number(24, color: c.text),
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: widget.isDark ? 0.22 : 0.03),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
-              ),
-            ],
           ),
-          child: Column(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: activeBg,
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(
-                  widget.isSubtract ? Icons.remove_circle_outline_rounded : widget.icon,
-                  color: activeColor,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '${widget.amount}ml',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                  color: widget.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                widget.label.toUpperCase(),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  color: widget.textSecondary,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ],
-          ),
-        ),
+          const SizedBox(height: 2),
+          CFLabel('ML · $label', size: 9.5, color: c.textMuted),
+        ],
       ),
     );
   }
@@ -1233,20 +700,10 @@ class _InteractiveQuickLogCardState extends State<_InteractiveQuickLogCard> {
 class _HistoryCard extends StatelessWidget {
   const _HistoryCard({
     required this.entries,
-    required this.isDark,
-    required this.surface,
-    required this.borderColor,
-    required this.textPrimary,
-    required this.textSecondary,
     required this.onDelete,
   });
 
   final List<WaterEntryEntity> entries;
-  final bool isDark;
-  final Color surface;
-  final Color borderColor;
-  final Color textPrimary;
-  final Color textSecondary;
   final void Function(String id) onDelete;
 
   String _vesselTitle(int amount) {
@@ -1264,82 +721,57 @@ class _HistoryCard extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Container(
-        decoration: BoxDecoration(
-          color: surface,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: borderColor),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.03),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return CFCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          for (var index = 0; index < entries.length; index++) ...[
+            _HistoryTile(
+              entry: entries[index],
+              title: _vesselTitle(entries[index].amountMl),
+              onDelete: () => onDelete(entries[index].id),
             ),
-          ],
-        ),
-        child: Column(
-          children: [
-            for (var index = 0; index < entries.length; index++) ...[
-              _HistoryTile(
-                entry: entries[index],
-                title: _vesselTitle(entries[index].amountMl),
-                isDark: isDark,
-                textPrimary: textPrimary,
-                textSecondary: textSecondary,
-                onDelete: () => onDelete(entries[index].id),
+            if (index != entries.length - 1)
+              Divider(
+                height: 1,
+                thickness: 1,
+                color: c.borderSubtle,
               ),
-              if (index != entries.length - 1)
-                Divider(
-                  height: 1,
-                  thickness: 1,
-                  color: borderColor.withValues(alpha: 0.6),
-                ),
-            ],
           ],
-        ),
-      );
+        ],
+      ),
+    );
+  }
 }
 
 class _HistoryTile extends StatelessWidget {
   const _HistoryTile({
     required this.entry,
     required this.title,
-    required this.isDark,
-    required this.textPrimary,
-    required this.textSecondary,
     required this.onDelete,
   });
 
   final WaterEntryEntity entry;
   final String title;
-  final bool isDark;
-  final Color textPrimary;
-  final Color textSecondary;
   final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.cf;
     final isNegative = entry.amountMl < 0;
+    final accent = isNegative ? CF.error : CF.water;
     final timeStr = DateFormat.jm().format(entry.createdAt ?? entry.date);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       child: Row(
         children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: isNegative
-                  ? const Color(0xFFEF4444).withValues(alpha: 0.14)
-                  : _kWaterBlue.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(
-              isNegative ? Icons.remove_rounded : Icons.water_drop_rounded,
-              color: isNegative ? const Color(0xFFEF4444) : _kWaterBlue,
-              size: 17,
-            ),
+          CFIconBadge(
+            icon: isNegative ? Icons.remove_rounded : Icons.water_drop_rounded,
+            color: accent,
+            size: 38,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1348,45 +780,34 @@ class _HistoryTile extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
-                    color: textPrimary,
-                  ),
+                  style: CFType.title(14.5, color: c.text),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   timeStr,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: textSecondary,
-                  ),
+                  style: CFType.body(12, color: c.textMuted),
                 ),
               ],
             ),
           ),
           Text(
-            isNegative ? '${entry.amountMl}ml' : '+${entry.amountMl}ml',
-            style: TextStyle(
-              fontSize: 14.5,
-              fontWeight: FontWeight.w800,
-              color: isNegative ? const Color(0xFFEF4444) : _kWaterBlue,
-            ),
+            isNegative ? '${entry.amountMl} ml' : '+${entry.amountMl} ml',
+            style: CFType.number(22, color: accent),
           ),
           const SizedBox(width: 8),
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: onDelete,
-              borderRadius: BorderRadius.circular(8),
-              child: Padding(
-                padding: const EdgeInsets.all(6),
-                child: Icon(
-                  Icons.delete_outline_rounded,
-                  size: 18,
-                  color: textSecondary.withValues(alpha: 0.7),
-                ),
+          CFPressable(
+            onTap: onDelete,
+            child: Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: c.surfaceAlt,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                Icons.delete_outline_rounded,
+                size: 18,
+                color: c.textMuted,
               ),
             ),
           ),
@@ -1397,115 +818,69 @@ class _HistoryTile extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────
-//  Smart Hydration Pro-Tip Card (Interactive Tap)
+//  Hydration Pro-Tip Card
 // ─────────────────────────────────────────────
 class _TipCard extends StatelessWidget {
   const _TipCard({
     required this.tip,
-    required this.isDark,
-    required this.surface,
-    required this.borderColor,
-    required this.textPrimary,
-    required this.textSecondary,
     required this.onCycleTip,
   });
 
   final String tip;
-  final bool isDark;
-  final Color surface;
-  final Color borderColor;
-  final Color textPrimary;
-  final Color textSecondary;
   final VoidCallback onCycleTip;
 
   @override
-  Widget build(BuildContext context) => Material(
-        color: surface,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          onTap: onCycleTip,
-          borderRadius: BorderRadius.circular(18),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: _kWaterCyan.withValues(alpha: isDark ? 0.35 : 0.25),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.20 : 0.02),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-            child: Row(
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return CFCard(
+      onTap: onCycleTip,
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const CFIconBadge(
+            icon: Icons.lightbulb_rounded,
+            color: CF.water,
+            size: 40,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: _kWaterCyan.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: const Icon(Icons.lightbulb_outline_rounded, color: _kWaterCyan, size: 20),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Hydration Insight',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
-                              color: _kWaterCyan,
-                            ),
-                          ),
-                          Row(
-                            children: [
-                              Text(
-                                'Tap for more',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: textSecondary,
-                                ),
-                              ),
-                              const SizedBox(width: 2),
-                              Icon(
-                                Icons.refresh_rounded,
-                                size: 12,
-                                color: textSecondary,
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        tip,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          height: 1.35,
-                          fontWeight: FontWeight.w500,
-                          color: textPrimary,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const CFLabel('HYDRATION INSIGHT', color: CF.water),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Next tip',
+                          style: CFType.body(11, color: c.textMuted),
                         ),
-                      ),
-                    ],
-                  ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          Icons.refresh_rounded,
+                          size: 13,
+                          color: c.textMuted,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  tip,
+                  style: CFType.body(13, color: c.text, height: 1.4),
                 ),
               ],
             ),
           ),
-        ),
-      );
+        ],
+      ),
+    );
+  }
 }
 
 // ─────────────────────────────────────────────
@@ -1570,94 +945,70 @@ class _WaterEntryBottomSheetState extends State<WaterEntryBottomSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final surface = isDark ? AppDarkColors.surface : Colors.white;
-    final surfaceAlt = isDark ? AppDarkColors.surfaceAlt : const Color(0xFFF1F5F9);
-    final textPrimary = isDark ? AppDarkColors.textPrimary : const Color(0xFF0F172A);
-    final textSecondary = isDark ? AppDarkColors.textSecondary : const Color(0xFF64748B);
-    final borderColor = isDark ? AppDarkColors.border : const Color(0xFFE2E8F0);
-    final activeColor = _isSubtract ? const Color(0xFFEF4444) : _kWaterBlue;
+    final c = context.cf;
+    final activeColor = _isSubtract ? CF.error : CF.water;
 
     return AnimatedPadding(
       duration: const Duration(milliseconds: 200),
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Container(
         decoration: BoxDecoration(
-          color: surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-          border: Border.all(color: borderColor),
+          color: c.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          border: Border(top: BorderSide(color: c.border)),
         ),
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        padding: const EdgeInsets.fromLTRB(CF.pagePad, 4, CF.pagePad, 28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Drag Handle
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
+            const CFSheetHandle(),
 
-            // Sheet Title & Close
+            // Sheet Header
             Row(
               children: [
-                Text(
-                  _isSubtract ? 'Deduct Water' : 'Custom Water Entry',
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                    color: textPrimary,
+                Expanded(
+                  child: Text(
+                    _isSubtract ? 'DEDUCT WATER' : 'CUSTOM WATER',
+                    style: CFType.display(24, color: c.text),
                   ),
                 ),
-                const Spacer(),
-                GestureDetector(
+                CFIconButton(
+                  icon: Icons.close_rounded,
+                  size: 38,
                   onTap: () => Navigator.pop(context),
-                  child: Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: surfaceAlt,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(Icons.close_rounded, color: textSecondary, size: 18),
-                  ),
                 ),
               ],
             ),
             const SizedBox(height: 16),
 
-            // Mode Selector inside sheet
+            // Mode Selector
             Container(
-              padding: const EdgeInsets.all(3),
+              padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: surfaceAlt,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: borderColor),
+                color: c.surfaceAlt,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: c.border),
               ),
               child: Row(
                 children: [
                   Expanded(
                     child: _ModeButton(
                       icon: Icons.add_rounded,
-                      label: 'Add Intake',
+                      label: 'ADD INTAKE',
                       selected: !_isSubtract,
-                      activeColor: _kWaterBlue,
+                      activeColor: CF.volt,
+                      activeForeground: CF.onVolt,
                       onTap: () => setState(() => _isSubtract = false),
                     ),
                   ),
                   Expanded(
                     child: _ModeButton(
                       icon: Icons.remove_rounded,
-                      label: 'Remove Intake',
+                      label: 'REMOVE INTAKE',
                       selected: _isSubtract,
-                      activeColor: const Color(0xFFEF4444),
+                      activeColor: CF.error,
+                      activeForeground: Colors.white,
                       onTap: () => setState(() => _isSubtract = true),
                     ),
                   ),
@@ -1666,55 +1017,32 @@ class _WaterEntryBottomSheetState extends State<WaterEntryBottomSheet> {
             ),
             const SizedBox(height: 20),
 
-            // Stepper Increment Row
+            // Stepper Row
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                _StepperButton(
-                  label: '−100',
-                  onTap: () => _adjustAmount(-100),
-                  surfaceAlt: surfaceAlt,
-                  borderColor: borderColor,
-                  textColor: textPrimary,
-                ),
-                const SizedBox(width: 8),
-                _StepperButton(
-                  label: '−50',
-                  onTap: () => _adjustAmount(-50),
-                  surfaceAlt: surfaceAlt,
-                  borderColor: borderColor,
-                  textColor: textPrimary,
-                ),
+                _StepperButton(label: '−100', onTap: () => _adjustAmount(-100)),
+                const SizedBox(width: 6),
+                _StepperButton(label: '−50', onTap: () => _adjustAmount(-50)),
                 const SizedBox(width: 14),
                 Text(
-                  '${_customAmount}ml',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w900,
-                    color: activeColor,
-                  ),
+                  '$_customAmount',
+                  style: CFType.number(36, color: activeColor),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  'ml',
+                  style: CFType.title(14, color: c.textMuted),
                 ),
                 const SizedBox(width: 14),
-                _StepperButton(
-                  label: '+50',
-                  onTap: () => _adjustAmount(50),
-                  surfaceAlt: surfaceAlt,
-                  borderColor: borderColor,
-                  textColor: textPrimary,
-                ),
-                const SizedBox(width: 8),
-                _StepperButton(
-                  label: '+100',
-                  onTap: () => _adjustAmount(100),
-                  surfaceAlt: surfaceAlt,
-                  borderColor: borderColor,
-                  textColor: textPrimary,
-                ),
+                _StepperButton(label: '+50', onTap: () => _adjustAmount(50)),
+                const SizedBox(width: 6),
+                _StepperButton(label: '+100', onTap: () => _adjustAmount(100)),
               ],
             ),
             const SizedBox(height: 18),
 
-            // Quick Amount Presets
+            // Quick Presets
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               physics: const BouncingScrollPhysics(),
@@ -1723,41 +1051,23 @@ class _WaterEntryBottomSheetState extends State<WaterEntryBottomSheet> {
                   final isSelected = _customAmount == amt;
                   return Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: InkWell(
+                    child: CFChip(
+                      label: '${amt}ml',
+                      selected: isSelected,
                       onTap: () {
-                        HapticFeedback.selectionClick();
                         setState(() {
                           _customAmount = amt;
                           _mlController.text = '$amt';
                         });
                       },
-                      borderRadius: BorderRadius.circular(10),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: isSelected ? activeColor : surfaceAlt,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: isSelected ? activeColor : borderColor,
-                          ),
-                        ),
-                        child: Text(
-                          '${amt}ml',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: isSelected ? Colors.white : textPrimary,
-                          ),
-                        ),
-                      ),
                     ),
                   );
                 }).toList(),
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
 
-            // Input TextField
+            // Exact Volume Input
             TextField(
               controller: _mlController,
               keyboardType: TextInputType.number,
@@ -1767,82 +1077,54 @@ class _WaterEntryBottomSheetState extends State<WaterEntryBottomSheet> {
                   setState(() => _customAmount = amount);
                 }
               },
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: textPrimary,
-              ),
+              style: CFType.title(16, color: c.text),
               decoration: InputDecoration(
                 labelText: 'Exact Volume (ml)',
-                labelStyle: TextStyle(color: textSecondary, fontSize: 13),
+                labelStyle: CFType.body(13, color: c.textMuted),
                 filled: true,
-                fillColor: surfaceAlt,
+                fillColor: c.surfaceAlt,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: borderColor),
+                  borderSide: BorderSide(color: c.border),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: borderColor),
+                  borderSide: BorderSide(color: c.border),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: activeColor, width: 2),
+                  borderSide: BorderSide(color: activeColor, width: 1.8),
                 ),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
                 suffixText: 'ml',
-                suffixStyle: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: textSecondary,
-                ),
+                suffixStyle: CFType.title(14, color: c.textMuted),
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 22),
 
-            // Actions
+            // Action Buttons
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton(
+                  child: CFButton(
+                    label: 'CANCEL',
+                    variant: CFButtonVariant.outline,
+                    height: 52,
                     onPressed: () => Navigator.pop(context),
-                    style: OutlinedButton.styleFrom(
-                      side: BorderSide(color: borderColor),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: Text(
-                      'Cancel',
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                        color: textPrimary,
-                      ),
-                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: ElevatedButton(
+                  child: CFButton(
+                    label: _isSubtract ? 'DEDUCT' : 'LOG WATER',
+                    variant: _isSubtract
+                        ? CFButtonVariant.dark
+                        : CFButtonVariant.primary,
+                    height: 52,
                     onPressed: _handleAdd,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: activeColor,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: Text(
-                      _isSubtract ? 'Deduct Water' : 'Log Water',
-                      style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
                   ),
                 ),
               ],
@@ -1858,36 +1140,28 @@ class _StepperButton extends StatelessWidget {
   const _StepperButton({
     required this.label,
     required this.onTap,
-    required this.surfaceAlt,
-    required this.borderColor,
-    required this.textColor,
   });
 
   final String label;
   final VoidCallback onTap;
-  final Color surfaceAlt;
-  final Color borderColor;
-  final Color textColor;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: surfaceAlt,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: borderColor),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              color: textColor,
-            ),
-          ),
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return CFPressable(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: c.surfaceAlt,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: c.border),
         ),
-      );
+        child: Text(
+          label,
+          style: CFType.title(12, color: c.text, weight: FontWeight.w800),
+        ),
+      ),
+    );
+  }
 }

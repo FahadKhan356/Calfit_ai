@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:fitfuel_ai/core/config/routes.dart';
 import 'package:fitfuel_ai/core/di/service_locator.dart';
@@ -13,42 +11,26 @@ import 'package:fitfuel_ai/core/services/home_data_cache.dart';
 import 'package:fitfuel_ai/core/services/home_data_refresh_notifier.dart';
 import 'package:fitfuel_ai/core/services/streak_service.dart';
 import 'package:fitfuel_ai/core/services/water_goal_resolver.dart';
+import 'package:fitfuel_ai/core/theme/cf_tokens.dart';
 import 'package:fitfuel_ai/core/theme/theme_controller.dart';
 import 'package:fitfuel_ai/core/utils/fitness_calculator.dart';
+import 'package:fitfuel_ai/shared/widgets/cf_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/domain/repositories/meal_repository.dart';
 import '../../../../screens/camera_scan_screen.dart';
 import '../../../ai_coach/presentation/pages/ai_coach_screen.dart';
 import '../../../analytics/presentation/pages/analytics_screen.dart';
-import '../../../profile/presentation/pages/profile_screen.dart';
-import '../../../../shared/theme/app_theme.dart';
-import '../../../../core/domain/repositories/meal_repository.dart';
 import '../../../meal_tracking/presentation/pages/food_nutrition_detail_sheet.dart';
-import '../../../meal_tracking/presentation/pages/meal_tracking_screen.dart' show MealLog;
+import '../../../meal_tracking/presentation/pages/meal_tracking_screen.dart'
+    show MealLog;
 import '../../../posture_coach/screens/posture_coach_screen.dart';
 import '../../../posture_coach/services/calories_calculator.dart';
 import '../../../posture_coach/widgets/burned_calories_card.dart';
-
-// ─────────────────────────────────────────────
-//  Design Tokens
-// ─────────────────────────────────────────────
-const Color kBg = Color(0xFFF8F9FE);
-const Color kWhite = Color(0xFFFFFFFF);
-const Color kPurple = Color(0xFF6366F1);
-const Color kPurpleLight = Color(0xFFEEF2FF);
-const Color kPurpleCard = Color(0xFFE0E7FF);
-const Color kPurpleMid = Color(0xFF818CF8);
-const Color kHeadline = Color(0xFF0F172A);
-const Color kBody = Color(0xFF64748B);
-const Color kBorder = Color(0xFFF1F5F9);
-const Color kCardBg = Color(0xFFFFFFFF);
-const Color kOrange = Color(0xFFF5A623);
-const Color kGreen = Color(0xFF10B981);
-const Color kRed = Color(0xFFF43F5E);
-const Color kProgressBg = Color(0xFFE2E8F0);
+import '../../../profile/presentation/pages/profile_screen.dart';
 
 // ─────────────────────────────────────────────
 //  Home Screen
@@ -85,6 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.cf;
     final mediaQuery = MediaQuery.of(context);
     final isKeyboardOpen = mediaQuery.viewInsets.bottom > 0;
     final safeBottom = mediaQuery.padding.bottom;
@@ -93,7 +76,7 @@ class _HomeScreenState extends State<HomeScreen> {
         : (_isNavVisible ? safeBottom + 116.0 : safeBottom + 60.0);
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: c.bg,
       extendBody: true,
       body: Stack(
         children: [
@@ -114,108 +97,99 @@ class _HomeScreenState extends State<HomeScreen> {
           // ── Bottom Navigation Overlay (Hidden while typing so it never crowds inputs) ──
           if (!isKeyboardOpen)
             Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 280),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              layoutBuilder: (currentChild, previousChildren) => Stack(
-                alignment: Alignment.bottomCenter,
-                children: [
-                  ...previousChildren,
-                  if (currentChild != null) currentChild,
-                ],
-              ),
-              transitionBuilder: (child, animation) {
-                return SlideTransition(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 240),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                layoutBuilder: (currentChild, previousChildren) => Stack(
+                  alignment: Alignment.bottomCenter,
+                  children: [
+                    ...previousChildren,
+                    if (currentChild != null) currentChild,
+                  ],
+                ),
+                transitionBuilder: (child, animation) => SlideTransition(
                   position: Tween<Offset>(
-                    begin: const Offset(0.0, 1.2),
+                    begin: const Offset(0, 1.2),
                     end: Offset.zero,
                   ).animate(animation),
                   child: FadeTransition(
                     opacity: animation,
                     child: child,
                   ),
-                );
-              },
-              child: _isNavVisible
-                  ? KeyedSubtree(
-                      key: const ValueKey('expanded_bottom_nav'),
-                      child: _BottomNav(
-                        currentIndex: _navIndex,
-                        onTap: _switchTab,
-                        onToggleVisibility: _toggleNav,
-                      ),
-                    )
-                  : KeyedSubtree(
-                      key: const ValueKey('collapsed_menu_pill'),
-                      child: SafeArea(
-                        top: false,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: Align(
-                            alignment: Alignment.bottomCenter,
-                            heightFactor: 1.0,
-                            child: GestureDetector(
-                              onTap: () {
-                                HapticFeedback.mediumImpact();
-                                _toggleNav();
-                              },
-                              behavior: HitTestBehavior.opaque,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 18,
-                                  vertical: 9,
-                                ),
-                                decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    colors: [
-                                      Color(0xFF8F5BFF),
-                                      Color(0xFF6366F1),
-                                    ],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
+                ),
+                child: _isNavVisible
+                    ? KeyedSubtree(
+                        key: const ValueKey('expanded_bottom_nav'),
+                        child: _BottomNav(
+                          currentIndex: _navIndex,
+                          onTap: _switchTab,
+                          onToggleVisibility: _toggleNav,
+                        ),
+                      )
+                    : KeyedSubtree(
+                        key: const ValueKey('collapsed_menu_pill'),
+                        child: SafeArea(
+                          top: false,
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Align(
+                              alignment: Alignment.bottomCenter,
+                              heightFactor: 1,
+                              child: CFPressable(
+                                onTap: () {
+                                  HapticFeedback.mediumImpact();
+                                  _toggleNav();
+                                },
+                                haptic: false,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 18,
+                                    vertical: 10,
                                   ),
-                                  borderRadius: BorderRadius.circular(22),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: const Color(0xFF8F5BFF)
-                                          .withValues(alpha: 0.45),
-                                      blurRadius: 16,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                  ],
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.keyboard_arrow_up_rounded,
-                                      color: Colors.white,
-                                      size: 18,
-                                    ),
-                                    SizedBox(width: 4),
-                                    Text(
-                                      'Menu',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 0.3,
+                                  decoration: BoxDecoration(
+                                    color: CF.volt,
+                                    borderRadius:
+                                        BorderRadius.circular(CF.rPill),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black
+                                            .withValues(alpha: 0.28),
+                                        blurRadius: 14,
+                                        offset: const Offset(0, 4),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.keyboard_arrow_up_rounded,
+                                        color: CF.onVolt,
+                                        size: 18,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        'MENU',
+                                        style: CFType.label(
+                                          color: CF.onVolt,
+                                          size: 12,
+                                          weight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -239,9 +213,8 @@ class _HomeContent extends StatefulWidget {
 }
 
 class _HomeContentState extends State<_HomeContent>
-    with TickerProviderStateMixin {
+    with SingleTickerProviderStateMixin {
   late final AnimationController _entryController;
-  late final AnimationController _floatingController;
 
   // ── Real, DB-backed dashboard data ──
   String _greetingName = 'there';
@@ -266,12 +239,8 @@ class _HomeContentState extends State<_HomeContent>
     super.initState();
     _entryController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1600),
+      duration: const Duration(milliseconds: 650),
     )..forward();
-    _floatingController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 3000),
-    )..repeat(reverse: true);
 
     // Reload dashboard whenever meal logging (or similar) signals a change.
     HomeDataRefreshNotifier.instance.addListener(_onExternalRefresh);
@@ -344,7 +313,8 @@ class _HomeContentState extends State<_HomeContent>
     );
   }
 
-  double _calculateFallbackFat(int calories) => FitnessCalculator.calculateFat(targetCalories: calories);
+  double _calculateFallbackFat(int calories) =>
+      FitnessCalculator.calculateFat(targetCalories: calories);
 
   /// Fetches DB dashboard (goals + profile + meals + water) in a single parallel query.
   Future<void> _loadData() async {
@@ -427,9 +397,6 @@ class _HomeContentState extends State<_HomeContent>
       _burnedKcal = burnedToday;
 
       // Persist to cache so next launch or tab switch is 0ms instant
-      // `save` updates the in-memory cache before its first await. Do not
-      // make the UI wait for SharedPreferences disk I/O before rendering the
-      // newly fetched dashboard.
       unawaited(HomeDataCache.save(
         user.id,
         HomeCachedData(
@@ -495,24 +462,7 @@ class _HomeContentState extends State<_HomeContent>
     return 'Good evening';
   }
 
-  /// Placeholder tint for a meal card, keyed by meal type.
-  Color _mealColor(String mealType) {
-    switch (mealType.toLowerCase()) {
-      case 'breakfast':
-        return const Color(0xFFF5DEB3);
-      case 'lunch':
-        return const Color(0xFFB8D8E8);
-      case 'dinner':
-        return const Color(0xFFEDE6F5);
-      default:
-        return const Color(0xFFF0E6D3);
-    }
-  }
-
   /// Icon used on the meal card (falls back to a generic icon).
-  ///
-  /// Material icons rather than emoji: the app's text theme is Poppins, which
-  /// has no colour-emoji glyphs, so emoji render as empty "tofu" boxes on iOS.
   IconData _mealIcon(String mealType) {
     switch (mealType.toLowerCase()) {
       case 'breakfast':
@@ -549,7 +499,7 @@ class _HomeContentState extends State<_HomeContent>
       _showMultiItemPicker(meal);
     } else {
       final it = meal.items.isNotEmpty ? meal.items.first : null;
-      double p = 0.0, c = 0.0, f = 0.0, fib = 0.0;
+      var p = 0.0, c = 0.0, f = 0.0, fib = 0.0;
       for (final item in meal.items) {
         p += item.protein;
         c += item.carbs;
@@ -579,7 +529,7 @@ class _HomeContentState extends State<_HomeContent>
           if (user != null && it != null && it.id.isNotEmpty) {
             await sl<MealRepository>().deleteMealItem(it.id, meal.id);
             HomeDataRefreshNotifier.instance.refresh();
-            _loadData();
+            unawaited(_loadData());
           }
         },
       );
@@ -587,128 +537,131 @@ class _HomeContentState extends State<_HomeContent>
   }
 
   void _showMultiItemPicker(MealEntity meal) {
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
-        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        final c = ctx.cf;
         return Container(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
           decoration: BoxDecoration(
-            color: isDark ? AppDarkColors.surface : Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            color: c.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            border: Border(top: BorderSide(color: c.border)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
+              const CFSheetHandle(),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    '${meal.mealType.toUpperCase()} FOOD ITEMS',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: kPurple,
-                      letterSpacing: 0.8,
-                    ),
+                  CFLabel(
+                    '${meal.mealType} FOOD ITEMS',
+                    color: c.accentText,
+                    size: 11,
                   ),
                   Text(
-                    '${meal.totalCalories} kcal total',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: kPurple,
-                    ),
+                    '${meal.totalCalories} kcal',
+                    style: CFType.number(20, color: c.text),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
-              for (final it in meal.items) ...[
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: kPurple.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(Icons.restaurant_rounded, color: kPurple, size: 20),
-                  ),
-                  title: Text(
-                    it.foodName,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: isDark ? AppDarkColors.textPrimary : kHeadline,
-                    ),
-                  ),
-                  subtitle: Text(
-                    'P ${it.protein.round()}g · C ${it.carbs.round()}g · F ${it.fat.round()}g',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: isDark ? AppDarkColors.textSecondary : kBody,
-                    ),
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '${it.calories} kcal',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: kPurple,
+              for (var idx = 0; idx < meal.items.length; idx++) ...[
+                if (idx > 0) Divider(height: 1, color: c.borderSubtle),
+                Builder(
+                  builder: (_) {
+                    final it = meal.items[idx];
+                    return CFPressable(
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        final mealLog = MealLog(
+                          mealId: meal.id,
+                          itemId: it.id,
+                          foodName: it.foodName,
+                          calories: it.calories,
+                          protein: it.protein,
+                          carbs: it.carbs,
+                          fat: it.fat,
+                          fiber: it.fiber,
+                          servingSize: it.servingSize,
+                          servingUnit: it.servingUnit,
+                          mealType: meal.mealType,
+                          date: it.createdAt ?? meal.date,
+                        );
+                        FoodNutritionDetailSheet.show(
+                          context,
+                          meal: mealLog,
+                          dailyCalorieGoal: _dailyGoalKcal,
+                          onRemove: () async {
+                            final user =
+                                Supabase.instance.client.auth.currentUser;
+                            if (user != null && it.id.isNotEmpty) {
+                              await sl<MealRepository>()
+                                  .deleteMealItem(it.id, meal.id);
+                              HomeDataRefreshNotifier.instance.refresh();
+                              unawaited(_loadData());
+                            }
+                          },
+                        );
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: c.tile(radius: 12),
+                              child: Icon(
+                                Icons.restaurant_rounded,
+                                color: c.accentText,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    it.foodName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: CFType.title(14.5, color: c.text),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'P ${it.protein.round()}g · C ${it.carbs.round()}g · F ${it.fat.round()}g',
+                                    style: CFType.body(11.5, color: c.textMuted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '${it.calories} kcal',
+                              style: CFType.title(
+                                13,
+                                color: c.accentText,
+                                weight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              color: c.textFaint,
+                              size: 20,
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 4),
-                      const Icon(Icons.chevron_right_rounded, color: kPurple, size: 20),
-                    ],
-                  ),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    final mealLog = MealLog(
-                      mealId: meal.id,
-                      itemId: it.id,
-                      foodName: it.foodName,
-                      calories: it.calories,
-                      protein: it.protein,
-                      carbs: it.carbs,
-                      fat: it.fat,
-                      fiber: it.fiber,
-                      servingSize: it.servingSize,
-                      servingUnit: it.servingUnit,
-                      mealType: meal.mealType,
-                      date: it.createdAt ?? meal.date,
-                    );
-                    FoodNutritionDetailSheet.show(
-                      context,
-                      meal: mealLog,
-                      dailyCalorieGoal: _dailyGoalKcal,
-                      onRemove: () async {
-                        final user = Supabase.instance.client.auth.currentUser;
-                        if (user != null && it.id.isNotEmpty) {
-                          await sl<MealRepository>().deleteMealItem(it.id, meal.id);
-                          HomeDataRefreshNotifier.instance.refresh();
-                          _loadData();
-                        }
-                      },
                     );
                   },
                 ),
-                const Divider(height: 1),
               ],
             ],
           ),
@@ -721,522 +674,291 @@ class _HomeContentState extends State<_HomeContent>
   void dispose() {
     HomeDataRefreshNotifier.instance.removeListener(_onExternalRefresh);
     _entryController.dispose();
-    _floatingController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final c = context.cf;
     return SafeArea(
       child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.symmetric(horizontal: CF.pagePad),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             _TopBar(
-              floating: _floatingController,
               avatarUrl: _avatarUrl,
               streak: _streak,
               streakTodayActive: _streakTodayActive,
               onAvatarTap: widget.onNavigateToProfile,
             ),
-            const SizedBox(height: 20),
-            AnimatedBuilder(
+            const SizedBox(height: 22),
+
+            // ── Athletic Greeting Eyebrow + Big Condensed Name ──
+            _FadeSlideIn(
               animation: _entryController,
-              builder: (context, child) {
-                final t = Curves.easeOutCubic.transform(
-                  CurvedAnimation(
-                    parent: _entryController,
-                    curve: const Interval(0, 0.22),
-                  ).value,
-                );
-                return Transform.translate(
-                  offset: Offset(0, -15 * (1 - t)),
-                  child: Opacity(opacity: t, child: child),
-                );
-              },
-              child: Row(
+              start: 0,
+              end: 0.35,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Flexible(
-                    child: Text(
-                      '${_greetingPrefix()}, $_greetingName ',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
-                        color: isDark ? AppDarkColors.textPrimary : kHeadline,
-                        letterSpacing: -0.4,
-                      ),
-                    ),
+                  CFLabel(_greetingPrefix(), color: c.accentText),
+                  const SizedBox(height: 4),
+                  Text(
+                    _greetingName.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: CFType.display(38, color: c.text),
                   ),
-                  const Icon(Icons.waving_hand_rounded,
-                      size: 22, color: kOrange),
+                  const SizedBox(height: 4),
+                  Text(
+                    _loading
+                        ? 'Fetching your daily targets…'
+                        : 'Let’s hit today’s goals together.',
+                    style: CFType.body(13, color: c.textMuted),
+                  ),
                 ],
               ),
             ),
-            const SizedBox(height: 4),
-            AnimatedBuilder(
-              animation: _entryController,
-              builder: (context, child) {
-                final t = Curves.easeOutCubic.transform(
-                  CurvedAnimation(
-                    parent: _entryController,
-                    curve: const Interval(0.02, 0.24),
-                  ).value,
-                );
-                return Transform.translate(
-                  offset: Offset(0, -15 * (1 - t)),
-                  child: Opacity(opacity: t, child: child),
-                );
-              },
-              child: Text(
-                _loading
-                    ? 'Fetching your daily targets…'
-                    : 'Let’s hit today’s goals together.',
-                style: TextStyle(
-                  fontSize: 13.5,
-                  color: isDark ? AppDarkColors.textSecondary : kBody,
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-            // The daily targets (calories/macros/water) only render once real
-            // data has arrived — either from cache or the DB. Rendering them
-            // with the 2000/150/2500 defaults while loading caused a visible
-            // 2000 → actual (e.g. 2507) flash on every cold open.
+            const SizedBox(height: 20),
+
+            // ── Core Metrics Dashboard ──
             if (_loading)
               const _DashboardLoading()
             else ...[
-              _CalorieCard(
+              _FadeSlideIn(
                 animation: _entryController,
-                dailyGoal: _dailyGoalKcal,
-                consumed: _consumedKcal,
-                burned: _burnedKcal,
-              ),
-              const SizedBox(height: 14),
-              const BurnedCaloriesCard(),
-              BurnedCaloriesCard(
-                burnedCalories: _burnedKcal,
-                sessions: _workoutSessions,
-              ),
-              const SizedBox(height: 14),
-              _MacroRow(
-                animation: _entryController,
-                proteinCurrent: _proteinConsumed,
-                proteinTotal: _proteinTarget,
-                carbsCurrent: _carbsConsumed,
-                carbsTotal: _carbsTarget,
-                fatCurrent: _fatConsumed,
-                fatTotal: _fatTarget,
-              ),
-              const SizedBox(height: 14),
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: _WaterCard(
-                        animation: _entryController,
-                        totalMl: _waterTotalMl,
-                        targetMl: _waterTargetMl,
-                        onReload: _loadData,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _AICoachCard(
-                        animation: _entryController,
-                        onTap: () {
-                          if (widget.onNavigateToCoach != null) {
-                            widget.onNavigateToCoach!();
-                          } else {
-                            context.push(AppRoutes.aiCoach);
-                          }
-                        },
-                      ),
-                    ),
-                  ],
+                start: 0.08,
+                end: 0.50,
+                child: _CalorieCard(
+                  dailyGoal: _dailyGoalKcal,
+                  consumed: _consumedKcal,
+                  burned: _burnedKcal,
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: CF.gap),
+              _FadeSlideIn(
+                animation: _entryController,
+                start: 0.16,
+                end: 0.58,
+                child: _MacroRow(
+                  proteinCurrent: _proteinConsumed,
+                  proteinTotal: _proteinTarget,
+                  carbsCurrent: _carbsConsumed,
+                  carbsTotal: _carbsTarget,
+                  fatCurrent: _fatConsumed,
+                  fatTotal: _fatTarget,
+                ),
+              ),
+              const SizedBox(height: CF.gap),
+              _FadeSlideIn(
+                animation: _entryController,
+                start: 0.24,
+                end: 0.66,
+                child: BurnedCaloriesCard(
+                  burnedCalories: _burnedKcal,
+                  sessions: _workoutSessions,
+                ),
+              ),
+              const SizedBox(height: CF.gap),
+              _FadeSlideIn(
+                animation: _entryController,
+                start: 0.32,
+                end: 0.74,
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: _WaterCard(
+                          totalMl: _waterTotalMl,
+                          targetMl: _waterTargetMl,
+                          onReload: _loadData,
+                        ),
+                      ),
+                      const SizedBox(width: CF.gap),
+                      Expanded(
+                        child: _AICoachCard(
+                          onTap: () {
+                            if (widget.onNavigateToCoach != null) {
+                              widget.onNavigateToCoach!();
+                            } else {
+                              context.push(AppRoutes.aiCoach);
+                            }
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: CF.gap),
             ],
-            AnimatedBuilder(
+
+            // ── Track a Meal Quick Action ──
+            _FadeSlideIn(
               animation: _entryController,
-              builder: (context, child) {
-                final t = _clamp01(CurvedAnimation(
-                  parent: _entryController,
-                  curve: const Interval(0.46, 0.66, curve: Curves.easeOutCubic),
-                ).value);
-                return Opacity(
-                  opacity: t,
-                  child: Transform.translate(
-                    offset: Offset(0, 24 * (1 - t)),
-                    child: child,
-                  ),
-                );
-              },
-              child: _MealCard(animation: _entryController),
+              start: 0.40,
+              end: 0.80,
+              child: const _MealCard(),
             ),
-            const SizedBox(height: 14),
-            AnimatedBuilder(
+            const SizedBox(height: 24),
+
+            // ── Training & Tools (BMI + AI Posture Coach) ──
+            const CFSectionHeader('TRAINING & TOOLS'),
+            _FadeSlideIn(
               animation: _entryController,
-              builder: (context, child) {
-                final t = CurvedAnimation(
-                  parent: _entryController,
-                  curve: const Interval(0.40, 0.60, curve: Curves.easeOutCubic),
-                ).value;
-                return Opacity(
-                  opacity: t,
-                  child: Transform.translate(
-                    offset: Offset(0, 28 * (1 - t)),
-                    child: child,
-                  ),
-                );
-              },
-              child: GestureDetector(
-                onTap: () => context.push(AppRoutes.bmi),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: isDark ? AppDarkColors.surface : kWhite,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: isDark ? AppDarkColors.border : const Color(0xFFEDE9FE),
-                      width: 1.2,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: isDark
-                            ? Colors.black.withValues(alpha: 0.2)
-                            : const Color(0xFF6366F1).withValues(alpha: 0.05),
-                        blurRadius: 14,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: isDark ? AppDarkColors.surfaceAlt : const Color(0xFFF5F3FF),
-                          borderRadius: BorderRadius.circular(13),
-                          border: Border.all(
-                            color: isDark ? AppDarkColors.border : const Color(0xFFE0E7FF),
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.monitor_weight_rounded,
-                          color: Color(0xFF6366F1),
-                          size: 22,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'BMI Calculator',
-                              style: TextStyle(
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w800,
-                                color: isDark ? AppDarkColors.textPrimary : kHeadline,
-                                letterSpacing: -0.2,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              'Check your body mass index and healthy range in one tap.',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w500,
-                                color: isDark ? AppDarkColors.textSecondary : kBody,
-                                height: 1.35,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: isDark ? AppDarkColors.surfaceAlt : const Color(0xFFF5F3FF),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          size: 13,
-                          color: Color(0xFF6366F1),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            // AI Posture Coach Card
-            AnimatedBuilder(
-              animation: _entryController,
-              builder: (context, child) {
-                final t = CurvedAnimation(
-                  parent: _entryController,
-                  curve: const Interval(0.48, 0.68, curve: Curves.easeOutCubic),
-                ).value;
-                return Opacity(
-                  opacity: t,
-                  child: Transform.translate(
-                    offset: Offset(0, 28 * (1 - t)),
-                    child: child,
-                  ),
-                );
-              },
-              child: GestureDetector(
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const PostureCoachScreen(),
-                    ),
-                  );
-                },
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: isDark
-                          ? const [Color(0xFF261D4E), Color(0xFF1E1738)]
-                          : const [Color(0xFFF3F0FF), Color(0xFFEDE8FE)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: isDark
-                          ? const Color(0xFF5B4EE8).withValues(alpha: 0.3)
-                          : const Color(0xFFDCD2FD),
-                      width: 1.2,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF5B4EE8).withValues(alpha: 0.08),
-                        blurRadius: 14,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF5B4EE8), Color(0xFF7B6FF0)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(13),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF5B4EE8).withValues(alpha: 0.3),
-                              blurRadius: 8,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.accessibility_new_rounded,
-                          color: Colors.white,
-                          size: 24,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    'AI Posture Coach',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 15.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: isDark ? AppDarkColors.textPrimary : kHeadline,
-                                      letterSpacing: -0.2,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF5B4EE8).withValues(alpha: 0.15),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: const Text(
-                                    'NEW',
-                                    style: TextStyle(
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF5B4EE8),
-                                      letterSpacing: 0.8,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              'Live exercise form check, rep counting & injury alerts.',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w500,
-                                color: isDark ? AppDarkColors.textSecondary : kBody,
-                                height: 1.35,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF5B4EE8).withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          size: 13,
-                          color: Color(0xFF5B4EE8),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 22),
-            AnimatedBuilder(
-              animation: _entryController,
-              builder: (context, child) {
-                final t = CurvedAnimation(
-                  parent: _entryController,
-                  curve: const Interval(0.62, 0.82, curve: Curves.easeOutCubic),
-                ).value;
-                return Opacity(
-                  opacity: t,
-                  child: Transform.translate(
-                    offset: Offset(0, 40 * (1 - t)),
-                    child: child,
-                  ),
-                );
-              },
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              start: 0.48,
+              end: 0.86,
+              child: Column(
                 children: [
-                  Text(
-                    'Recent Meals',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      color: isDark ? AppDarkColors.textPrimary : kHeadline,
-                      letterSpacing: -0.2,
+                  CFCard(
+                    padding: const EdgeInsets.all(16),
+                    onTap: () => context.push(AppRoutes.bmi),
+                    child: Row(
+                      children: [
+                        const CFIconBadge(
+                          icon: Icons.monitor_weight_rounded,
+                          color: CF.weight,
+                          size: 44,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'BMI Calculator',
+                                style: CFType.title(15, color: c.text),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                'Check your body mass index and healthy range in one tap.',
+                                style: CFType.body(12.5, color: c.textMuted),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          width: 32,
+                          height: 32,
+                          decoration: c.tile(radius: 10),
+                          child: Icon(
+                            Icons.arrow_forward_ios_rounded,
+                            size: 13,
+                            color: c.textMuted,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  GestureDetector(
-                    onTap: () => context.push(AppRoutes.mealTracking),
-                    child: Text(
-                      'See History',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: isDark ? const Color(0xFF818CF8) : kPurple,
-                        fontWeight: FontWeight.w600,
-                      ),
+                  const SizedBox(height: CF.gap),
+                  CFCard(
+                    padding: const EdgeInsets.all(16),
+                    borderColor:
+                        CF.volt.withValues(alpha: c.isDark ? 0.35 : 0.7),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => const PostureCoachScreen(),
+                        ),
+                      );
+                    },
+                    child: Row(
+                      children: [
+                        const CFIconBadge(
+                          icon: Icons.accessibility_new_rounded,
+                          color: CF.volt,
+                          size: 44,
+                          solid: true,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      'AI Posture Coach',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: CFType.title(15, color: c.text),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  const CFTag('NEW'),
+                                ],
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                'Live exercise form check, rep counting & injury alerts.',
+                                style: CFType.body(12.5, color: c.textMuted),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          width: 32,
+                          height: 32,
+                          decoration: c.tile(radius: 10),
+                          child: Icon(
+                            Icons.arrow_forward_ios_rounded,
+                            size: 13,
+                            color: c.accentText,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 26),
+
+            // ── Today's Meals ──
+            CFSectionHeader(
+              'RECENT MEALS',
+              action: 'See History',
+              onAction: () => context.push(AppRoutes.mealTracking),
+            ),
             if (_meals.isEmpty)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(22),
-                decoration: BoxDecoration(
-                  color: isDark ? AppDarkColors.surface : kCardBg,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: isDark ? AppDarkColors.border : kBorder,
-                    width: 1,
-                  ),
-                ),
-                child: Column(
-                  children: [
-                    Icon(
-                      Icons.restaurant_rounded,
-                      size: 30,
-                      color: isDark ? const Color(0xFF818CF8) : kPurple,
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      'No meals recorded today yet.',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: isDark ? AppDarkColors.textPrimary : kHeadline,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Tap See History to log a meal.',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: isDark ? AppDarkColors.textSecondary : kBody,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
+              CFCard(
+                padding: EdgeInsets.zero,
+                child: CFEmptyState(
+                  icon: Icons.restaurant_rounded,
+                  title: 'No meals logged yet',
+                  message: 'Tap See History to log a meal.',
+                  action: 'Log Meal',
+                  onAction: () => context.push(AppRoutes.mealTracking),
                 ),
               )
             else
               for (var i = 0; i < _meals.length; i++) ...[
-                if (i > 0) const SizedBox(height: 2),
+                if (i > 0) const SizedBox(height: 10),
                 Builder(
-                  builder: (context) {
+                  builder: (_) {
                     final meal = _meals[i];
-                    double p = 0.0, c = 0.0, f = 0.0;
+                    var p = 0.0, cb = 0.0, f = 0.0;
                     for (final item in meal.items) {
                       p += item.protein;
-                      c += item.carbs;
+                      cb += item.carbs;
                       f += item.fat;
                     }
                     return _MealItem(
-                      animation: _entryController,
-                      index: i,
-                      imagePlaceholderColor: _mealColor(meal.mealType),
                       mealType: meal.mealType,
                       time: _formatMealTime(meal),
                       name: _mealName(meal),
                       kcal: '${meal.totalCalories} kcal',
                       icon: _mealIcon(meal.mealType),
                       protein: p,
-                      carbs: c,
+                      carbs: cb,
                       fat: f,
                       itemCount: meal.items.length,
                       onTap: () => _onMealTap(meal),
@@ -1252,21 +974,50 @@ class _HomeContentState extends State<_HomeContent>
   }
 }
 
-double _clamp01(double value) => value.clamp(0.0, 1.0);
+class _FadeSlideIn extends StatelessWidget {
+  const _FadeSlideIn({
+    required this.animation,
+    required this.start,
+    required this.end,
+    required this.child,
+  });
+
+  final Animation<double> animation;
+  final double start;
+  final double end;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: animation,
+        builder: (context, child) {
+          final t = CurvedAnimation(
+            parent: animation,
+            curve: Interval(start, end, curve: Curves.easeOutCubic),
+          ).value.clamp(0.0, 1.0);
+          return Opacity(
+            opacity: t,
+            child: Transform.translate(
+              offset: Offset(0, 16 * (1 - t)),
+              child: child,
+            ),
+          );
+        },
+        child: child,
+      );
+}
 
 // ─────────────────────────────────────────────
 //  Top Bar
 // ─────────────────────────────────────────────
 class _TopBar extends StatelessWidget {
   const _TopBar({
-    required this.floating,
     this.avatarUrl,
     this.onAvatarTap,
     this.streak = 0,
     this.streakTodayActive = false,
   });
 
-  final Animation<double> floating;
   final String? avatarUrl;
   final VoidCallback? onAvatarTap;
   final int streak;
@@ -1274,48 +1025,11 @@ class _TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final c = context.cf;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        AnimatedBuilder(
-          animation: floating,
-          builder: (context, child) {
-            final offset = math.sin(floating.value * math.pi * 2) * 3;
-            return Transform.translate(
-              offset: Offset(0, offset),
-              child: child,
-            );
-          },
-          child: Container(
-            width: 42,
-            height: 42,
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(13),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF6366F1).withValues(alpha: 0.35),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Image.asset(
-              'assets/images/app_logo.png',
-              width: 42,
-              height: 42,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) =>
-                  const Icon(Icons.bolt_rounded, color: kWhite, size: 24),
-            ),
-          ),
-        ),
+        const CFLogo(size: 34),
         const SizedBox(width: 8),
         Flexible(
           child: FittedBox(
@@ -1324,199 +1038,106 @@ class _TopBar extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Gamified Streak Pill
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: isDark
-                      ? const [Color(0xFF2E2214), Color(0xFF382914)]
-                      : const [Color(0xFFFFFBEB), Color(0xFFFEF3C7)],
-                ),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: isDark ? const Color(0xFF6B4515) : const Color(0xFFFDE68A),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.2 : 0.12),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
+                // Streak Pill
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 7,
                   ),
-                ],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.local_fire_department_rounded,
-                    size: 16,
-                    color: Color(0xFFF97316),
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    '$streak ${streak == 1 ? 'DAY' : 'DAYS'}',
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFFEA580C),
-                      letterSpacing: 0.6,
+                  decoration: BoxDecoration(
+                    color: streakTodayActive
+                        ? CF.streak.withValues(alpha: 0.16)
+                        : c.surface,
+                    borderRadius: BorderRadius.circular(CF.rPill),
+                    border: Border.all(
+                      color: streakTodayActive
+                          ? CF.streak.withValues(alpha: 0.5)
+                          : c.border,
                     ),
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            // Quick Theme Switcher
-            GestureDetector(
-              onTap: AppThemeController.instance.toggleTheme,
-              child: Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: isDark ? AppDarkColors.surface : kWhite,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: isDark ? AppDarkColors.border : const Color(0xFFE2E8F0),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Icon(
-                  isDark ? Icons.light_mode_rounded : Icons.dark_mode_outlined,
-                  color: isDark ? const Color(0xFFF59E0B) : const Color(0xFF6366F1),
-                  size: 19,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            // Notifications Bell
-            GestureDetector(
-              onTap: () => context.push(AppRoutes.notifications),
-              child: Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: isDark ? AppDarkColors.surface : kWhite,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: isDark ? AppDarkColors.border : const Color(0xFFE2E8F0),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Icon(
-                      Icons.notifications_outlined,
-                      color: isDark ? const Color(0xFF818CF8) : const Color(0xFF6366F1),
-                      size: 19,
-                    ),
-                    Positioned(
-                      top: 7,
-                      right: 7,
-                      child: Container(
-                        width: 7,
-                        height: 7,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFF6B6B),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: isDark ? AppDarkColors.surface : kWhite,
-                            width: 1.2,
-                          ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.local_fire_department_rounded,
+                        size: 15,
+                        color: CF.streak,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '$streak ${streak == 1 ? 'DAY' : 'DAYS'}',
+                        style: CFType.label(
+                          color: CF.streak,
+                          size: 10,
+                          weight: FontWeight.w800,
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            // Profile Avatar
-            GestureDetector(
-              onTap: onAvatarTap,
-              child: Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isDark ? AppDarkColors.surfaceAlt : const Color(0xFFEEF2FF),
-                  border: Border.all(
-                    color: isDark ? const Color(0xFF818CF8) : const Color(0xFF6366F1),
-                    width: 2,
+                    ],
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF6366F1).withValues(alpha: 0.2),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
                 ),
-                clipBehavior: Clip.antiAlias,
-                child: avatarUrl != null && avatarUrl!.isNotEmpty
-                    ? Image.network(
-                        avatarUrl!,
-                        width: 38,
-                        height: 38,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stack) => Center(
-                          child: Icon(
-                            Icons.person_rounded,
-                            size: 19,
-                            color: isDark ? const Color(0xFF818CF8) : const Color(0xFF6366F1),
-                          ),
-                        ),
-                      )
-                    : Center(
-                        child: Icon(
-                          Icons.person_rounded,
-                          size: 19,
-                          color: isDark ? const Color(0xFF818CF8) : const Color(0xFF6366F1),
-                        ),
+                const SizedBox(width: 6),
+                // Quick Theme Switcher
+                CFIconButton(
+                  icon: c.isDark
+                      ? Icons.light_mode_rounded
+                      : Icons.dark_mode_rounded,
+                  size: 38,
+                  onTap: AppThemeController.instance.toggleTheme,
+                ),
+                const SizedBox(width: 6),
+                // Notifications Bell
+                CFIconButton(
+                  icon: Icons.notifications_rounded,
+                  size: 38,
+                  badge: true,
+                  onTap: () => context.push(AppRoutes.notifications),
+                ),
+                const SizedBox(width: 6),
+                // Activity Calendar
+                CFIconButton(
+                  icon: Icons.calendar_month_rounded,
+                  size: 38,
+                  onTap: () => context.push(AppRoutes.activityCalendar),
+                ),
+                const SizedBox(width: 6),
+                // Profile Avatar
+                CFPressable(
+                  onTap: onAvatarTap ?? () {},
+                  child: Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: c.surfaceAlt,
+                      border: Border.all(
+                        color: CF.volt,
+                        width: 1.8,
                       ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            // Activity Calendar
-            GestureDetector(
-              onTap: () => context.push(AppRoutes.activityCalendar),
-              child: Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: isDark ? AppDarkColors.surface : kWhite,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: isDark ? AppDarkColors.border : const Color(0xFFE2E8F0),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
                     ),
-                  ],
+                    clipBehavior: Clip.antiAlias,
+                    child: avatarUrl != null && avatarUrl!.isNotEmpty
+                        ? Image.network(
+                            avatarUrl!,
+                            width: 38,
+                            height: 38,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stack) => Center(
+                              child: Icon(
+                                Icons.person_rounded,
+                                size: 19,
+                                color: c.text,
+                              ),
+                            ),
+                          )
+                        : Center(
+                            child: Icon(
+                              Icons.person_rounded,
+                              size: 19,
+                              color: c.text,
+                            ),
+                          ),
+                  ),
                 ),
-                child: Icon(
-                  Icons.calendar_month_rounded,
-                  color: isDark ? const Color(0xFF818CF8) : const Color(0xFF6366F1),
-                  size: 19,
-                ),
-              ),
-            ),
               ],
             ),
           ),
@@ -1529,50 +1150,42 @@ class _TopBar extends StatelessWidget {
 // ─────────────────────────────────────────────
 //  Dashboard Loading Placeholder
 // ─────────────────────────────────────────────
-/// Shown in place of the calorie/macro/water cards until real dashboard data
-/// has loaded (from cache or DB). Prevents the 2000 -> actual flash on open.
 class _DashboardLoading extends StatelessWidget {
   const _DashboardLoading();
 
   @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(28),
-      decoration: BoxDecoration(
-        color: isDark ? AppDarkColors.surface : kWhite,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isDark ? AppDarkColors.border : kBorder,
-          width: 1,
+  Widget build(BuildContext context) => const CFCard(
+        padding: EdgeInsets.all(32),
+        child: Center(
+          child: SizedBox(
+            width: 26,
+            height: 26,
+            child: CircularProgressIndicator(
+              color: CF.volt,
+              strokeWidth: 2.6,
+            ),
+          ),
         ),
-      ),
-      child: const Center(
-        child: CircularProgressIndicator(color: kPurple),
-      ),
-    );
-  }
+      );
 }
 
 // ─────────────────────────────────────────────
-//  Calorie Card
+//  Hero Calorie Card (CFRing + Scoreboard Stats)
 // ─────────────────────────────────────────────
 class _CalorieCard extends StatelessWidget {
   const _CalorieCard({
-    required this.animation,
     required this.dailyGoal,
     required this.consumed,
     required this.burned,
   });
 
-  final Animation<double> animation;
   final int dailyGoal;
   final int consumed;
   final int burned;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.cf;
     final isOverBudget = dailyGoal > 0 && consumed > dailyGoal;
     final overAmount = consumed - dailyGoal;
     final remaining = (dailyGoal - consumed).clamp(0, dailyGoal);
@@ -1581,316 +1194,161 @@ class _CalorieCard extends StatelessWidget {
     final percentLeft = dailyGoal <= 0
         ? 0
         : ((remaining / dailyGoal) * 100).clamp(0, 100).round();
-    final percentOver = dailyGoal <= 0
-        ? 0
-        : ((overAmount / dailyGoal) * 100).round();
+    final percentOver =
+        dailyGoal <= 0 ? 0 : ((overAmount / dailyGoal) * 100).round();
+    final ringColor = isOverBudget ? CF.error : CF.volt;
 
-    return AnimatedBuilder(
-      animation: animation,
-      builder: (context, child) {
-        final spring = _clamp01(Curves.elasticOut.transform(
-          CurvedAnimation(
-            parent: animation,
-            curve: const Interval(0.08, 0.42),
-          ).value,
-        ));
-
-        return Transform.scale(
-          scale: 0.95 + (spring * 0.07),
-          child: Transform.rotate(
-            angle: (1 - spring) * 0.026,
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(22),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: isOverBudget
-                      ? const [
-                          Color(0xFF4338CA),
-                          Color(0xFF5B21B6),
-                          Color(0xFF881337),
-                        ]
-                      : const [
-                          Color(0xFF4338CA),
-                          Color(0xFF6366F1),
-                          Color(0xFF7C3AED),
-                        ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: (isOverBudget
-                            ? const Color(0xFFE11D48)
-                            : const Color(0xFF6366F1))
-                        .withValues(alpha: 0.38),
-                    blurRadius: 22,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: isOverBudget
-                              ? const Color(0xFFEF4444).withValues(alpha: 0.28)
-                              : Colors.white.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: isOverBudget
-                                ? const Color(0xFFFCA5A5)
-                                    .withValues(alpha: 0.5)
-                                : Colors.white.withValues(alpha: 0.22),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              isOverBudget
-                                  ? Icons.local_fire_department_rounded
-                                  : Icons.bolt_rounded,
-                              size: 14,
-                              color: isOverBudget
-                                  ? const Color(0xFFFCA5A5)
-                                  : const Color(0xFFFDE047),
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              isOverBudget ? 'OVER BUDGET' : 'REMAINING',
-                              style: const TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                                letterSpacing: 1.2,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.22),
-                          ),
-                        ),
-                        child: Icon(
-                          isOverBudget
-                              ? Icons.priority_high_rounded
-                              : Icons.trending_up_rounded,
-                          size: 17,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  RichText(
-                    text: TextSpan(
-                      children: [
-                        TextSpan(
-                          text: isOverBudget
-                              ? '+$overAmount'
-                              : remaining.toString(),
-                          style: TextStyle(
-                            fontSize: 44,
-                            fontWeight: FontWeight.w900,
-                            color: isOverBudget
-                                ? const Color(0xFFFFE4E6)
-                                : Colors.white,
-                            letterSpacing: -2,
-                            height: 1.05,
-                          ),
-                        ),
-                        TextSpan(
-                          text: isOverBudget ? ' kcal over' : ' kcal',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                            color: isOverBudget
-                                ? const Color(0xFFFECDD3)
-                                : Colors.white.withValues(alpha: 0.8),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _CalorieStat(
-                          label: 'Consumed',
-                          value: '$consumed kcal',
-                          indicatorColor: const Color(0xFF4ADE80),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _CalorieStat(
-                          label: 'Burned',
-                          value: '$burned kcal',
-                          indicatorColor: const Color(0xFFFB923C),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Daily Goal: $dailyGoal kcal',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.white.withValues(alpha: 0.85),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2.5),
-                        decoration: BoxDecoration(
-                          color: isOverBudget
-                              ? const Color(0xFFEF4444).withValues(alpha: 0.28)
-                              : Colors.white.withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(8),
-                          border: isOverBudget
-                              ? Border.all(
-                                  color: const Color(0xFFFCA5A5)
-                                      .withValues(alpha: 0.45),
-                                )
-                              : null,
-                        ),
-                        child: Text(
-                          isOverBudget
-                              ? '+$percentOver% over'
-                              : '$percentLeft% left',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: isOverBudget
-                                ? const Color(0xFFFFE4E6)
-                                : Colors.white,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(100),
-                    child: Stack(
-                      children: [
-                        Container(
-                          height: 7,
-                          width: double.infinity,
-                          color: Colors.white.withValues(alpha: 0.22),
-                        ),
-                        FractionallySizedBox(
-                          widthFactor: progress.clamp(0.0, 1.0),
-                          child: Container(
-                            height: 7,
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: isOverBudget
-                                    ? const [
-                                        Color(0xFFF97316),
-                                        Color(0xFFEF4444),
-                                      ]
-                                    : const [
-                                        Color(0xFF38BDF8),
-                                        Color(0xFFFDE047),
-                                      ],
-                              ),
-                              borderRadius: BorderRadius.circular(100),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _CalorieStat extends StatelessWidget {
-  const _CalorieStat({
-    required this.label,
-    required this.value,
-    this.indicatorColor = Colors.white,
-  });
-
-  final String label;
-  final String value;
-  final Color indicatorColor;
-
-  @override
-  Widget build(BuildContext context) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.16),
-        ),
-      ),
+    return CFCard(
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Header row
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const CFLabel('DAILY CALORIES'),
+              CFTag(
+                isOverBudget ? '+$percentOver% OVER' : '$percentLeft% LEFT',
+                color: isOverBudget ? CF.error : CF.volt,
+                textColor: isOverBudget ? Colors.white : CF.onVolt,
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+
+          // Ring + Scoreboard Breakdown
           Row(
             children: [
-              Container(
-                width: 6,
-                height: 6,
-                decoration: BoxDecoration(
-                  color: indicatorColor,
-                  shape: BoxShape.circle,
+              CFRing(
+                value: progress,
+                size: 132,
+                stroke: 12,
+                color: ringColor,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Text(
+                          isOverBudget ? '+$overAmount' : '$remaining',
+                          style: CFType.number(
+                            38,
+                            color: isOverBudget ? CF.error : c.text,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    CFLabel(
+                      isOverBudget ? 'KCAL OVER' : 'REMAINING',
+                      size: 9.5,
+                      color: isOverBudget ? CF.error : c.textMuted,
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: Colors.white.withValues(alpha: 0.8),
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.2,
+              const SizedBox(width: 18),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _HeroStatRow(
+                      dotColor: CF.volt,
+                      label: 'EATEN',
+                      value: '$consumed',
+                      unit: 'kcal',
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Divider(height: 1, color: c.borderSubtle),
+                    ),
+                    _HeroStatRow(
+                      dotColor: CF.burn,
+                      label: 'BURNED',
+                      value: '$burned',
+                      unit: 'kcal',
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Divider(height: 1, color: c.borderSubtle),
+                    ),
+                    _HeroStatRow(
+                      dotColor: c.textFaint,
+                      label: 'GOAL',
+                      value: '$dailyGoal',
+                      unit: 'kcal',
+                      muted: true,
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 3),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
-              letterSpacing: -0.3,
-            ),
-          ),
+          const SizedBox(height: 18),
+          CFBar(value: progress, height: 6, color: ringColor),
         ],
       ),
     );
+  }
+}
+
+class _HeroStatRow extends StatelessWidget {
+  const _HeroStatRow({
+    required this.dotColor,
+    required this.label,
+    required this.value,
+    required this.unit,
+    this.muted = false,
+  });
+
+  final Color dotColor;
+  final String label;
+  final String value;
+  final String unit;
+  final bool muted;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return Row(
+      children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(
+            color: dotColor,
+            shape: BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: CFLabel(label, size: 10, color: c.textMuted),
+        ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(
+              value,
+              style: CFType.number(
+                muted ? 22 : 25,
+                color: muted ? c.textMuted : c.text,
+              ),
+            ),
+            const SizedBox(width: 3),
+            Text(
+              unit,
+              style: CFType.body(11, color: c.textFaint),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 // ─────────────────────────────────────────────
@@ -1898,7 +1356,6 @@ class _CalorieStat extends StatelessWidget {
 // ─────────────────────────────────────────────
 class _MacroRow extends StatelessWidget {
   const _MacroRow({
-    required this.animation,
     required this.proteinCurrent,
     required this.proteinTotal,
     required this.carbsCurrent,
@@ -1907,7 +1364,6 @@ class _MacroRow extends StatelessWidget {
     required this.fatTotal,
   });
 
-  final Animation<double> animation;
   final double proteinCurrent;
   final double proteinTotal;
   final double carbsCurrent;
@@ -1916,212 +1372,112 @@ class _MacroRow extends StatelessWidget {
   final double fatTotal;
 
   @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Row(
-      children: [
-        Expanded(
-          child: _MacroCard(
-            animation: animation,
-            index: 0,
-            icon: Icons.bolt_rounded,
-            iconColor: const Color(0xFF6366F1),
-            label: 'PROTEIN',
-            current: '${proteinCurrent.round()}g',
-            total: '/ ${proteinTotal.round()}g',
-            progress: proteinTotal <= 0
-                ? 0.0
-                : (proteinCurrent / proteinTotal).clamp(0.0, 1.0),
-            bgColor: isDark ? AppDarkColors.surface : Colors.white,
-            borderColor: isDark ? AppDarkColors.border : const Color(0xFFE2E8F0),
+  Widget build(BuildContext context) => Row(
+        children: [
+          Expanded(
+            child: _MacroCard(
+              color: CF.protein,
+              label: 'PROTEIN',
+              current: '${proteinCurrent.round()}g',
+              total: '/ ${proteinTotal.round()}g',
+              progress: proteinTotal <= 0
+                  ? 0.0
+                  : (proteinCurrent / proteinTotal).clamp(0.0, 1.0),
+            ),
           ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _MacroCard(
-            animation: animation,
-            index: 1,
-            icon: Icons.restaurant_rounded,
-            iconColor: const Color(0xFF8B5CF6),
-            label: 'CARBS',
-            current: '${carbsCurrent.round()}g',
-            total: '/ ${carbsTotal.round()}g',
-            progress: carbsTotal <= 0
-                ? 0.0
-                : (carbsCurrent / carbsTotal).clamp(0.0, 1.0),
-            bgColor: isDark ? AppDarkColors.surface : Colors.white,
-            borderColor: isDark ? AppDarkColors.border : const Color(0xFFE2E8F0),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _MacroCard(
+              color: CF.carbs,
+              label: 'CARBS',
+              current: '${carbsCurrent.round()}g',
+              total: '/ ${carbsTotal.round()}g',
+              progress: carbsTotal <= 0
+                  ? 0.0
+                  : (carbsCurrent / carbsTotal).clamp(0.0, 1.0),
+            ),
           ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _MacroCard(
-            animation: animation,
-            index: 2,
-            icon: Icons.local_fire_department_rounded,
-            iconColor: const Color(0xFFA855F7),
-            label: 'FATS',
-            current: '${fatCurrent.round()}g',
-            total: '/ ${fatTotal.round()}g',
-            progress: fatTotal <= 0
-                ? 0.0
-                : (fatCurrent / fatTotal).clamp(0.0, 1.0),
-            bgColor: isDark ? AppDarkColors.surface : Colors.white,
-            borderColor: isDark ? AppDarkColors.border : const Color(0xFFE2E8F0),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _MacroCard(
+              color: CF.fat,
+              label: 'FATS',
+              current: '${fatCurrent.round()}g',
+              total: '/ ${fatTotal.round()}g',
+              progress: fatTotal <= 0
+                  ? 0.0
+                  : (fatCurrent / fatTotal).clamp(0.0, 1.0),
+            ),
           ),
-        ),
-      ],
-    );
-  }
+        ],
+      );
 }
 
 class _MacroCard extends StatelessWidget {
   const _MacroCard({
-    required this.animation,
-    required this.index,
-    required this.icon,
-    required this.iconColor,
+    required this.color,
     required this.label,
     required this.current,
     required this.total,
-    this.progress = 0.0,
-    this.bgColor = kCardBg,
-    this.borderColor = kBorder,
+    required this.progress,
   });
 
-  final Animation<double> animation;
-  final int index;
-  final IconData icon;
-  final Color iconColor;
+  final Color color;
   final String label;
   final String current;
   final String total;
   final double progress;
-  final Color bgColor;
-  final Color borderColor;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return AnimatedBuilder(
-      animation: animation,
-      builder: (context, child) {
-        final intervalStart = 0.22 + (index * 0.06);
-        final t = CurvedAnimation(
-          parent: animation,
-          curve: Interval(intervalStart, intervalStart + 0.34,
-              curve: Curves.elasticOut),
-        ).value;
-        return Opacity(
-          opacity: t.clamp(0.0, 1.0),
-          child: Transform.translate(
-            offset: Offset(0, 30 * (1 - t)),
-            child: Transform.scale(
-              scale: 0.94 + (t * 0.08),
-              child: child,
-            ),
-          ),
-        );
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: borderColor, width: 1.2),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.025),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                    color: iconColor.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(7),
-                  ),
-                  child: Center(
-                    child: Icon(icon, size: 13, color: iconColor),
-                  ),
+    final c = context.cf;
+    return CFCard(
+      padding: const EdgeInsets.all(14),
+      radius: CF.rTile,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: color,
+                  shape: BoxShape.circle,
                 ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w800,
-                      color: isDark ? AppDarkColors.textSecondary : const Color(0xFF64748B),
-                      letterSpacing: 0.8,
-                    ),
-                  ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: CFType.label(color: c.textMuted, size: 9.5),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(current, style: CFType.number(26, color: c.text)),
+                const SizedBox(width: 3),
+                Text(
+                  total,
+                  style: CFType.body(11, color: c.textMuted),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: RichText(
-                text: TextSpan(
-                  children: [
-                    TextSpan(
-                      text: current,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: isDark ? AppDarkColors.textPrimary : kHeadline,
-                        letterSpacing: -0.5,
-                      ),
-                    ),
-                    TextSpan(
-                      text: ' $total',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w500,
-                        color: isDark ? AppDarkColors.textSecondary : kBody,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: Stack(
-                children: [
-                  Container(
-                    height: 4.5,
-                    width: double.infinity,
-                    color: iconColor.withValues(alpha: 0.14),
-                  ),
-                  FractionallySizedBox(
-                    widthFactor: progress.clamp(0.0, 1.0),
-                    child: Container(
-                      height: 4.5,
-                      decoration: BoxDecoration(
-                        color: iconColor,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 10),
+          CFBar(value: progress, color: color, height: 6),
+        ],
       ),
     );
   }
@@ -2131,138 +1487,66 @@ class _MacroCard extends StatelessWidget {
 //  Meal Add Card
 // ─────────────────────────────────────────────
 class _MealCard extends StatelessWidget {
-  const _MealCard({required this.animation});
-
-  final Animation<double> animation;
+  const _MealCard();
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-      animation: animation,
-      builder: (context, child) {
-        final t = _clamp01(CurvedAnimation(
-          parent: animation,
-          curve: const Interval(0.46, 0.66, curve: Curves.easeOutBack),
-        ).value);
-        return Transform.translate(
-          offset: Offset(0, 22 * (1 - t)),
-          child: Opacity(opacity: t, child: child),
-        );
-      },
-      child: Builder(
-        builder: (context) {
-          final isDark = Theme.of(context).brightness == Brightness.dark;
-          return GestureDetector(
-            onTap: () => context.push(AppRoutes.mealTracking),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: isDark ? AppDarkColors.surface : kCardBg,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: isDark ? AppDarkColors.border : const Color(0xFFFFEDD5),
-                  width: 1.2,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFF97316).withValues(alpha: isDark ? 0.03 : 0.06),
-                    blurRadius: 14,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF7E70F6), Color(0xFF5B4EE8)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(13),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF5B4EE8).withValues(alpha: 0.28),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: const Icon(
-                      Icons.restaurant_rounded,
-                      color: kWhite,
-                      size: 22,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Track a Meal',
-                          style: TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w800,
-                            color: isDark ? AppDarkColors.textPrimary : kHeadline,
-                            letterSpacing: -0.2,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          'Add your breakfast, lunch or dinner in seconds.',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w500,
-                            color: isDark ? AppDarkColors.textSecondary : kBody,
-                            height: 1.35,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8.5),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF6366F1), Color(0xFF4F46E5)],
-                  ),
-                  borderRadius: BorderRadius.circular(100),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF4F46E5).withValues(alpha: 0.3),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.add_rounded, color: kWhite, size: 16),
-                    SizedBox(width: 3),
-                    Text(
-                      'ADD',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        color: kWhite,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return CFCard(
+      padding: const EdgeInsets.all(16),
+      onTap: () => context.push(AppRoutes.mealTracking),
+      child: Row(
+        children: [
+          const CFIconBadge(
+            icon: Icons.restaurant_rounded,
+            color: CF.volt,
+            size: 44,
+            solid: true,
           ),
-        ),
-      );
-    },
-  ),
-);
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Track a Meal',
+                  style: CFType.title(15, color: c.text),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'Add your breakfast, lunch or dinner in seconds.',
+                  style: CFType.body(12.5, color: c.textMuted),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: CF.volt,
+              borderRadius: BorderRadius.circular(CF.rPill),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.add_rounded, color: CF.onVolt, size: 15),
+                const SizedBox(width: 2),
+                Text(
+                  'ADD',
+                  style: CFType.label(
+                    color: CF.onVolt,
+                    size: 11,
+                    weight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 // ─────────────────────────────────────────────
@@ -2270,217 +1554,111 @@ class _MealCard extends StatelessWidget {
 // ─────────────────────────────────────────────
 class _WaterCard extends StatelessWidget {
   const _WaterCard({
-    required this.animation,
     required this.totalMl,
     required this.targetMl,
     required this.onReload,
   });
 
-  final Animation<double> animation;
   final int totalMl;
   final int targetMl;
   final VoidCallback onReload;
 
+  Future<void> _openWaterTracker(BuildContext context) async {
+    await context.push(AppRoutes.waterTracker);
+    onReload();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final progress =
-        targetMl <= 0 ? 0.0 : (totalMl / targetMl).clamp(0.0, 1.0);
+    final c = context.cf;
+    final progress = targetMl <= 0 ? 0.0 : (totalMl / targetMl).clamp(0.0, 1.0);
     final percent = (progress * 100).toInt();
 
-    return AnimatedBuilder(
-      animation: animation,
-      builder: (context, child) {
-        final t = _clamp01(CurvedAnimation(
-          parent: animation,
-          curve: const Interval(0.46, 0.67, curve: Curves.easeOutBack),
-        ).value);
-        return Transform.translate(
-          offset: Offset(0, 22 * (1 - t)),
-          child: Opacity(opacity: t, child: child),
-        );
-      },
-      child: Builder(
-        builder: (context) {
-          final isDark = Theme.of(context).brightness == Brightness.dark;
-          return GestureDetector(
-            onTap: () async {
-              await context.push(AppRoutes.waterTracker);
-              onReload();
-            },
-            child: Container(
-              height: double.infinity,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: isDark ? AppDarkColors.surface : Colors.white,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: isDark ? AppDarkColors.border : const Color(0xFFE2E8F0),
-                  width: 1.2,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.025),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    return CFCard(
+      padding: const EdgeInsets.all(16),
+      onTap: () => _openWaterTracker(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF0284C7).withValues(alpha: isDark ? 0.2 : 0.12),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: const Center(
-                              child: Icon(
-                                Icons.water_drop_rounded,
-                                size: 20,
-                                color: Color(0xFF0284C7),
-                              ),
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3.5),
-                            decoration: BoxDecoration(
-                              color: isDark ? AppDarkColors.surfaceAlt : const Color(0xFFE0F2FE),
-                              borderRadius: BorderRadius.circular(100),
-                            ),
-                            child: Text(
-                              '$percent% DONE',
-                              style: const TextStyle(
-                                fontSize: 8.5,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF0284C7),
-                                letterSpacing: 0.5,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        'WATER',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: isDark ? AppDarkColors.textSecondary : const Color(0xFF64748B),
-                          letterSpacing: 1.1,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: RichText(
-                          text: TextSpan(
-                            children: [
-                              TextSpan(
-                                text: (totalMl / 1000.0).toStringAsFixed(1),
-                                style: TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w800,
-                                  color: isDark ? AppDarkColors.textPrimary : kHeadline,
-                                  letterSpacing: -0.5,
-                                ),
-                              ),
-                              TextSpan(
-                                text: ' / ${(targetMl / 1000.0).toStringAsFixed(1)}L',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                  color: isDark ? AppDarkColors.textSecondary : kBody,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: Stack(
-                          children: [
-                            Container(
-                              height: 4,
-                              width: double.infinity,
-                              color: const Color(0xFFBAE6FD).withValues(alpha: 0.5),
-                            ),
-                            FractionallySizedBox(
-                              widthFactor: progress,
-                              child: Container(
-                                height: 4,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF0284C7),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                  const CFIconBadge(
+                    icon: Icons.water_drop_rounded,
+                    color: CF.water,
+                    size: 36,
                   ),
-                  const SizedBox(height: 10),
-                  GestureDetector(
-                    onTap: () async {
-                      await context.push(AppRoutes.waterTracker);
-                      onReload();
-                    },
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      decoration: BoxDecoration(
-                        color: isDark ? AppDarkColors.surfaceAlt : const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: isDark ? AppDarkColors.border : const Color(0xFFE2E8F0),
-                        ),
-                      ),
-                      child: Center(
-                        child: Text(
-                          '+250ml',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: isDark ? AppDarkColors.textPrimary : const Color(0xFF0284C7),
-                          ),
-                        ),
-                      ),
-                    ),
+                  Text(
+                    '$percent%',
+                    style: CFType.number(22, color: CF.water),
                   ),
                 ],
               ),
+              const SizedBox(height: 12),
+              const CFLabel('WATER', size: 10),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      (totalMl / 1000.0).toStringAsFixed(1),
+                      style: CFType.number(28, color: c.text),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '/ ${(targetMl / 1000.0).toStringAsFixed(1)}L',
+                      style: CFType.body(12, color: c.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              CFBar(value: progress, color: CF.water, height: 6),
+            ],
+          ),
+          const SizedBox(height: 12),
+          CFPressable(
+            onTap: () => _openWaterTracker(context),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              decoration: BoxDecoration(
+                color: CF.water.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Center(
+                child: Text(
+                  '+250ML',
+                  style: CFType.label(
+                    color: CF.water,
+                    size: 11,
+                    weight: FontWeight.w800,
+                  ),
+                ),
+              ),
             ),
-          );
-        },
+          ),
+        ],
       ),
     );
   }
 }
 
 // ─────────────────────────────────────────────
-//  AI Coach Card (Interactive & Living Micro-Animations)
+//  AI Coach Card
 // ─────────────────────────────────────────────
 class _AICoachCard extends StatefulWidget {
-  const _AICoachCard({
-    required this.animation,
-    this.onTap,
-  });
+  const _AICoachCard({this.onTap});
 
-  final Animation<double> animation;
   final VoidCallback? onTap;
 
   @override
@@ -2488,30 +1666,21 @@ class _AICoachCard extends StatefulWidget {
 }
 
 class _AICoachCardState extends State<_AICoachCard>
-    with TickerProviderStateMixin {
-  late final AnimationController _idleController;
-  late final AnimationController _pressController;
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulseController;
 
   @override
   void initState() {
     super.initState();
-    // Continuous subtle breathing loop
-    _idleController = AnimationController(
+    _pulseController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2400),
+      duration: const Duration(milliseconds: 2200),
     )..repeat(reverse: true);
-
-    // Fast, responsive touch scale spring
-    _pressController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 100),
-    );
   }
 
   @override
   void dispose() {
-    _idleController.dispose();
-    _pressController.dispose();
+    _pulseController.dispose();
     super.dispose();
   }
 
@@ -2543,70 +1712,32 @@ class _AICoachCardState extends State<_AICoachCard>
 
   void _showInfoSheet(BuildContext context) {
     HapticFeedback.lightImpact();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (ctx) => BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+      builder: (ctx) {
+        final c = ctx.cf;
+        return Container(
+          padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
           decoration: BoxDecoration(
-            color: isDark ? AppDarkColors.surface : Colors.white.withValues(alpha: 0.96),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-            border: Border.all(
-              color: isDark ? AppDarkColors.border : Colors.white.withValues(alpha: 0.8),
-              width: 1.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF5B4BDB).withValues(alpha: 0.14),
-                blurRadius: 30,
-                offset: const Offset(0, -8),
-              ),
-            ],
+            color: c.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            border: Border(top: BorderSide(color: c.border)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Center(
-                child: Container(
-                  width: 38,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: isDark ? AppDarkColors.surfaceHighlight : const Color(0xFFE3DEFF),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
+              const CFSheetHandle(),
+              const SizedBox(height: 6),
               Row(
                 children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF7E70F6), Color(0xFF5B4BDB)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(13),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF5B4BDB).withValues(alpha: 0.35),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: const Icon(
-                      Icons.bolt_rounded,
-                      color: Colors.white,
-                      size: 22,
-                    ),
+                  const CFIconBadge(
+                    icon: Icons.bolt_rounded,
+                    color: CF.volt,
+                    size: 46,
+                    solid: true,
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -2614,24 +1745,13 @@ class _AICoachCardState extends State<_AICoachCard>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'AI Nutrition Coach',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                            color: isDark ? AppDarkColors.textPrimary : const Color(0xFF1E1B3A),
-                            letterSpacing: -0.3,
-                          ),
+                          'AI NUTRITION COACH',
+                          style: CFType.display(22, color: c.text),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           'Powered by Google Gemini Flash',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: isDark ? AppDarkColors.textSecondary : const Color(0xFF7A7699),
-                          ),
+                          style: CFType.body(12, color: c.textMuted),
                         ),
                       ],
                     ),
@@ -2641,326 +1761,131 @@ class _AICoachCardState extends State<_AICoachCard>
               const SizedBox(height: 16),
               Text(
                 'Calfit AI Coach continuously synchronizes with your logged meals, calories, macro goals, and hydration to offer personalized coaching, deficit adjustments, and instant recipe suggestions 24/7.',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 13.5,
-                  color: isDark ? AppDarkColors.textSecondary : const Color(0xFF4A4670),
-                  height: 1.45,
-                ),
+                style: CFType.body(13.5, color: c.textMuted, height: 1.5),
               ),
               const SizedBox(height: 22),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    Navigator.of(ctx).pop();
-                    _handleTap();
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF5B4BDB),
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-                  label: const Text(
-                    'Chat with AI Coach',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-      animation: Listenable.merge([widget.animation, _idleController, _pressController]),
-      builder: (context, _) {
-        final t = _clamp01(CurvedAnimation(
-          parent: widget.animation,
-          curve: const Interval(0.54, 0.74, curve: Curves.easeOutCubic),
-        ).value);
-        final idle = _idleController.value;
-        final pressScale = 1.0 - (0.04 * _pressController.value);
-
-        final isDark = Theme.of(context).brightness == Brightness.dark;
-
-        return Transform.translate(
-          offset: Offset(0, 22 * (1 - t)),
-          child: Opacity(
-            opacity: t,
-            child: Transform.scale(
-              scale: pressScale,
-              child: GestureDetector(
-                onTapDown: (_) => _pressController.forward(),
-                onTapUp: (_) {
-                  _pressController.reverse();
+              CFButton(
+                label: 'Chat with AI Coach',
+                icon: Icons.chat_bubble_outline_rounded,
+                onPressed: () {
+                  Navigator.of(ctx).pop();
                   _handleTap();
                 },
-                onTapCancel: () => _pressController.reverse(),
-                child: Container(
-                  height: double.infinity,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: isDark
-                          ? [
-                              AppDarkColors.surface,
-                              Color.lerp(
-                                AppDarkColors.surface,
-                                AppDarkColors.surfaceAlt,
-                                idle * 0.75,
-                              )!,
-                            ]
-                          : [
-                              Colors.white,
-                              Color.lerp(
-                                Colors.white,
-                                const Color(0xFFF6F3FF),
-                                idle * 0.75,
-                              )!,
-                            ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: isDark
-                          ? Color.lerp(
-                              AppDarkColors.border,
-                              const Color(0xFF6366F1),
-                              idle,
-                            )!
-                          : Color.lerp(
-                              const Color(0xFFE8E5FB),
-                              const Color(0xFFC7BFF8),
-                              idle,
-                            )!,
-                      width: 1.2,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF5B4BDB).withValues(
-                          alpha: isDark ? 0.08 : (0.05 + (0.07 * idle)),
-                        ),
-                        blurRadius: 16 + (8 * idle),
-                        offset: const Offset(0, 4),
-                      ),
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.02),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // Top Row: Animated Badge + Info Button
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              // Breathing Glow Bolt Badge
-                              Transform.scale(
-                                scale: 1.0 + (0.07 * idle),
-                                child: Container(
-                                  width: 36,
-                                  height: 36,
-                                  decoration: BoxDecoration(
-                                    gradient: const LinearGradient(
-                                      colors: [
-                                        Color(0xFF7E70F6),
-                                        Color(0xFF5B4BDB),
-                                      ],
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                    ),
-                                    borderRadius: BorderRadius.circular(10),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: const Color(0xFF5B4BDB).withValues(
-                                          alpha: 0.28 + (0.24 * idle),
-                                        ),
-                                        blurRadius: 8 + (5 * idle),
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ],
-                                  ),
-                                  child: const Center(
-                                    child: Icon(
-                                      Icons.bolt_rounded,
-                                      size: 20,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              // Info Button
-                              GestureDetector(
-                                onTap: () => _showInfoSheet(context),
-                                child: Container(
-                                  width: 28,
-                                  height: 28,
-                                  decoration: BoxDecoration(
-                                    color: isDark ? AppDarkColors.surfaceAlt : const Color(0xFFF6F4FF),
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: isDark ? AppDarkColors.border : const Color(0xFFE5E1FA),
-                                      width: 1,
-                                    ),
-                                  ),
-                                  child: Center(
-                                    child: Icon(
-                                      Icons.info_outline_rounded,
-                                      size: 14,
-                                      color: isDark ? AppDarkColors.textSecondary : const Color(0xFF7A7699),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-
-                          // Label with live pulsing status dot
-                          Row(
-                            children: [
-                              Container(
-                                width: 6,
-                                height: 6,
-                                decoration: BoxDecoration(
-                                  color: Color.lerp(
-                                    const Color(0xFF16A34A),
-                                    const Color(0xFF5B4BDB),
-                                    idle,
-                                  ),
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                'AI COACH',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: isDark ? AppDarkColors.textSecondary : const Color(0xFF7A7699),
-                                  letterSpacing: 1.2,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 5),
-
-                          // Dynamic Context-Aware Prompt
-                          Text(
-                            _getCoachPrompt(),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: isDark ? AppDarkColors.textPrimary : const Color(0xFF1E1B3A),
-                              height: 1.35,
-                              letterSpacing: -0.2,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-
-                      // Animated "ASK NOW →" button with bounce & shimmer
-                      Row(
-                        children: [
-                          Stack(
-                            alignment: Alignment.centerLeft,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 5.5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isDark ? AppDarkColors.surfaceAlt : const Color(0xFFEDE9FF),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: isDark
-                                        ? AppDarkColors.border
-                                        : Color.lerp(
-                                            const Color(0xFFDFD9FF),
-                                            const Color(0xFFC7BFF8),
-                                            idle,
-                                          )!,
-                                    width: 1,
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      'ASK NOW',
-                                      style: TextStyle(
-                                        fontFamily: 'Inter',
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w800,
-                                        color: isDark ? const Color(0xFF818CF8) : const Color(0xFF5B4BDB),
-                                        letterSpacing: 0.5,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Transform.translate(
-                                      offset: Offset(3.0 * idle, 0),
-                                      child: const Text(
-                                        '→',
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          color: Color(0xFF5B4BDB),
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Positioned.fill(
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: Opacity(
-                                    opacity: 0.25 + (0.35 * idle),
-                                    child: const _ShineSweep(),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
               ),
-            ),
+            ],
           ),
         );
       },
     );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return CFCard(
+      padding: const EdgeInsets.all(16),
+      onTap: _handleTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const CFIconBadge(
+                    icon: Icons.bolt_rounded,
+                    color: CF.volt,
+                    size: 36,
+                    solid: true,
+                  ),
+                  GestureDetector(
+                    onTap: () => _showInfoSheet(context),
+                    behavior: HitTestBehavior.opaque,
+                    child: Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: c.surfaceAlt,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: c.border),
+                      ),
+                      child: Icon(
+                        Icons.info_outline_rounded,
+                        size: 14,
+                        color: c.textMuted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  AnimatedBuilder(
+                    animation: _pulseController,
+                    builder: (_, __) => Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: Color.lerp(
+                          CF.success,
+                          CF.volt,
+                          _pulseController.value,
+                        ),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  CFLabel('AI COACH', size: 10, color: c.accentText),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _getCoachPrompt(),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: CFType.title(
+                  13.5,
+                  color: c.text,
+                  weight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
+            decoration: c.tile(radius: 11),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  'ASK NOW',
+                  style: CFType.label(
+                    color: c.accentText,
+                    size: 11,
+                    weight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 14,
+                  color: c.accentText,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 // ─────────────────────────────────────────────
@@ -2968,9 +1893,6 @@ class _AICoachCardState extends State<_AICoachCard>
 // ─────────────────────────────────────────────
 class _MealItem extends StatelessWidget {
   const _MealItem({
-    required this.animation,
-    required this.index,
-    required this.imagePlaceholderColor,
     required this.mealType,
     required this.time,
     required this.name,
@@ -2983,9 +1905,6 @@ class _MealItem extends StatelessWidget {
     this.onTap,
   });
 
-  final Animation<double> animation;
-  final int index;
-  final Color imagePlaceholderColor;
   final String mealType;
   final String time;
   final String name;
@@ -2997,291 +1916,148 @@ class _MealItem extends StatelessWidget {
   final int itemCount;
   final VoidCallback? onTap;
 
-  Color get _mealTypeColor {
+  Color _mealTypeColor(CFPalette c) {
     switch (mealType.toLowerCase()) {
       case 'breakfast':
-        return const Color(0xFF10B981);
+        return CF.carbs;
       case 'lunch':
-        return const Color(0xFF6366F1);
+        return CF.success;
       case 'snack':
-        return const Color(0xFFF59E0B);
+        return CF.burn;
       case 'dinner':
-        return const Color(0xFF8B5CF6);
+        return CF.fat;
       default:
-        return const Color(0xFF6366F1);
+        return c.accentText;
     }
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-      animation: animation,
-      builder: (context, child) {
-        final start = 0.66 + (index * 0.06);
-        final t = _clamp01(CurvedAnimation(
-          parent: animation,
-          curve: Interval(start, start + 0.22, curve: Curves.easeOutCubic),
-        ).value);
-        return Opacity(
-          opacity: t,
-          child: Transform.translate(
-            offset: Offset(0, 40 * (1 - t)),
-            child: child,
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    final tagColor = _mealTypeColor(c);
+
+    return CFCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      radius: CF.rTile,
+      onTap: onTap,
+      child: Row(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: c.tile(radius: 13),
+            child: Icon(icon, size: 22, color: c.text),
           ),
-        );
-      },
-      child: Builder(
-        builder: (context) {
-          final isDark = Theme.of(context).brightness == Brightness.dark;
-          return Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            decoration: BoxDecoration(
-              color: isDark ? AppDarkColors.surface : kCardBg,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: isDark ? AppDarkColors.border : const Color(0xFFF1F5F9),
-                width: 1.2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.025),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: tagColor.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        mealType.toUpperCase(),
+                        style: CFType.label(
+                          color: tagColor,
+                          size: 9,
+                          weight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.access_time_rounded,
+                          size: 12,
+                          color: c.textMuted,
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          time,
+                          style: CFType.body(11, color: c.textMuted),
+                        ),
+                      ],
+                    ),
+                    if (itemCount > 1)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: c.tile(radius: 6),
+                        child: Text(
+                          '$itemCount items',
+                          style: CFType.body(
+                            10,
+                            color: c.textMuted,
+                            weight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: CFType.title(14.5, color: c.text),
+                ),
+                const SizedBox(height: 4),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 5,
+                  runSpacing: 3,
+                  children: [
+                    Text(
+                      kcal,
+                      style: CFType.number(17, color: c.accentText),
+                    ),
+                    if (protein > 0 || carbs > 0 || fat > 0) ...[
+                      _macroPill('P', '${protein.round()}g', CF.protein),
+                      _macroPill('C', '${carbs.round()}g', CF.carbs),
+                      _macroPill('F', '${fat.round()}g', CF.fat),
+                    ],
+                  ],
                 ),
               ],
             ),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: onTap,
-                borderRadius: BorderRadius.circular(16),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 50,
-                        height: 50,
-                        decoration: BoxDecoration(
-                          color: imagePlaceholderColor.withValues(alpha: isDark ? 0.28 : 0.22),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Center(
-                          child: Icon(
-                            icon,
-                            size: 24,
-                            color: isDark ? AppDarkColors.textPrimary : kHeadline,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 13),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Wrap(
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 6,
-                              runSpacing: 4,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: _mealTypeColor.withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(100),
-                                  ),
-                                  child: Text(
-                                    mealType,
-                                    style: TextStyle(
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: _mealTypeColor,
-                                      letterSpacing: 0.3,
-                                    ),
-                                  ),
-                                ),
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.access_time_rounded,
-                                      size: 12,
-                                      color: isDark ? AppDarkColors.textSecondary : kBody,
-                                    ),
-                                    const SizedBox(width: 3),
-                                    Text(
-                                      time,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: isDark ? AppDarkColors.textSecondary : kBody,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                if (itemCount > 1)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                                    decoration: BoxDecoration(
-                                      color: isDark ? AppDarkColors.surfaceAlt : const Color(0xFFF1F5F9),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      '$itemCount items',
-                                      style: TextStyle(
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: isDark ? AppDarkColors.textSecondary : kBody,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: 5),
-                            Text(
-                              name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w700,
-                                color: isDark ? AppDarkColors.textPrimary : kHeadline,
-                                letterSpacing: -0.2,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Wrap(
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 4,
-                              runSpacing: 2,
-                              children: [
-                                Text(
-                                  kcal,
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    color: isDark ? const Color(0xFF818CF8) : const Color(0xFF6366F1),
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                if (protein > 0 || carbs > 0 || fat > 0) ...[
-                                  const SizedBox(width: 4),
-                                  _macroPill('P', '${protein.round()}g', const Color(0xFF6366F1), isDark),
-                                  _macroPill('C', '${carbs.round()}g', const Color(0xFFF59E0B), isDark),
-                                  _macroPill('F', '${fat.round()}g', const Color(0xFF06B6D4), isDark),
-                                ],
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: isDark ? AppDarkColors.surfaceAlt : const Color(0xFFF8F9FE),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: isDark ? AppDarkColors.border : const Color(0xFFE2E8F0),
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          size: 13,
-                          color: kPurple,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
+          ),
+          const SizedBox(width: 6),
+          Icon(Icons.chevron_right_rounded, color: c.textFaint, size: 20),
+        ],
       ),
     );
+  }
 
-  Widget _macroPill(String label, String value, Color color, bool dark) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: dark ? 0.20 : 0.10),
-        borderRadius: BorderRadius.circular(5),
-      ),
-      child: Text(
-        '$label $value',
-        style: TextStyle(
-          fontSize: 9.5,
-          fontWeight: FontWeight.w700,
-          color: color,
+  Widget _macroPill(String label, String value, Color color) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(5),
         ),
-      ),
-    );
-  }
+        child: Text(
+          '$label $value',
+          style: CFType.title(9.5, color: color, weight: FontWeight.w700),
+        ),
+      );
 }
-
-class _ShineSweep extends StatefulWidget {
-  const _ShineSweep();
-
-  @override
-  State<_ShineSweep> createState() => _ShineSweepState();
-}
-
-class _ShineSweepState extends State<_ShineSweep>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 4),
-    )..repeat();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => ClipRect(
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, child) {
-          final x = -0.8 + (_controller.value * 1.8);
-          return Transform.translate(
-            offset: Offset(x * 90, 0),
-            child: Transform.rotate(
-              angle: -0.25,
-              child: Container(
-                width: 70,
-                height: 18,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                    colors: [
-                      Colors.transparent,
-                      Colors.white.withValues(alpha: 0.65),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-}
-
 
 // ─────────────────────────────────────────────
-//  Bottom Navigation Bar
-// ─────────────────────────────────────────────
-//  Modern Fitness Floating Glassmorphic Nav Bar
+//  Bottom Navigation Bar (Floating Dark Pill + Raised Volt Scan Button)
 // ─────────────────────────────────────────────
 class _BottomNav extends StatelessWidget {
   const _BottomNav({
@@ -3296,11 +2072,7 @@ class _BottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final activeColor =
-        isDark ? const Color(0xFFC084FC) : const Color(0xFF6366F1);
-    final inactiveColor =
-        isDark ? AppDarkColors.textTertiary : const Color(0xFF8E8EA0);
+    final c = context.cf;
 
     return SafeArea(
       top: false,
@@ -3309,7 +2081,7 @@ class _BottomNav extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Dropdown Toggle (Smoothly collapse / hide navbar)
+            // Collapse / Hide Toggle Pill
             GestureDetector(
               onTap: () {
                 HapticFeedback.lightImpact();
@@ -3317,52 +2089,31 @@ class _BottomNav extends StatelessWidget {
               },
               behavior: HitTestBehavior.opaque,
               child: Container(
-                margin: const EdgeInsets.only(bottom: 6),
+                margin: const EdgeInsets.only(bottom: 4),
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 3.5,
+                  horizontal: 12,
+                  vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF1E1714).withValues(alpha: 0.95)
-                      : Colors.white.withValues(alpha: 0.95),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: isDark
-                        ? const Color(0xFF3D2F27)
-                        : const Color(0xFFECE8F8),
-                    width: 1.1,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: isDark
-                          ? Colors.black.withValues(alpha: 0.35)
-                          : const Color(0xFF6366F1).withValues(alpha: 0.12),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+                  color: c.nav,
+                  borderRadius: BorderRadius.circular(CF.rPill),
+                  border: Border.all(color: CF.dark.border),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.keyboard_arrow_down_rounded,
-                      size: 16,
-                      color: isDark
-                          ? const Color(0xFFC084FC)
-                          : const Color(0xFF6366F1),
+                      size: 15,
+                      color: CF.volt,
                     ),
-                    const SizedBox(width: 3),
+                    const SizedBox(width: 2),
                     Text(
-                      'Hide',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.2,
-                        color: isDark
-                            ? const Color(0xFFC084FC)
-                            : const Color(0xFF6366F1),
+                      'HIDE',
+                      style: CFType.label(
+                        color: CF.dark.textMuted,
+                        size: 9.5,
+                        weight: FontWeight.w800,
                       ),
                     ),
                   ],
@@ -3370,94 +2121,78 @@ class _BottomNav extends StatelessWidget {
               ),
             ),
 
-            // Floating Glass Container
-            Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(30),
-                boxShadow: [
-                  BoxShadow(
-                    color: isDark
-                        ? Colors.black.withValues(alpha: 0.55)
-                        : const Color(0xFF6366F1).withValues(alpha: 0.14),
-                    blurRadius: 28,
-                    offset: const Offset(0, 10),
-                  ),
-                  BoxShadow(
-                    color: isDark
-                        ? const Color(0xFF8F5BFF).withValues(alpha: 0.06)
-                        : Colors.black.withValues(alpha: 0.03),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(30),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                  child: Container(
-                    height: 68,
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
+            // Floating Dark Pill + Raised Circular Volt Scan Button
+            SizedBox(
+              height: 76,
+              child: Stack(
+                alignment: Alignment.bottomCenter,
+                clipBehavior: Clip.none,
+                children: [
+                  // Dark Pill Bar
+                  Container(
+                    height: 64,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
                     decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xFF1E1714).withValues(alpha: 0.88)
-                          : Colors.white.withValues(alpha: 0.92),
-                      borderRadius: BorderRadius.circular(30),
-                      border: Border.all(
-                        color: isDark
-                            ? const Color(0xFF3D2F27).withValues(alpha: 0.85)
-                            : const Color(0xFFECE8F8),
-                        width: 1.2,
-                      ),
+                      color: c.nav,
+                      borderRadius: BorderRadius.circular(CF.rPill),
+                      border: Border.all(color: CF.dark.border),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.35),
+                          blurRadius: 20,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
                     ),
                     child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
-                        _buildNavItem(
-                          index: 0,
-                          activeIcon: Icons.home_rounded,
-                          inactiveIcon: Icons.home_outlined,
-                          label: 'Home',
-                          activeColor: activeColor,
-                          inactiveColor: inactiveColor,
-                          isDark: isDark,
+                        Expanded(
+                          child: _buildNavItem(
+                            index: 0,
+                            activeIcon: Icons.home_rounded,
+                            inactiveIcon: Icons.home_outlined,
+                            label: 'Home',
+                          ),
                         ),
-                        _buildNavItem(
-                          index: 1,
-                          activeIcon: Icons.insights_rounded,
-                          inactiveIcon: Icons.insights_outlined,
-                          label: 'Stats',
-                          activeColor: activeColor,
-                          inactiveColor: inactiveColor,
-                          isDark: isDark,
+                        Expanded(
+                          child: _buildNavItem(
+                            index: 1,
+                            activeIcon: Icons.insights_rounded,
+                            inactiveIcon: Icons.insights_outlined,
+                            label: 'Stats',
+                          ),
                         ),
-                        _buildCenterHeroScanButton(
-                          active: currentIndex == 2,
-                          onTap: () => onTap(2),
-                          isDark: isDark,
+                        const SizedBox(width: 68),
+                        Expanded(
+                          child: _buildNavItem(
+                            index: 3,
+                            activeIcon: Icons.auto_awesome_rounded,
+                            inactiveIcon: Icons.auto_awesome_outlined,
+                            label: 'Coach',
+                          ),
                         ),
-                        _buildNavItem(
-                          index: 3,
-                          activeIcon: Icons.auto_awesome_rounded,
-                          inactiveIcon: Icons.auto_awesome_outlined,
-                          label: 'Coach',
-                          activeColor: activeColor,
-                          inactiveColor: inactiveColor,
-                          isDark: isDark,
-                        ),
-                        _buildNavItem(
-                          index: 4,
-                          activeIcon: Icons.person_rounded,
-                          inactiveIcon: Icons.person_outline_rounded,
-                          label: 'Profile',
-                          activeColor: activeColor,
-                          inactiveColor: inactiveColor,
-                          isDark: isDark,
+                        Expanded(
+                          child: _buildNavItem(
+                            index: 4,
+                            activeIcon: Icons.person_rounded,
+                            inactiveIcon: Icons.person_outline_rounded,
+                            label: 'Profile',
+                          ),
                         ),
                       ],
                     ),
                   ),
-                ),
+
+                  // Raised Circular Volt Center Scan Button
+                  Positioned(
+                    top: 0,
+                    child: _buildCenterHeroScanButton(
+                      active: currentIndex == 2,
+                      bgRingColor: c.bg,
+                      onTap: () => onTap(2),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -3468,75 +2203,39 @@ class _BottomNav extends StatelessWidget {
 
   Widget _buildCenterHeroScanButton({
     required bool active,
+    required Color bgRingColor,
     required VoidCallback onTap,
-    required bool isDark,
   }) =>
-      GestureDetector(
+      CFPressable(
         onTap: () {
           HapticFeedback.mediumImpact();
           onTap();
         },
-        behavior: HitTestBehavior.opaque,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                width: active ? 46 : 42,
-                height: active ? 46 : 42,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [
-                      Color(0xFF8F5BFF),
-                      Color(0xFF6366F1),
-                      Color(0xFF4F46E5),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF8F5BFF)
-                          .withValues(alpha: active ? 0.65 : 0.35),
-                      blurRadius: active ? 16 : 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                  border: Border.all(
-                    color: active
-                        ? Colors.white
-                        : Colors.white.withValues(alpha: 0.35),
-                    width: active ? 2.0 : 1.2,
-                  ),
-                ),
-                child: const Icon(
-                  Icons.qr_code_scanner_rounded,
-                  color: Colors.white,
-                  size: 22,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'Scan',
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                  letterSpacing: 0.2,
-                  color: active
-                      ? (isDark
-                          ? const Color(0xFFC084FC)
-                          : const Color(0xFF6366F1))
-                      : (isDark
-                          ? AppDarkColors.textTertiary
-                          : const Color(0xFF8E8EA0)),
-                ),
+        haptic: false,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          width: 58,
+          height: 58,
+          decoration: BoxDecoration(
+            color: active ? CF.voltSoft : CF.volt,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: bgRingColor,
+              width: 3.5,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.32),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
               ),
             ],
+          ),
+          child: const Icon(
+            Icons.qr_code_scanner_rounded,
+            color: CF.onVolt,
+            size: 25,
           ),
         ),
       );
@@ -3546,64 +2245,47 @@ class _BottomNav extends StatelessWidget {
     required IconData activeIcon,
     required IconData inactiveIcon,
     required String label,
-    required Color activeColor,
-    required Color inactiveColor,
-    required bool isDark,
   }) {
     final active = currentIndex == index;
+    const activeColor = CF.volt;
+    final inactiveColor = CF.dark.textFaint;
+
     return GestureDetector(
       onTap: () {
         HapticFeedback.selectionClick();
         onTap(index);
       },
       behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: active
-              ? (isDark
-                  ? const Color(0xFF8F5BFF).withValues(alpha: 0.16)
-                  : const Color(0xFF8F5BFF).withValues(alpha: 0.10))
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AnimatedScale(
-              scale: active ? 1.08 : 1.0,
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOut,
-              child: Icon(
-                active ? activeIcon : inactiveIcon,
-                size: 22,
-                color: active ? activeColor : inactiveColor,
-              ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            active ? activeIcon : inactiveIcon,
+            size: 22,
+            color: active ? activeColor : inactiveColor,
+          ),
+          const SizedBox(height: 3),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: CFType.title(
+              10,
+              color: active ? activeColor : inactiveColor,
+              weight: active ? FontWeight.w700 : FontWeight.w500,
             ),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                color: active ? activeColor : inactiveColor,
-              ),
+          ),
+          const SizedBox(height: 3),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            width: active ? 4 : 0,
+            height: active ? 4 : 0,
+            decoration: const BoxDecoration(
+              color: activeColor,
+              shape: BoxShape.circle,
             ),
-            const SizedBox(height: 2),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: active ? 12 : 0,
-              height: 2.5,
-              decoration: BoxDecoration(
-                color: activeColor,
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

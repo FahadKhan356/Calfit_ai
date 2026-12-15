@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+
 import '../../../../core/services/home_data_refresh_notifier.dart';
-import '../../../../shared/theme/app_theme.dart';
+import '../../../../core/theme/cf_tokens.dart';
+import '../../../../shared/widgets/cf_widgets.dart';
 import '../services/calories_calculator.dart';
 
 class BurnedCaloriesCard extends StatefulWidget {
-  const BurnedCaloriesCard({super.key});
   const BurnedCaloriesCard({
     super.key,
     this.burnedCalories,
@@ -29,6 +30,9 @@ class _BurnedCaloriesCardState extends State<BurnedCaloriesCard> {
     super.initState();
     _totalBurned = (widget.burnedCalories ?? 0).toDouble();
     _sessions = widget.sessions ?? [];
+    if (widget.burnedCalories != null || widget.sessions != null) {
+      _loading = false;
+    }
     HomeDataRefreshNotifier.instance.addListener(_load);
     _load();
   }
@@ -52,8 +56,6 @@ class _BurnedCaloriesCardState extends State<BurnedCaloriesCard> {
   }
 
   Future<void> _load() async {
-    final total = await CaloriesCalculator.fetchTodayBurned();
-    final sessions = await CaloriesCalculator.fetchTodaySessions();
     final results = await Future.wait<Object>([
       CaloriesCalculator.fetchTodayBurned(),
       CaloriesCalculator.fetchTodaySessions(),
@@ -69,128 +71,122 @@ class _BurnedCaloriesCardState extends State<BurnedCaloriesCard> {
     }
   }
 
-  // Emoji per exercise
-  String _emoji(String name) {
-    const map = {
-      'Squat': '🏋️',
-      'Push-up': '💪',
-      'Lunge': '🦵',
-      'Plank': '⚡',
-      'Bicep Curl': '🏋️',
-      'Shoulder Press': '🙆',
-      'Deadlift': '🔥',
-      'Pull-up': '🦾',
-      'Lateral Raise': '🏅',
-      'Sit-up': '🎯',
-    };
-    return map[name] ?? '💪';
+  IconData _exerciseIcon(String name) {
+    switch (name) {
+      case 'Plank':
+        return Icons.bolt_rounded;
+      case 'Deadlift':
+        return Icons.local_fire_department_rounded;
+      case 'Push-up':
+      case 'Pull-up':
+      case 'Sit-up':
+        return Icons.accessibility_new_rounded;
+      default:
+        return Icons.fitness_center_rounded;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.cf;
+
     if (_loading) {
-      return const SizedBox(
-        height: 80,
+      return const CFCard(
+        padding: EdgeInsets.symmetric(vertical: 26),
         child: Center(
-          child: CircularProgressIndicator(
-            color: Color(0xFF5B4EE8),
-            strokeWidth: 2,
+          child: SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(
+              color: CF.burn,
+              strokeWidth: 2.4,
+            ),
           ),
         ),
       );
     }
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? AppDarkColors.surface : Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: isDark ? AppDarkColors.border : const Color(0xFFE2E8F0),
-          width: 1.2,
-        ),
-      ),
+    return CFCard(
+      padding: EdgeInsets.zero,
       child: Column(
         children: [
           // Header row (always visible)
           GestureDetector(
-            onTap: () => setState(() => _expanded = !_expanded),
+            behavior: HitTestBehavior.opaque,
+            onTap: _sessions.isEmpty
+                ? null
+                : () => setState(() => _expanded = !_expanded),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Row(
                 children: [
-                  // Flame icon
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF261D3B) : const Color(0xFFEEF2FF),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(
-                      Icons.local_fire_department_rounded,
-                      color: Color(0xFF6366F1),
-                      size: 22,
-                    ),
+                  const CFIconBadge(
+                    icon: Icons.local_fire_department_rounded,
+                    color: CF.burn,
+                    size: 44,
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'BURNED TODAY',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: isDark
-                                ? AppDarkColors.textTertiary
-                                : const Color(0xFF8A8A9A),
-                            letterSpacing: 1.2,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        RichText(
-                          text: TextSpan(
-                            children: [
-                              TextSpan(
-                                text: '${_totalBurned.round()}',
-                                style: TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w900,
-                                  color: isDark
-                                      ? AppDarkColors.textPrimary
-                                      : const Color(0xFF14142B),
-                                  letterSpacing: -0.5,
-                                ),
+                        const CFLabel('BURNED TODAY', size: 10),
+                        const SizedBox(height: 3),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Text(
+                              '${_totalBurned.round()}',
+                              style: CFType.number(30, color: c.text),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'kcal',
+                              style: CFType.title(
+                                13,
+                                color: c.textMuted,
+                                weight: FontWeight.w600,
                               ),
-                              TextSpan(
-                                text: ' kcal',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: isDark
-                                      ? AppDarkColors.textSecondary
-                                      : const Color(0xFF8A8A9A),
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
                   ),
-                  // Expand/collapse
-                  if (_sessions.isNotEmpty)
-                    Icon(
-                      _expanded
-                          ? Icons.keyboard_arrow_up_rounded
-                          : Icons.keyboard_arrow_down_rounded,
-                      color: isDark
-                          ? AppDarkColors.textSecondary
-                          : const Color(0xFF8A8A9A),
+                  if (_sessions.isNotEmpty) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: CF.burn.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(CF.rPill),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${_sessions.length} ${_sessions.length == 1 ? 'SESSION' : 'SESSIONS'}',
+                            style: CFType.label(
+                              color: CF.burn,
+                              size: 9.5,
+                              weight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(width: 3),
+                          Icon(
+                            _expanded
+                                ? Icons.keyboard_arrow_up_rounded
+                                : Icons.keyboard_arrow_down_rounded,
+                            size: 16,
+                            color: CF.burn,
+                          ),
+                        ],
+                      ),
                     ),
+                  ],
                 ],
               ),
             ),
@@ -198,40 +194,46 @@ class _BurnedCaloriesCardState extends State<BurnedCaloriesCard> {
 
           // Expanded: per-exercise breakdown
           if (_expanded && _sessions.isNotEmpty) ...[
-            Divider(
-              height: 1,
-              color: isDark ? AppDarkColors.border : const Color(0xFFE8E6F5),
-            ),
+            Divider(height: 1, color: c.borderSubtle),
             ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
               itemCount: _sessions.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              separatorBuilder: (_, __) => const SizedBox(height: 10),
               itemBuilder: (_, i) {
                 final s = _sessions[i];
-                final name = s['exercise_name'] as String;
-                final kcal = (s['calories_burned'] as num).round();
+                final name = (s['exercise_name'] as String?) ?? 'Workout';
+                final kcal = ((s['calories_burned'] as num?) ?? 0).round();
                 final sets = (s['sets_completed'] as num?)?.toInt() ?? 0;
                 final reps = (s['reps_completed'] as num?)?.toInt() ?? 0;
                 final dur = (s['duration_seconds'] as num?)?.toInt() ?? 0;
 
                 return Row(
                   children: [
-                    Text(_emoji(name), style: const TextStyle(fontSize: 20)),
-                    const SizedBox(width: 10),
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: c.tile(radius: 11),
+                      child: Icon(
+                        _exerciseIcon(name),
+                        size: 18,
+                        color: CF.burn,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             name,
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                              color: isDark
-                                  ? AppDarkColors.textPrimary
-                                  : const Color(0xFF14142B),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: CFType.title(
+                              14,
+                              color: c.text,
+                              weight: FontWeight.w600,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -239,35 +241,27 @@ class _BurnedCaloriesCardState extends State<BurnedCaloriesCard> {
                             name == 'Plank'
                                 ? '${dur}s hold'
                                 : '$sets sets × $reps reps',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: isDark
-                                  ? AppDarkColors.textSecondary
-                                  : const Color(0xFF8A8A9A),
-                            ),
+                            style: CFType.body(12, color: c.textMuted),
                           ),
                         ],
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
-                        vertical: 4,
+                        vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: isDark
-                            ? const Color(0xFF261D3B)
-                            : const Color(0xFFEEF2FF),
-                        borderRadius: BorderRadius.circular(8),
+                        color: CF.burn.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
                         '$kcal kcal',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: isDark
-                              ? const Color(0xFF818CF8)
-                              : const Color(0xFF6366F1),
+                        style: CFType.title(
+                          12,
+                          color: CF.burn,
+                          weight: FontWeight.w800,
                         ),
                       ),
                     ),
@@ -280,29 +274,29 @@ class _BurnedCaloriesCardState extends State<BurnedCaloriesCard> {
           // Empty state
           if (_sessions.isEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.fitness_center_rounded,
-                    size: 16,
-                    color: isDark
-                        ? AppDarkColors.textTertiary
-                        : const Color(0xFF8A8A9A).withValues(alpha: 0.8),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'No workouts today — start one in AI Posture Coach',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: isDark
-                            ? AppDarkColors.textSecondary
-                            : const Color(0xFF8A8A9A),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: c.tile(radius: 12),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.fitness_center_rounded,
+                      size: 15,
+                      color: c.textMuted,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'No workouts today — start one in AI Posture Coach',
+                        style: CFType.body(12, color: c.textMuted),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
         ],

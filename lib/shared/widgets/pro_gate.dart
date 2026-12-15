@@ -6,8 +6,8 @@ import 'package:go_router/go_router.dart';
 import '../../core/config/routes.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/services/entitlement_service.dart';
-
-const Color _kProPurple = Color(0xFF5B4EE8);
+import '../../core/theme/cf_tokens.dart';
+import 'cf_widgets.dart';
 
 /// Opens the paywall.
 void openPaywall(BuildContext context) => context.push(AppRoutes.subscription);
@@ -46,10 +46,7 @@ class ProGate extends StatelessWidget {
   }
 
   Widget _locked(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textPrimary = isDark ? Colors.white : const Color(0xFF1E1D2A);
-    final textSecondary =
-        isDark ? const Color(0xFFB4B2C4) : const Color(0xFF6F6C7B);
+    final c = context.cf;
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(borderRadius),
@@ -60,82 +57,97 @@ class ProGate extends StatelessWidget {
             child: IgnorePointer(
               child: ImageFiltered(
                 imageFilter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
-                child: Opacity(opacity: 0.6, child: child),
+                child: Opacity(opacity: 0.45, child: child),
               ),
             ),
           ),
           Positioned.fill(
             child: Material(
-              color: (isDark ? Colors.black : Colors.white)
-                  .withValues(alpha: 0.45),
+              color: c.bg.withValues(alpha: c.isDark ? 0.62 : 0.72),
               child: InkWell(
                 onTap: () => openPaywall(context),
                 child: Center(
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 46,
-                          height: 46,
-                          decoration: const BoxDecoration(
-                            color: _kProPurple,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.lock_rounded,
-                            color: Colors.white,
-                            size: 22,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          title,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          subtitle,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            height: 1.3,
-                            fontWeight: FontWeight.w500,
-                            color: textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 18, vertical: 9),
-                          decoration: BoxDecoration(
-                            color: _kProPurple,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: const Row(
+                    padding: const EdgeInsets.all(14),
+                    child: Container(
+                      constraints: const BoxConstraints(maxWidth: 300),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 16,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.surface,
+                        borderRadius: BorderRadius.circular(CF.rCard),
+                        border: Border.all(color: c.border),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.workspace_premium_rounded,
-                                  size: 16, color: Colors.white),
-                              SizedBox(width: 6),
-                              Text(
-                                'Upgrade to Pro',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
+                              Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  color: c.surfaceAlt,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: c.border),
+                                ),
+                                child: Icon(
+                                  Icons.lock_rounded,
+                                  color: c.accentText,
+                                  size: 17,
                                 ),
                               ),
+                              const SizedBox(width: 8),
+                              const CFTag('PRO'),
                             ],
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 10),
+                          Text(
+                            title.toUpperCase(),
+                            textAlign: TextAlign.center,
+                            style: CFType.display(20, color: c.text),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            subtitle,
+                            textAlign: TextAlign.center,
+                            style: CFType.body(12.5, color: c.textMuted),
+                          ),
+                          const SizedBox(height: 14),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: CF.volt,
+                              borderRadius: BorderRadius.circular(CF.rPill),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.bolt_rounded,
+                                  size: 16,
+                                  color: CF.onVolt,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  'UPGRADE TO PRO',
+                                  style: CFType.label(
+                                    color: CF.onVolt,
+                                    size: 12,
+                                    weight: FontWeight.w800,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

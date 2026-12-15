@@ -1,15 +1,13 @@
-import 'package:fitfuel_ai/core/constants/app_colors.dart';
 import 'package:fitfuel_ai/core/di/service_locator.dart';
 import 'package:fitfuel_ai/core/domain/usecases/all_usecases.dart';
+import 'package:fitfuel_ai/core/services/home_data_refresh_notifier.dart';
+import 'package:fitfuel_ai/core/theme/cf_tokens.dart';
 import 'package:fitfuel_ai/core/utils/app_error_formatter.dart';
 import 'package:fitfuel_ai/core/utils/bmi_calculator.dart';
-import 'package:fitfuel_ai/core/services/home_data_refresh_notifier.dart';
-import 'package:fitfuel_ai/shared/theme/app_theme.dart';
+import 'package:fitfuel_ai/shared/widgets/cf_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
-const Color _kPurple = Color(AppColors.authPurple);
 
 enum _UnitSystem { metric, imperial }
 
@@ -20,10 +18,7 @@ class BmiScreen extends StatefulWidget {
   State<BmiScreen> createState() => _BmiScreenState();
 }
 
-class _BmiScreenState extends State<BmiScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _animController;
-
+class _BmiScreenState extends State<BmiScreen> {
   _UnitSystem _unitSystem = _UnitSystem.metric;
   bool _isMale = true;
   int _age = 25;
@@ -34,33 +29,10 @@ class _BmiScreenState extends State<BmiScreen>
 
   bool _isSaving = false;
 
-  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
-  Color get _bg => _isDark ? AppDarkColors.background : const Color(0xFFF8F9FE);
-  Color get _surface => _isDark ? AppDarkColors.surface : Colors.white;
-  Color get _surfaceAlt =>
-      _isDark ? AppDarkColors.surfaceAlt : const Color(0xFFF1F5F9);
-  Color get _borderColor =>
-      _isDark ? AppDarkColors.border : const Color(0xFFE2E8F0);
-  Color get _textPrimary =>
-      _isDark ? AppDarkColors.textPrimary : const Color(0xFF0F172A);
-  Color get _textSecondary =>
-      _isDark ? AppDarkColors.textSecondary : const Color(0xFF64748B);
-
   @override
   void initState() {
     super.initState();
-    _animController = AnimationController(
-      duration: const Duration(milliseconds: 1000),
-      vsync: this,
-    )..forward();
-
     _loadProfileValues();
-  }
-
-  @override
-  void dispose() {
-    _animController.dispose();
-    super.dispose();
   }
 
   Future<void> _loadProfileValues() async {
@@ -134,11 +106,10 @@ class _BmiScreenState extends State<BmiScreen>
           'age': _age,
           'gender': _isMale ? 'male' : 'female',
         });
-      } catch (e) {
+      } on Object catch (e) {
         debugPrint('UpdateUserProfileUseCase non-fatal error: $e');
       }
 
-      // Notify app of weight/dashboard change
       HomeDataRefreshNotifier.instance.refresh();
 
       if (!mounted) {
@@ -149,7 +120,7 @@ class _BmiScreenState extends State<BmiScreen>
           content: Text(
             'Weight $_displayWeightText successfully logged to your profile!',
           ),
-          backgroundColor: const Color(0xFF10B981),
+          backgroundColor: CF.success,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -176,52 +147,70 @@ class _BmiScreenState extends State<BmiScreen>
         BmiCategory.severeUnderweight ||
         BmiCategory.moderateUnderweight ||
         BmiCategory.mildUnderweight =>
-          const Color(0xFF3B82F6),
-        BmiCategory.normal => const Color(0xFF10B981),
-        BmiCategory.overweight => const Color(0xFFF59E0B),
+          CF.fat,
+        BmiCategory.normal => CF.success,
+        BmiCategory.overweight => CF.warning,
         BmiCategory.obeseClassI ||
         BmiCategory.obeseClassII ||
         BmiCategory.obeseClassIII =>
-          const Color(0xFFEF4444),
+          CF.error,
       };
 
   @override
   Widget build(BuildContext context) {
+    final c = context.cf;
     final result = BmiCalculator.calculate(
       weightKg: _weightKg,
       heightCm: _heightCm,
       age: _age,
       isMale: _isMale,
     );
-
     final catColor = _categoryColor(result.category);
 
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: c.bg,
       body: SafeArea(
         child: Column(
           children: [
-            _buildAppBar(),
+            CFScreenHeader(
+              title: 'BMI',
+              subtitle: 'BODY MASS INDEX',
+              actions: [
+                _buildUnitSegmentedToggle(c),
+              ],
+            ),
             Expanded(
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(18, 4, 18, 28),
+                padding: const EdgeInsets.fromLTRB(
+                  CF.pagePad,
+                  4,
+                  CF.pagePad,
+                  32,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _buildHeroBmiCard(result, catColor),
+                    _buildHeroBmiCard(c, result, catColor),
                     const SizedBox(height: 14),
-                    _buildGaugeSpectrumCard(result, catColor),
+                    _buildGaugeSpectrumCard(c, result, catColor),
                     const SizedBox(height: 14),
-                    _buildBodyCompositionRow(result),
-                    const SizedBox(height: 16),
-                    _buildInputControls(),
-                    const SizedBox(height: 16),
-                    _buildCategoriesBreakdown(result.category),
-                    const SizedBox(height: 16),
-                    _buildActionAdviceCard(result, catColor),
+                    _buildBodyCompositionRow(c, result),
+                    const SizedBox(height: 20),
+                    const CFSectionHeader('BODY METRICS'),
+                    _buildInputControls(c),
+                    const SizedBox(height: 20),
+                    const CFSectionHeader('WHO CATEGORIES'),
+                    _buildCategoriesBreakdown(c, result.category),
+                    const SizedBox(height: 14),
+                    _buildActionAdviceCard(c, result),
                     const SizedBox(height: 22),
-                    _buildSaveButton(),
+                    CFButton(
+                      label: 'SAVE & LOG WEIGHT',
+                      icon: Icons.bookmark_add_rounded,
+                      loading: _isSaving,
+                      onPressed: _isSaving ? null : _saveWeightToProfile,
+                    ),
                   ],
                 ),
               ),
@@ -232,62 +221,21 @@ class _BmiScreenState extends State<BmiScreen>
     );
   }
 
-  Widget _buildAppBar() => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Row(
-          children: [
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () => Navigator.of(context).maybePop(),
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: _surface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: _borderColor),
-                  ),
-                  child: Icon(
-                    Icons.arrow_back_ios_new_rounded,
-                    size: 17,
-                    color: _textPrimary,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                'BMI Calculator',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: _textPrimary,
-                ),
-              ),
-            ),
-            _buildUnitSegmentedToggle(),
-          ],
-        ),
-      );
-
-  Widget _buildUnitSegmentedToggle() => Container(
+  Widget _buildUnitSegmentedToggle(CFPalette c) => Container(
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
-          color: _surfaceAlt,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: _borderColor),
+          color: c.surfaceAlt,
+          borderRadius: BorderRadius.circular(CF.rPill),
+          border: Border.all(color: c.border),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _unitPill('Metric', _unitSystem == _UnitSystem.metric, () {
+            _unitPill(c, 'METRIC', _unitSystem == _UnitSystem.metric, () {
               HapticFeedback.selectionClick();
               setState(() => _unitSystem = _UnitSystem.metric);
             }),
-            _unitPill('Imperial', _unitSystem == _UnitSystem.imperial, () {
+            _unitPill(c, 'IMP', _unitSystem == _UnitSystem.imperial, () {
               HapticFeedback.selectionClick();
               setState(() => _unitSystem = _UnitSystem.imperial);
             }),
@@ -295,53 +243,55 @@ class _BmiScreenState extends State<BmiScreen>
         ),
       );
 
-  Widget _unitPill(String text, bool active, VoidCallback onTap) =>
+  Widget _unitPill(
+    CFPalette c,
+    String text,
+    bool active,
+    VoidCallback onTap,
+  ) =>
       GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
           decoration: BoxDecoration(
-            color: active ? _kPurple : Colors.transparent,
-            borderRadius: BorderRadius.circular(999),
+            color: active ? CF.volt : Colors.transparent,
+            borderRadius: BorderRadius.circular(CF.rPill),
           ),
           child: Text(
             text,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: active ? Colors.white : _textSecondary,
+            style: CFType.label(
+              color: active ? CF.onVolt : c.textMuted,
+              size: 10,
+              weight: FontWeight.w800,
             ),
           ),
         ),
       );
 
-  Widget _buildHeroBmiCard(BmiResult result, Color catColor) {
+  Widget _buildHeroBmiCard(CFPalette c, BmiResult result, Color catColor) {
     final healthyRange = _unitSystem == _UnitSystem.metric
         ? '${result.healthyWeightMinKg.toStringAsFixed(0)} – ${result.healthyWeightMaxKg.toStringAsFixed(0)} kg'
         : '${BmiCalculator.kgToLbs(result.healthyWeightMinKg).toStringAsFixed(0)} – ${BmiCalculator.kgToLbs(result.healthyWeightMaxKg).toStringAsFixed(0)} lbs';
 
+    final deltaVal = _unitSystem == _UnitSystem.metric
+        ? result.deltaToHealthyKg.abs().toStringAsFixed(1)
+        : BmiCalculator.kgToLbs(result.deltaToHealthyKg.abs())
+            .toStringAsFixed(1);
+    final unit = _unitSystem == _UnitSystem.metric ? 'kg' : 'lbs';
+
     final deltaText = result.deltaToHealthyKg == 0
         ? 'Healthy weight maintained'
         : result.deltaToHealthyKg < 0
-            ? 'Gain ${_unitSystem == _UnitSystem.metric ? result.deltaToHealthyKg.abs().toStringAsFixed(1) : BmiCalculator.kgToLbs(result.deltaToHealthyKg.abs()).toStringAsFixed(1)} ${_unitSystem == _UnitSystem.metric ? "kg" : "lbs"} to reach healthy band'
-            : 'Lose ${_unitSystem == _UnitSystem.metric ? result.deltaToHealthyKg.toStringAsFixed(1) : BmiCalculator.kgToLbs(result.deltaToHealthyKg).toStringAsFixed(1)} ${_unitSystem == _UnitSystem.metric ? "kg" : "lbs"} to reach healthy band';
+            ? 'Gain $deltaVal $unit to reach healthy band'
+            : 'Lose $deltaVal $unit to reach healthy band';
 
-    return Container(
+    return CFCard(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: _surface,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: catColor.withValues(alpha: 0.3), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: catColor.withValues(alpha: _isDark ? 0.15 : 0.08),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
+      borderColor: catColor.withValues(alpha: 0.45),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -350,71 +300,40 @@ class _BmiScreenState extends State<BmiScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'YOUR BODY MASS INDEX',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                        color: _textSecondary,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
+                    const CFLabel('YOUR BODY MASS INDEX'),
+                    const SizedBox(height: 8),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.baseline,
                       textBaseline: TextBaseline.alphabetic,
                       children: [
                         Text(
                           result.bmi.toStringAsFixed(1),
-                          style: TextStyle(
-                            fontSize: 44,
-                            fontWeight: FontWeight.w900,
-                            color: catColor,
-                            height: 1,
-                          ),
+                          style: CFType.number(64, color: catColor),
                         ),
                         const SizedBox(width: 8),
                         Text(
                           'BMI',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: _textSecondary,
-                          ),
+                          style: CFType.title(15, color: c.textMuted),
                         ),
                       ],
                     ),
                   ],
                 ),
               ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: catColor.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(999),
-                  border:
-                      Border.all(color: catColor.withValues(alpha: 0.3)),
-                ),
-                child: Text(
-                  result.category.diagnostic.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: catColor,
-                    letterSpacing: 0.4,
-                  ),
-                ),
+              CFTag(
+                result.category.diagnostic,
+                color: catColor.withValues(alpha: 0.16),
+                textColor: catColor,
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              color: _surfaceAlt,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: _borderColor),
+              color: c.surfaceAlt,
+              borderRadius: BorderRadius.circular(CF.rTile),
+              border: Border.all(color: c.border),
             ),
             child: Row(
               children: [
@@ -432,20 +351,12 @@ class _BmiScreenState extends State<BmiScreen>
                     children: [
                       Text(
                         deltaText,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: _textPrimary,
-                        ),
+                        style: CFType.title(13, color: c.text),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         'Normal WHO Band: $healthyRange',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: _textSecondary,
-                        ),
+                        style: CFType.body(11.5, color: c.textMuted),
                       ),
                     ],
                   ),
@@ -458,39 +369,26 @@ class _BmiScreenState extends State<BmiScreen>
     );
   }
 
-  Widget _buildGaugeSpectrumCard(BmiResult result, Color catColor) {
-    // Clamping BMI between 14.0 (min) and 38.0 (max) for gauge indicator
+  Widget _buildGaugeSpectrumCard(
+    CFPalette c,
+    BmiResult result,
+    Color catColor,
+  ) {
     final clampedBmi = result.bmi.clamp(14.0, 38.0);
     final indicatorRatio = ((clampedBmi - 14.0) / (38.0 - 14.0)).clamp(0.0, 1.0);
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: _surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _borderColor),
-      ),
+    return CFCard(
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Text(
-                'BMI Spectrum Scale',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: _textPrimary,
-                ),
-              ),
+              const CFLabel('SPECTRUM SCALE'),
               const Spacer(),
               Text(
-                'WHO Clinical Standard',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: _textSecondary,
-                ),
+                'WHO Standard',
+                style: CFType.body(11.5, color: c.textMuted),
               ),
             ],
           ),
@@ -498,42 +396,43 @@ class _BmiScreenState extends State<BmiScreen>
           LayoutBuilder(
             builder: (context, constraints) {
               final width = constraints.maxWidth;
-              final pinPosition = (indicatorRatio * width)
-                  .clamp(8.0, width - 8.0);
+              final pinPosition =
+                  (indicatorRatio * width).clamp(18.0, width - 18.0);
 
               return Column(
                 children: [
-                  // Animated pin needle
                   SizedBox(
-                    height: 20,
+                    height: 28,
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
-                        Positioned(
-                          left: pinPosition - 10,
+                        AnimatedPositioned(
+                          duration: const Duration(milliseconds: 180),
+                          curve: Curves.easeOut,
+                          left: pinPosition - 18,
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Container(
-                                width: 20,
-                                height: 14,
+                                width: 36,
+                                height: 18,
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
                                   color: catColor,
-                                  borderRadius: BorderRadius.circular(4),
+                                  borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
                                   result.bmi.toStringAsFixed(1),
-                                  style: const TextStyle(
-                                    fontSize: 8.5,
-                                    fontWeight: FontWeight.w900,
-                                    color: Colors.white,
+                                  style: CFType.number(
+                                    13,
+                                    color: CF.onVolt,
+                                    weight: FontWeight.w800,
                                   ),
                                 ),
                               ),
                               Icon(
                                 Icons.arrow_drop_down_rounded,
-                                size: 12,
+                                size: 14,
                                 color: catColor,
                               ),
                             ],
@@ -542,46 +441,44 @@ class _BmiScreenState extends State<BmiScreen>
                       ],
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  // Segmented bar
+                  const SizedBox(height: 4),
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: BorderRadius.circular(CF.rPill),
                     child: SizedBox(
-                      height: 10,
+                      height: 12,
                       child: Row(
                         children: [
                           Expanded(
-                            flex: 19, // ~14 to 18.5
-                            child: Container(color: const Color(0xFF3B82F6)),
+                            flex: 19,
+                            child: Container(color: CF.fat),
                           ),
-                          const SizedBox(width: 2),
+                          const SizedBox(width: 3),
                           Expanded(
-                            flex: 27, // 18.5 to 25.0
-                            child: Container(color: const Color(0xFF10B981)),
+                            flex: 27,
+                            child: Container(color: CF.success),
                           ),
-                          const SizedBox(width: 2),
+                          const SizedBox(width: 3),
                           Expanded(
-                            flex: 21, // 25.0 to 30.0
-                            child: Container(color: const Color(0xFFF59E0B)),
+                            flex: 21,
+                            child: Container(color: CF.warning),
                           ),
-                          const SizedBox(width: 2),
+                          const SizedBox(width: 3),
                           Expanded(
-                            flex: 33, // 30.0 to 38.0
-                            child: Container(color: const Color(0xFFEF4444)),
+                            flex: 33,
+                            child: Container(color: CF.error),
                           ),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  // Zone Labels
+                  const SizedBox(height: 10),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      _scaleLabel('< 18.5', 'Underweight'),
-                      _scaleLabel('18.5 – 24.9', 'Normal'),
-                      _scaleLabel('25 – 29.9', 'Overweight'),
-                      _scaleLabel('≥ 30', 'Obese'),
+                      _scaleLabel(c, '< 18.5', 'Under'),
+                      _scaleLabel(c, '18.5–24.9', 'Normal'),
+                      _scaleLabel(c, '25–29.9', 'Over'),
+                      _scaleLabel(c, '≥ 30', 'Obese'),
                     ],
                   ),
                 ],
@@ -593,135 +490,95 @@ class _BmiScreenState extends State<BmiScreen>
     );
   }
 
-  Widget _scaleLabel(String range, String label) => Column(
+  Widget _scaleLabel(CFPalette c, String range, String label) => Column(
         children: [
           Text(
             range,
-            style: TextStyle(
-              fontSize: 9.5,
-              fontWeight: FontWeight.w700,
-              color: _textPrimary,
-            ),
+            style: CFType.number(13, color: c.text),
           ),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 8.5,
-              fontWeight: FontWeight.w600,
-              color: _textSecondary,
-            ),
-          ),
+          const SizedBox(height: 1),
+          CFLabel(label, size: 9, color: c.textMuted),
         ],
       );
 
-  Widget _buildBodyCompositionRow(BmiResult result) => Row(
+  Widget _buildBodyCompositionRow(CFPalette c, BmiResult result) => Row(
         children: [
           Expanded(
-            child: _statPill(
-              title: 'Est. Body Fat',
+            child: _statTile(
+              c: c,
+              title: 'BODY FAT',
               value: result.estimatedBodyFatPercentage != null
                   ? '${result.estimatedBodyFatPercentage!.toStringAsFixed(1)}%'
                   : '—',
-              subtitle: _isMale ? 'Male avg' : 'Female avg',
+              subtitle: _isMale ? 'Male est.' : 'Female est.',
               icon: Icons.pie_chart_rounded,
-              color: const Color(0xFF6366F1),
+              color: CF.weight,
             ),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: _statPill(
-              title: 'Daily BMR',
-              value: result.bmrKcal != null
-                  ? '${result.bmrKcal!.round()} kcal'
-                  : '—',
-              subtitle: 'Base energy',
+            child: _statTile(
+              c: c,
+              title: 'DAILY BMR',
+              value: result.bmrKcal != null ? '${result.bmrKcal!.round()}' : '—',
+              subtitle: 'kcal / day',
               icon: Icons.local_fire_department_rounded,
-              color: const Color(0xFFFFA24A),
+              color: CF.burn,
             ),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: _statPill(
-              title: 'BMI Prime',
+            child: _statTile(
+              c: c,
+              title: 'BMI PRIME',
               value: result.bmiPrime.toStringAsFixed(2),
-              subtitle: '1.0 = normal bound',
+              subtitle: '1.0 = bound',
               icon: Icons.speed_rounded,
-              color: const Color(0xFF5BDBF5),
+              color: CF.water,
             ),
           ),
         ],
       );
 
-  Widget _statPill({
+  Widget _statTile({
+    required CFPalette c,
     required String title,
     required String value,
     required String subtitle,
     required IconData icon,
     required Color color,
   }) =>
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-        decoration: BoxDecoration(
-          color: _surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: _borderColor),
-        ),
+      CFCard(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        radius: CF.rTile,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(icon, size: 14, color: color),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: _textSecondary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
+            Icon(icon, size: 18, color: color),
+            const SizedBox(height: 8),
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text(
                 value,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: _textPrimary,
-                ),
+                style: CFType.number(26, color: c.text),
               ),
             ),
+            const SizedBox(height: 4),
+            CFLabel(title, size: 9.5, color: c.textMuted),
             const SizedBox(height: 2),
             Text(
               subtitle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 9.5,
-                fontWeight: FontWeight.w500,
-                color: _textSecondary,
-              ),
+              style: CFType.body(10.5, color: c.textFaint),
             ),
           ],
         ),
       );
 
-  Widget _buildInputControls() => Container(
+  Widget _buildInputControls(CFPalette c) => CFCard(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: _surface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: _borderColor),
-        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -733,14 +590,16 @@ class _BmiScreenState extends State<BmiScreen>
                   child: Row(
                     children: [
                       _genderButton(
-                        'Male',
+                        c,
+                        'MALE',
                         Icons.male_rounded,
                         _isMale,
                         () => setState(() => _isMale = true),
                       ),
                       const SizedBox(width: 8),
                       _genderButton(
-                        'Female',
+                        c,
+                        'FEMALE',
                         Icons.female_rounded,
                         !_isMale,
                         () => setState(() => _isMale = false),
@@ -753,31 +612,27 @@ class _BmiScreenState extends State<BmiScreen>
                   flex: 2,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
+                      horizontal: 8,
+                      vertical: 8,
                     ),
                     decoration: BoxDecoration(
-                      color: _surfaceAlt,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: _borderColor),
+                      color: c.surfaceAlt,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: c.border),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        _stepperButton(Icons.remove, () {
+                        _stepperButton(c, Icons.remove_rounded, () {
                           if (_age > 10) {
                             setState(() => _age--);
                           }
                         }),
                         Text(
-                          '$_age yrs',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: _textPrimary,
-                          ),
+                          '$_age',
+                          style: CFType.number(22, color: c.text),
                         ),
-                        _stepperButton(Icons.add, () {
+                        _stepperButton(c, Icons.add_rounded, () {
                           if (_age < 100) {
                             setState(() => _age++);
                           }
@@ -788,67 +643,58 @@ class _BmiScreenState extends State<BmiScreen>
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            // Weight control
-            _weightSliderCard(),
             const SizedBox(height: 14),
-            // Height control
-            _heightSliderCard(),
+            _weightSliderCard(c),
+            const SizedBox(height: 12),
+            _heightSliderCard(c),
           ],
         ),
       );
 
   Widget _genderButton(
+    CFPalette c,
     String label,
     IconData icon,
     bool selected,
     VoidCallback onTap,
   ) =>
       Expanded(
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () {
-              HapticFeedback.selectionClick();
-              onTap();
-            },
-            borderRadius: BorderRadius.circular(12),
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              decoration: BoxDecoration(
-                color: selected
-                    ? _kPurple.withValues(alpha: 0.14)
-                    : _surfaceAlt,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: selected ? _kPurple : _borderColor,
+        child: CFPressable(
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.symmetric(vertical: 11),
+            decoration: BoxDecoration(
+              color: selected ? CF.volt : c.surfaceAlt,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: selected ? CF.volt : c.border,
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 16,
+                  color: selected ? CF.onVolt : c.textMuted,
                 ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    icon,
-                    size: 16,
-                    color: selected ? _kPurple : _textSecondary,
+                const SizedBox(width: 4),
+                Text(
+                  label,
+                  style: CFType.label(
+                    color: selected ? CF.onVolt : c.textMuted,
+                    size: 10.5,
+                    weight: FontWeight.w800,
                   ),
-                  const SizedBox(width: 4),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: selected ? _kPurple : _textSecondary,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
       );
 
-  Widget _weightSliderCard() {
+  Widget _weightSliderCard(CFPalette c) {
     final displayVal = _unitSystem == _UnitSystem.metric
         ? _weightKg
         : BmiCalculator.kgToLbs(_weightKg);
@@ -857,28 +703,21 @@ class _BmiScreenState extends State<BmiScreen>
     final maxVal = _unitSystem == _UnitSystem.metric ? 180.0 : 396.0;
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
       decoration: BoxDecoration(
-        color: _surfaceAlt,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _borderColor),
+        color: c.surfaceAlt,
+        borderRadius: BorderRadius.circular(CF.rTile),
+        border: Border.all(color: c.border),
       ),
       child: Column(
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Weight',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: _textSecondary,
-                ),
-              ),
+              const CFLabel('WEIGHT'),
               Row(
                 children: [
-                  _stepperButton(Icons.remove, () {
+                  _stepperButton(c, Icons.remove_rounded, () {
                     HapticFeedback.lightImpact();
                     setState(() {
                       if (_unitSystem == _UnitSystem.metric) {
@@ -890,17 +729,24 @@ class _BmiScreenState extends State<BmiScreen>
                       }
                     });
                   }),
-                  const SizedBox(width: 8),
-                  Text(
-                    '${displayVal.toStringAsFixed(1)} $unit',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: _textPrimary,
-                    ),
+                  const SizedBox(width: 10),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        displayVal.toStringAsFixed(1),
+                        style: CFType.number(26, color: c.text),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        unit,
+                        style: CFType.title(12, color: c.textMuted),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  _stepperButton(Icons.add, () {
+                  const SizedBox(width: 10),
+                  _stepperButton(c, Icons.add_rounded, () {
                     HapticFeedback.lightImpact();
                     setState(() {
                       if (_unitSystem == _UnitSystem.metric) {
@@ -918,10 +764,11 @@ class _BmiScreenState extends State<BmiScreen>
           ),
           SliderTheme(
             data: SliderTheme.of(context).copyWith(
-              activeTrackColor: _kPurple,
-              inactiveTrackColor: _borderColor,
-              thumbColor: _kPurple,
-              trackHeight: 4,
+              activeTrackColor: CF.volt,
+              inactiveTrackColor: c.track,
+              thumbColor: CF.volt,
+              overlayColor: CF.volt.withValues(alpha: 0.16),
+              trackHeight: 5,
             ),
             child: Slider(
               value: displayVal.clamp(minVal, maxVal),
@@ -941,52 +788,51 @@ class _BmiScreenState extends State<BmiScreen>
     );
   }
 
-  Widget _heightSliderCard() {
-    final unit = _unitSystem == _UnitSystem.metric ? 'cm' : 'ft / in';
+  Widget _heightSliderCard(CFPalette c) {
     final feet = (_heightCm / 30.48).floor();
     final inches = ((_heightCm % 30.48) / 2.54).round();
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
       decoration: BoxDecoration(
-        color: _surfaceAlt,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _borderColor),
+        color: c.surfaceAlt,
+        borderRadius: BorderRadius.circular(CF.rTile),
+        border: Border.all(color: c.border),
       ),
       child: Column(
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Height',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: _textSecondary,
-                ),
-              ),
+              const CFLabel('HEIGHT'),
               Row(
                 children: [
-                  _stepperButton(Icons.remove, () {
+                  _stepperButton(c, Icons.remove_rounded, () {
                     HapticFeedback.lightImpact();
                     setState(() {
                       _heightCm = (_heightCm - 1.0).clamp(100.0, 230.0);
                     });
                   }),
-                  const SizedBox(width: 8),
-                  Text(
-                    _unitSystem == _UnitSystem.metric
-                        ? '${_heightCm.round()} cm'
-                        : '$feet\' $inches" ($unit)',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: _textPrimary,
-                    ),
+                  const SizedBox(width: 10),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        _unitSystem == _UnitSystem.metric
+                            ? '${_heightCm.round()}'
+                            : '$feet\' $inches"',
+                        style: CFType.number(26, color: c.text),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        _unitSystem == _UnitSystem.metric ? 'cm' : 'ft/in',
+                        style: CFType.title(12, color: c.textMuted),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  _stepperButton(Icons.add, () {
+                  const SizedBox(width: 10),
+                  _stepperButton(c, Icons.add_rounded, () {
                     HapticFeedback.lightImpact();
                     setState(() {
                       _heightCm = (_heightCm + 1.0).clamp(100.0, 230.0);
@@ -998,10 +844,11 @@ class _BmiScreenState extends State<BmiScreen>
           ),
           SliderTheme(
             data: SliderTheme.of(context).copyWith(
-              activeTrackColor: _kPurple,
-              inactiveTrackColor: _borderColor,
-              thumbColor: _kPurple,
-              trackHeight: 4,
+              activeTrackColor: CF.volt,
+              inactiveTrackColor: c.track,
+              thumbColor: CF.volt,
+              overlayColor: CF.volt.withValues(alpha: 0.16),
+              trackHeight: 5,
             ),
             child: Slider(
               value: _heightCm.clamp(100.0, 230.0),
@@ -1017,68 +864,56 @@ class _BmiScreenState extends State<BmiScreen>
     );
   }
 
-  Widget _stepperButton(IconData icon, VoidCallback onTap) => Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(8),
-          child: Container(
-            width: 26,
-            height: 26,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: _surface,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: _borderColor),
-            ),
-            child: Icon(icon, size: 14, color: _textPrimary),
+  Widget _stepperButton(CFPalette c, IconData icon, VoidCallback onTap) =>
+      CFPressable(
+        onTap: onTap,
+        child: Container(
+          width: 30,
+          height: 30,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: c.border),
           ),
+          child: Icon(icon, size: 16, color: c.text),
         ),
       );
 
-  Widget _buildCategoriesBreakdown(BmiCategory activeCategory) => Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: _surface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: _borderColor),
-        ),
+  Widget _buildCategoriesBreakdown(CFPalette c, BmiCategory activeCategory) =>
+      CFCard(
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'WHO BMI Categories',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: _textPrimary,
-              ),
-            ),
-            const SizedBox(height: 10),
             _categoryRow(
+              c,
               'Underweight',
               '< 18.5',
-              const Color(0xFF3B82F6),
+              CF.fat,
               activeCategory == BmiCategory.severeUnderweight ||
                   activeCategory == BmiCategory.moderateUnderweight ||
                   activeCategory == BmiCategory.mildUnderweight,
             ),
             _categoryRow(
+              c,
               'Normal weight',
               '18.5 – 24.9',
-              const Color(0xFF10B981),
+              CF.success,
               activeCategory == BmiCategory.normal,
             ),
             _categoryRow(
+              c,
               'Overweight',
               '25.0 – 29.9',
-              const Color(0xFFF59E0B),
+              CF.warning,
               activeCategory == BmiCategory.overweight,
             ),
             _categoryRow(
+              c,
               'Obese',
               '≥ 30.0',
-              const Color(0xFFEF4444),
+              CF.error,
               activeCategory == BmiCategory.obeseClassI ||
                   activeCategory == BmiCategory.obeseClassII ||
                   activeCategory == BmiCategory.obeseClassIII,
@@ -1088,6 +923,7 @@ class _BmiScreenState extends State<BmiScreen>
       );
 
   Widget _categoryRow(
+    CFPalette c,
     String label,
     String range,
     Color color,
@@ -1095,129 +931,75 @@ class _BmiScreenState extends State<BmiScreen>
   ) =>
       Container(
         margin: const EdgeInsets.only(bottom: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: isActive ? color.withValues(alpha: 0.12) : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
+          color: isActive ? color.withValues(alpha: 0.14) : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isActive ? color.withValues(alpha: 0.35) : Colors.transparent,
+            color: isActive ? color.withValues(alpha: 0.45) : Colors.transparent,
           ),
         ),
         child: Row(
           children: [
             Container(
-              width: 8,
-              height: 8,
+              width: 10,
+              height: 10,
               decoration: BoxDecoration(
                 color: color,
                 shape: BoxShape.circle,
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Expanded(
               child: Text(
                 label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
-                  color: isActive ? color : _textPrimary,
+                style: CFType.title(
+                  13.5,
+                  color: isActive ? color : c.text,
+                  weight: isActive ? FontWeight.w800 : FontWeight.w600,
                 ),
               ),
             ),
             Text(
               range,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
-                color: isActive ? color : _textSecondary,
+              style: CFType.number(
+                16,
+                color: isActive ? color : c.textMuted,
               ),
             ),
             if (isActive) ...[
               const SizedBox(width: 8),
-              Icon(Icons.check_circle_rounded, size: 14, color: color),
+              Icon(Icons.check_circle_rounded, size: 16, color: color),
             ],
           ],
         ),
       );
 
-  Widget _buildActionAdviceCard(BmiResult result, Color catColor) => Container(
+  Widget _buildActionAdviceCard(CFPalette c, BmiResult result) => CFCard(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: _surface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: _borderColor),
-        ),
-        child: Column(
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                const Icon(
-                  Icons.psychology_outlined,
-                  size: 18,
-                  color: _kPurple,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'Coach Insights & Guidance',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: _textPrimary,
-                  ),
-                ),
-              ],
+            const CFIconBadge(
+              icon: Icons.psychology_rounded,
+              color: CF.volt,
+              size: 40,
             ),
-            const SizedBox(height: 10),
-            Text(
-              result.category.advice,
-              style: TextStyle(
-                fontSize: 12.5,
-                height: 1.45,
-                color: _textSecondary,
-                fontWeight: FontWeight.w500,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CFLabel('COACH INSIGHTS', color: c.accentText),
+                  const SizedBox(height: 6),
+                  Text(
+                    result.category.advice,
+                    style: CFType.body(13, color: c.textMuted, height: 1.45),
+                  ),
+                ],
               ),
             ),
           ],
-        ),
-      );
-
-  Widget _buildSaveButton() => SizedBox(
-        width: double.infinity,
-        height: 52,
-        child: FilledButton(
-          onPressed: _isSaving ? null : _saveWeightToProfile,
-          style: FilledButton.styleFrom(
-            backgroundColor: _kPurple,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            elevation: 0,
-          ),
-          child: _isSaving
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-              : const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.bookmark_add_rounded, size: 18),
-                    SizedBox(width: 8),
-                    Text(
-                      'Save & Log Weight to Calfit AI',
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-                  ],
-                ),
         ),
       );
 }

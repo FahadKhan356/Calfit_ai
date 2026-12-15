@@ -2,23 +2,20 @@
 
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../core/constants/app_colors.dart';
 import '../core/di/service_locator.dart';
 import '../core/services/local_notification_service.dart';
+import '../core/theme/cf_tokens.dart';
 import '../core/utils/app_error_formatter.dart';
 import '../features/food_search/data/datasources/nutrition_api_datasource.dart';
 import '../features/meal_tracking/presentation/pages/meal_entry_screen.dart'
     show FoodItem, FoodNutritionDetailSheet, kPopularFoods;
 import '../models/food_result.dart';
 import '../services/food_search_service.dart';
-import '../shared/theme/app_theme.dart';
-
-const Color kPurple = Color(AppColors.authPurple);
+import '../shared/widgets/cf_widgets.dart';
 
 class FoodSearchScreen extends StatefulWidget {
   const FoodSearchScreen({
@@ -28,7 +25,7 @@ class FoodSearchScreen extends StatefulWidget {
   });
 
   final String mealType; // 'breakfast' | 'lunch' | 'dinner' | 'snack'
-  final Function(
+  final void Function(
     String name,
     int calories,
     double protein,
@@ -42,6 +39,7 @@ class FoodSearchScreen extends StatefulWidget {
 
 class _FoodSearchScreenState extends State<FoodSearchScreen> {
   final _controller = TextEditingController();
+  final _searchFocus = FocusNode();
   Timer? _debounce;
   int _requestId = 0;
 
@@ -59,33 +57,33 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
   String? _error;
   final String _country = 'PK';
 
-  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
-  Color get _bg => _isDark ? AppDarkColors.background : const Color(0xFFF7F6FB);
-  Color get _surface => _isDark ? AppDarkColors.surface : Colors.white;
-  Color get _surfaceAlt =>
-      _isDark ? AppDarkColors.surfaceAlt : const Color(0xFFF3F1FA);
-  Color get _textPrimary =>
-      _isDark ? AppDarkColors.textPrimary : const Color(0xFF181826);
-  Color get _textSecondary =>
-      _isDark ? AppDarkColors.textSecondary : const Color(0xFF6B687A);
-  Color get _border =>
-      _isDark ? AppDarkColors.border : const Color(0xFFE6E3F0);
-
   @override
   void initState() {
     super.initState();
     _items = _defaultFoodsForCategory('All');
+    _searchFocus.addListener(_onFocusChange);
   }
 
   @override
   void dispose() {
+    _searchFocus
+      ..removeListener(_onFocusChange)
+      ..dispose();
     _debounce?.cancel();
     _controller.dispose();
     super.dispose();
   }
 
+  void _onFocusChange() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   List<FoodItem> _defaultFoodsForCategory(String category) {
-    if (category == 'All') return kPopularFoods;
+    if (category == 'All') {
+      return kPopularFoods;
+    }
     return kPopularFoods
         .where((f) => f.category.toLowerCase() == category.toLowerCase())
         .toList();
@@ -106,7 +104,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
 
     final currentReq = ++_requestId;
     _debounce = Timer(const Duration(milliseconds: 420), () {
-      _performSearch(trimmed, currentReq);
+      unawaited(_performSearch(trimmed, currentReq));
     });
   }
 
@@ -129,7 +127,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
           results.add(item);
         }
       }
-    } catch (e) {
+    } on Object catch (e) {
       debugPrint('[FoodSearchScreen] NutritionApiDataSource error: $e');
     }
 
@@ -177,12 +175,14 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
             );
           }
         }
-      } catch (e) {
+      } on Object catch (e) {
         debugPrint('[FoodSearchScreen] FoodSearchService error: $e');
       }
     }
 
-    if (!mounted || reqId != _requestId) return;
+    if (!mounted || reqId != _requestId) {
+      return;
+    }
 
     setState(() {
       _loading = false;
@@ -194,7 +194,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
   }
 
   void _selectCategory(String category) {
-    HapticFeedback.selectionClick();
+    unawaited(HapticFeedback.selectionClick());
     setState(() {
       _selectedCategory = category;
     });
@@ -206,6 +206,32 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
         _items = _defaultFoodsForCategory(category);
       });
     }
+  }
+
+  void _showLoggedSnackBar(String message) {
+    final c = context.cf;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: c.surface,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: c.border),
+        ),
+        content: Row(
+          children: [
+            const Icon(Icons.check_circle_rounded, color: CF.volt, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                message,
+                style: CFType.body(13, color: c.text, weight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _persistAndSelectMeal({
@@ -231,12 +257,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
         fat,
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('$cleanName logged ($calories kcal)'),
-            backgroundColor: kPurple,
-          ),
-        );
+        _showLoggedSnackBar('$cleanName logged ($calories kcal)');
         Navigator.pop(context);
       }
       return;
@@ -286,23 +307,20 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
           'serving_unit': 'g',
         });
 
-        LocalNotificationService.instance.triggerMealLoggedNotification(
-          mealType: targetMealType,
-          foodName: cleanName,
-          calories: calories,
+        unawaited(
+          LocalNotificationService.instance.triggerMealLoggedNotification(
+            mealType: targetMealType,
+            foodName: cleanName,
+            calories: calories,
+          ),
         );
       }
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('$cleanName logged to $targetMealType'),
-            backgroundColor: kPurple,
-          ),
-        );
+        _showLoggedSnackBar('$cleanName logged to $targetMealType');
         Navigator.pop(context);
       }
-    } catch (e) {
+    } on Object catch (e) {
       debugPrint('[FoodSearchScreen] Error logging food: $e');
       if (mounted) {
         AppErrorFormatter.showFloatingSnackBar(
@@ -317,7 +335,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
   }
 
   Future<void> _openFoodDetail(FoodItem food) async {
-    HapticFeedback.selectionClick();
+    unawaited(HapticFeedback.selectionClick());
     final defaultMeal = _selectedCategory == 'All'
         ? widget.mealType.toLowerCase()
         : _selectedCategory.toLowerCase();
@@ -331,13 +349,15 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
         food: food,
         initialMealType: defaultMeal,
         onMealAdded: (name, cal, prot, carb, fat, mealType) {
-          _persistAndSelectMeal(
-            foodName: name,
-            calories: cal,
-            protein: prot,
-            carbs: carb,
-            fat: fat,
-            mealType: mealType,
+          unawaited(
+            _persistAndSelectMeal(
+              foodName: name,
+              calories: cal,
+              protein: prot,
+              carbs: carb,
+              fat: fat,
+              mealType: mealType,
+            ),
           );
         },
       ),
@@ -346,268 +366,209 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.cf;
     final isQueryActive = _controller.text.trim().length >= 2;
+    final focused = _searchFocus.hasFocus;
 
     return Scaffold(
-      backgroundColor: _bg,
-      appBar: AppBar(
-        backgroundColor: _surface,
-        elevation: 0,
-        centerTitle: true,
-        leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back_ios_new_rounded,
-            color: _textPrimary,
-            size: 18,
-          ),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          'Search Food',
-          style: TextStyle(
-            color: _textPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.3,
-          ),
-        ),
-      ),
-      body: Column(
-        children: [
-          // ── Search Bar & Category Chips Header ──
-          Container(
-            color: _surface,
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-            child: Column(
-              children: [
-                Container(
-                  decoration: BoxDecoration(
-                    color: _surfaceAlt,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: _border),
-                  ),
-                  child: TextField(
-                    controller: _controller,
-                    onChanged: _onQueryChanged,
-                    onSubmitted: (q) {
-                      if (q.trim().length >= 2) {
-                        _debounce?.cancel();
-                        _performSearch(q.trim(), ++_requestId);
-                      }
-                    },
-                    textInputAction: TextInputAction.search,
-                    textAlignVertical: TextAlignVertical.center,
-                    style: TextStyle(
-                      color: _textPrimary,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
+      backgroundColor: c.bg,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            // ── Athletic Header ──
+            CFScreenHeader(
+              title: 'FOOD SEARCH',
+              subtitle: 'DATABASE',
+              onBack: () => Navigator.pop(context),
+            ),
+
+            // ── Search Bar & Category Chips ──
+            Padding(
+              padding: const EdgeInsets.fromLTRB(CF.pagePad, 4, CF.pagePad, 12),
+              child: Column(
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    decoration: BoxDecoration(
+                      color: c.surfaceAlt,
+                      borderRadius: BorderRadius.circular(CF.rTile),
+                      border: Border.all(
+                        color: focused ? CF.volt : c.border,
+                        width: focused ? 1.6 : 1,
+                      ),
                     ),
-                    decoration: AppTheme.borderlessDecoration(
-                      hintText: 'Search food (e.g. Aloo Paratha, Rice, Chicken)',
-                      hintStyle: TextStyle(
-                        color: _textSecondary.withValues(alpha: 0.75),
-                        fontSize: 14,
+                    child: TextField(
+                      controller: _controller,
+                      focusNode: _searchFocus,
+                      onChanged: _onQueryChanged,
+                      onSubmitted: (q) {
+                        if (q.trim().length >= 2) {
+                          _debounce?.cancel();
+                          unawaited(_performSearch(q.trim(), ++_requestId));
+                        }
+                      },
+                      textInputAction: TextInputAction.search,
+                      textAlignVertical: TextAlignVertical.center,
+                      cursorColor: c.accentText,
+                      style: CFType.title(
+                        15,
+                        color: c.text,
+                        weight: FontWeight.w600,
                       ),
-                      prefixIcon: Icon(
-                        Icons.search_rounded,
-                        color: _textSecondary,
-                        size: 22,
-                      ),
-                      suffixIcon: _loading
-                          ? const Padding(
-                              padding: EdgeInsets.all(12),
-                              child: SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: kPurple,
-                                ),
-                              ),
-                            )
-                          : (_controller.text.isNotEmpty
-                              ? IconButton(
-                                  icon: Icon(
-                                    Icons.cancel_rounded,
-                                    size: 18,
-                                    color: _textSecondary,
+                      decoration: InputDecoration(
+                        hintText:
+                            'Search food (e.g. Chicken, Oats, Rice, Paratha)',
+                        hintStyle: CFType.body(14, color: c.textFaint),
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        prefixIcon: Icon(
+                          Icons.search_rounded,
+                          color: focused ? c.accentText : c.textMuted,
+                          size: 22,
+                        ),
+                        suffixIcon: _loading
+                            ? Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                    color: c.accentText,
                                   ),
-                                  onPressed: () {
-                                    _controller.clear();
-                                    _onQueryChanged('');
-                                  },
-                                )
-                              : null),
-                      contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  height: 38,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    physics: const BouncingScrollPhysics(),
-                    itemCount: _categories.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                    itemBuilder: (context, index) {
-                      final cat = _categories[index];
-                      final selected = _selectedCategory == cat;
-                      return GestureDetector(
-                        onTap: () => _selectCategory(cat),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 15,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: selected ? kPurple : _surfaceAlt,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: selected ? kPurple : _border,
-                            ),
-                          ),
-                          child: Text(
-                            cat,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: selected ? Colors.white : _textPrimary,
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          Divider(height: 1, thickness: 1, color: _border),
-
-          // ── Section Title Bar ──
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 6),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  isQueryActive
-                      ? 'SEARCH RESULTS'
-                      : (_selectedCategory == 'All'
-                          ? 'POPULAR FOODS'
-                          : '${_selectedCategory.toUpperCase()} FOODS'),
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: _textSecondary,
-                    letterSpacing: 0.6,
-                  ),
-                ),
-                if (!_loading && _items.isNotEmpty)
-                  Text(
-                    '${_items.length} items · Tap for micronutrients',
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: kPurple,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-
-          // ── Food Results List ──
-          Expanded(
-            child: _loading
-                ? const Center(
-                    child: CircularProgressIndicator(color: kPurple),
-                  )
-                : _error != null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 32),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.search_off_rounded,
-                                size: 48,
-                                color: _textSecondary.withValues(alpha: 0.45),
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                _error!,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: _textSecondary,
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w600,
                                 ),
-                              ),
-                            ],
+                              )
+                            : (_controller.text.isNotEmpty
+                                ? IconButton(
+                                    icon: Icon(
+                                      Icons.cancel_rounded,
+                                      size: 18,
+                                      color: c.textMuted,
+                                    ),
+                                    onPressed: () {
+                                      _controller.clear();
+                                      _onQueryChanged('');
+                                    },
+                                  )
+                                : null),
+                        contentPadding:
+                            const EdgeInsets.symmetric(vertical: 15),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 40,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
+                      itemCount: _categories.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      itemBuilder: (context, index) {
+                        final cat = _categories[index];
+                        return CFChip(
+                          label: cat,
+                          selected: _selectedCategory == cat,
+                          onTap: () => _selectCategory(cat),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // ── Section Bar ──
+            Padding(
+              padding: const EdgeInsets.fromLTRB(CF.pagePad, 6, CF.pagePad, 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  CFLabel(
+                    isQueryActive
+                        ? 'SEARCH RESULTS'
+                        : (_selectedCategory == 'All'
+                            ? 'POPULAR FOODS'
+                            : '${_selectedCategory.toUpperCase()} FOODS'),
+                  ),
+                  if (!_loading && _items.isNotEmpty)
+                    Text(
+                      '${_items.length} ITEMS',
+                      style: CFType.label(
+                        color: c.accentText,
+                        size: 10.5,
+                        weight: FontWeight.w800,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+
+            // ── Food Results List ──
+            Expanded(
+              child: _loading
+                  ? Center(
+                      child: CircularProgressIndicator(color: c.accentText),
+                    )
+                  : _error != null
+                      ? Center(
+                          child: CFEmptyState(
+                            icon: Icons.search_off_rounded,
+                            title: 'NO MATCHES',
+                            message: _error,
+                          ),
+                        )
+                      : ListView.separated(
+                          physics: const BouncingScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(
+                            CF.pagePad,
+                            2,
+                            CF.pagePad,
+                            32,
+                          ),
+                          itemCount: _items.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: CF.gap),
+                          itemBuilder: (context, i) => _FoodResultCard(
+                            food: _items[i],
+                            onInspectDetails: () => _openFoodDetail(_items[i]),
+                            onQuickLog: (grams, cal, prot, carb, fat) {
+                              unawaited(
+                                _persistAndSelectMeal(
+                                  foodName: _items[i].name,
+                                  calories: cal,
+                                  protein: prot,
+                                  carbs: carb,
+                                  fat: fat,
+                                  mealType: _selectedCategory == 'All'
+                                      ? widget.mealType
+                                      : _selectedCategory,
+                                ),
+                              );
+                            },
                           ),
                         ),
-                      )
-                    : ListView.separated(
-                        physics: const BouncingScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
-                        itemCount: _items.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 10),
-                        itemBuilder: (context, i) => _FoodResultCard(
-                          food: _items[i],
-                          isDark: _isDark,
-                          surface: _surface,
-                          surfaceAlt: _surfaceAlt,
-                          textPrimary: _textPrimary,
-                          textSecondary: _textSecondary,
-                          border: _border,
-                          onInspectDetails: () => _openFoodDetail(_items[i]),
-                          onQuickLog: (grams, cal, prot, carb, fat) {
-                            _persistAndSelectMeal(
-                              foodName: _items[i].name,
-                              calories: cal,
-                              protein: prot,
-                              carbs: carb,
-                              fat: fat,
-                              mealType: _selectedCategory == 'All'
-                                  ? widget.mealType
-                                  : _selectedCategory,
-                            );
-                          },
-                        ),
-                      ),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
 // ─────────────────────────────────────────────
-//  Unified Professional Food Result Card
+//  Athletic Food Result Card
 // ─────────────────────────────────────────────
 class _FoodResultCard extends StatefulWidget {
   const _FoodResultCard({
     required this.food,
-    required this.isDark,
-    required this.surface,
-    required this.surfaceAlt,
-    required this.textPrimary,
-    required this.textSecondary,
-    required this.border,
     required this.onInspectDetails,
     required this.onQuickLog,
   });
 
   final FoodItem food;
-  final bool isDark;
-  final Color surface;
-  final Color surfaceAlt;
-  final Color textPrimary;
-  final Color textSecondary;
-  final Color border;
   final VoidCallback onInspectDetails;
   final void Function(
     double grams,
@@ -622,7 +583,7 @@ class _FoodResultCard extends StatefulWidget {
 }
 
 class _FoodResultCardState extends State<_FoodResultCard> {
-  double _quantity = 100.0;
+  double _quantity = 100;
   late final TextEditingController _qtyController;
 
   @override
@@ -638,7 +599,7 @@ class _FoodResultCardState extends State<_FoodResultCard> {
   }
 
   void _setQuantity(double q) {
-    HapticFeedback.selectionClick();
+    unawaited(HapticFeedback.selectionClick());
     final clamped = q.clamp(1.0, 2000.0);
     setState(() {
       _quantity = clamped;
@@ -659,158 +620,159 @@ class _FoodResultCardState extends State<_FoodResultCard> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final c = context.cf;
+
+    return CFCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: widget.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: widget.border),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Top row: Food Name & View Micronutrients Button
-          GestureDetector(
-            onTap: widget.onInspectDetails,
-            behavior: HitTestBehavior.opaque,
-            child: Row(
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: widget.surfaceAlt,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(
-                    Icons.restaurant_rounded,
-                    color: kPurple,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+          // Top row: Name + Macros on left, Condensed Calories + Quick '+' on right
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  onTap: widget.onInspectDetails,
+                  behavior: HitTestBehavior.opaque,
+                  child: Row(
                     children: [
-                      Text(
-                        widget.food.name,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: widget.textPrimary,
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: c.surfaceAlt,
+                          borderRadius: BorderRadius.circular(13),
+                          border: Border.all(color: c.borderSubtle),
+                        ),
+                        child: Icon(
+                          Icons.restaurant_rounded,
+                          color: c.accentText,
+                          size: 20,
                         ),
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        'Tap to view full micronutrients & details',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: widget.textSecondary,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.food.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: CFType.title(15.5, color: c.text),
+                            ),
+                            const SizedBox(height: 5),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              children: [
+                                _MacroDot(
+                                  label: 'P',
+                                  value: '${_prot}g',
+                                  color: CF.protein,
+                                ),
+                                _MacroDot(
+                                  label: 'C',
+                                  value: '${_carb}g',
+                                  color: CF.carbs,
+                                ),
+                                _MacroDot(
+                                  label: 'F',
+                                  value: '${_fat}g',
+                                  color: CF.fat,
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: widget.surfaceAlt,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: widget.border),
-                  ),
-                  child: const Text(
-                    'Details',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: kPurple,
+              ),
+              const SizedBox(width: 10),
+              // Condensed Calorie Scoreboard
+              GestureDetector(
+                onTap: widget.onInspectDetails,
+                behavior: HitTestBehavior.opaque,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      '$_cal',
+                      style: CFType.number(28, color: c.text),
                     ),
+                    CFLabel('KCAL', size: 9.5, color: c.textMuted),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              // Quick '+' Volt Log Button
+              CFPressable(
+                onTap: () => widget.onQuickLog(
+                  _quantity,
+                  _cal,
+                  _prot,
+                  _carb,
+                  _fat,
+                ),
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: CF.volt,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.add_rounded,
+                    color: CF.onVolt,
+                    size: 22,
                   ),
                 ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 12),
-
-          // Unified Single-Color Macro Row
-          Row(
-            children: [
-              _UnifiedMacroPill(
-                label: 'Calories',
-                value: '$_cal kcal',
-                isPrimary: true,
-                surfaceAlt: widget.surfaceAlt,
-                textPrimary: widget.textPrimary,
-              ),
-              const SizedBox(width: 8),
-              _UnifiedMacroPill(
-                label: 'P',
-                value: '${_prot}g',
-                surfaceAlt: widget.surfaceAlt,
-                textPrimary: widget.textPrimary,
-              ),
-              const SizedBox(width: 8),
-              _UnifiedMacroPill(
-                label: 'C',
-                value: '${_carb}g',
-                surfaceAlt: widget.surfaceAlt,
-                textPrimary: widget.textPrimary,
-              ),
-              const SizedBox(width: 8),
-              _UnifiedMacroPill(
-                label: 'F',
-                value: '${_fat}g',
-                surfaceAlt: widget.surfaceAlt,
-                textPrimary: widget.textPrimary,
               ),
             ],
           ),
 
           const SizedBox(height: 12),
+          Divider(height: 1, color: c.borderSubtle),
+          const SizedBox(height: 12),
 
-          // Portion Adjuster & Quick Log Row
+          // Bottom row: Portion Adjuster + Micronutrients Details Button
           Row(
             children: [
               _QtyBtn(
                 icon: Icons.remove_rounded,
-                surfaceAlt: widget.surfaceAlt,
-                border: widget.border,
                 onTap: () => _setQuantity(_quantity - 10),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               Container(
-                width: 78,
-                height: 38,
+                width: 76,
+                height: 36,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 decoration: BoxDecoration(
-                  color: widget.surface,
+                  color: c.surfaceAlt,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: kPurple, width: 1.5),
+                  border: Border.all(color: c.border),
                 ),
                 child: TextField(
                   controller: _qtyController,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: widget.textPrimary,
-                  ),
-                  decoration: AppTheme.borderlessDecoration(
+                  cursorColor: c.accentText,
+                  style: CFType.number(18, color: c.text),
+                  decoration: InputDecoration(
                     isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 7),
                     suffixText: 'g',
-                    suffixStyle: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: kPurple,
+                    suffixStyle: CFType.label(
+                      color: c.accentText,
+                      size: 11,
+                      weight: FontWeight.w800,
                     ),
                   ),
                   onChanged: (val) {
@@ -823,41 +785,41 @@ class _FoodResultCardState extends State<_FoodResultCard> {
                   },
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               _QtyBtn(
                 icon: Icons.add_rounded,
-                surfaceAlt: widget.surfaceAlt,
-                border: widget.border,
                 onTap: () => _setQuantity(_quantity + 10),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: SizedBox(
-                  height: 38,
-                  child: ElevatedButton(
-                    onPressed: () => widget.onQuickLog(
-                      _quantity,
-                      _cal,
-                      _prot,
-                      _carb,
-                      _fat,
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: kPurple,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+              const Spacer(),
+              CFPressable(
+                onTap: widget.onInspectDetails,
+                child: Container(
+                  height: 36,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: c.surfaceAlt,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'NUTRIENTS',
+                        style: CFType.label(
+                          color: c.text,
+                          size: 10.5,
+                          weight: FontWeight.w800,
+                        ),
                       ),
-                    ),
-                    child: const Text(
-                      'Add to Meal',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 16,
+                        color: c.accentText,
                       ),
-                    ),
+                    ],
                   ),
                 ),
               ),
@@ -869,64 +831,62 @@ class _FoodResultCardState extends State<_FoodResultCard> {
   }
 }
 
-class _UnifiedMacroPill extends StatelessWidget {
-  const _UnifiedMacroPill({
+class _MacroDot extends StatelessWidget {
+  const _MacroDot({
     required this.label,
     required this.value,
-    required this.surfaceAlt,
-    required this.textPrimary,
-    this.isPrimary = false,
+    required this.color,
   });
 
   final String label;
   final String value;
-  final Color surfaceAlt;
-  final Color textPrimary;
-  final bool isPrimary;
+  final Color color;
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: isPrimary ? kPurple.withValues(alpha: 0.12) : surfaceAlt,
-          borderRadius: BorderRadius.circular(8),
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
-        child: Text(
-          isPrimary ? value : '$label: $value',
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w700,
-            color: isPrimary ? kPurple : textPrimary,
-          ),
+        const SizedBox(width: 4),
+        Text(
+          '$label $value',
+          style: CFType.body(11.5, color: c.textMuted, weight: FontWeight.w600),
         ),
-      );
+      ],
+    );
+  }
 }
 
 class _QtyBtn extends StatelessWidget {
   const _QtyBtn({
     required this.icon,
-    required this.surfaceAlt,
-    required this.border,
     required this.onTap,
   });
 
   final IconData icon;
-  final Color surfaceAlt;
-  final Color border;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 36,
-          height: 38,
-          decoration: BoxDecoration(
-            color: surfaceAlt,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: border),
-          ),
-          child: Icon(icon, size: 18, color: kPurple),
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return CFPressable(
+      onTap: onTap,
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: c.surfaceAlt,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: c.border),
         ),
-      );
+        child: Icon(icon, size: 17, color: c.text),
+      ),
+    );
+  }
 }

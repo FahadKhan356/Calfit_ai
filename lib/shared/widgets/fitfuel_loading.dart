@@ -139,19 +139,15 @@ class _FitFuelLoadingProgressState extends State<FitFuelLoadingProgress>
   @override
   Widget build(BuildContext context) {
     final effectiveProgress = widget.progress?.clamp(0.0, 1.0);
-    final percentageInt = effectiveProgress != null
-        ? (effectiveProgress * 100).toInt()
-        : null;
+    final percentageInt =
+        effectiveProgress != null ? (effectiveProgress * 100).toInt() : null;
 
-    final primaryTextColor = widget.isDark
-        ? const Color(0xFFF1F5F9)
-        : const Color(0xFF0F172A);
-    final accentTextColor = widget.isDark
-        ? const Color(0xFF818CF8)
-        : const Color(0xFF6366F1);
-    final secondaryTextColor = widget.isDark
-        ? const Color(0xFF94A3B8)
-        : const Color(0xFF64748B);
+    final primaryTextColor =
+        widget.isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
+    final accentTextColor =
+        widget.isDark ? const Color(0xFF818CF8) : const Color(0xFF6366F1);
+    final secondaryTextColor =
+        widget.isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -166,7 +162,8 @@ class _FitFuelLoadingProgressState extends State<FitFuelLoadingProgress>
             children: [
               // Outer rotating gradient track & comet head
               AnimatedBuilder(
-                animation: Listenable.merge([_spinController, _pulseController]),
+                animation:
+                    Listenable.merge([_spinController, _pulseController]),
                 builder: (context, child) => CustomPaint(
                   size: Size(widget.size, widget.size),
                   painter: _FitFuelOrbitalPainter(
@@ -194,7 +191,8 @@ class _FitFuelLoadingProgressState extends State<FitFuelLoadingProgress>
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF6366F1).withValues(alpha: glowOpacity),
+                            color: const Color(0xFF6366F1)
+                                .withValues(alpha: glowOpacity),
                             blurRadius: 28,
                             spreadRadius: 2,
                           ),
@@ -258,9 +256,7 @@ class _FitFuelLoadingProgressState extends State<FitFuelLoadingProgress>
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  percentageInt != null
-                      ? '$percentageInt%'
-                      : 'AI LOADING',
+                  percentageInt != null ? '$percentageInt%' : 'AI LOADING',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
@@ -328,87 +324,88 @@ class _CentralLogoBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(size * 0.32),
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFF6366F1), // Indigo 500
-            Color(0xFF8B5CF6), // Purple 500
-            Color(0xFF4F46E5), // Indigo 600
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF6366F1).withValues(alpha: 0.45),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(size * 0.32),
+          gradient: const LinearGradient(
+            colors: [
+              Color(0xFF6366F1), // Indigo 500
+              Color(0xFF8B5CF6), // Purple 500
+              Color(0xFF4F46E5), // Indigo 600
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
           ),
-        ],
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.55),
-          width: 1.6,
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF6366F1).withValues(alpha: 0.45),
+              blurRadius: 18,
+              offset: const Offset(0, 8),
+            ),
+          ],
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.55),
+            width: 1.6,
+          ),
         ),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(size * 0.32),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            // Diagonal glass specular reflection
-            Positioned(
-              top: -size * 0.2,
-              left: -size * 0.2,
-              right: size * 0.3,
-              bottom: size * 0.4,
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Colors.white.withValues(alpha: 0.4),
-                      Colors.white.withValues(alpha: 0),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(size * 0.32),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              // Diagonal glass specular reflection
+              Positioned(
+                top: -size * 0.2,
+                left: -size * 0.2,
+                right: size * 0.3,
+                bottom: size * 0.4,
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Colors.white.withValues(alpha: 0.4),
+                        Colors.white.withValues(alpha: 0),
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(size),
                   ),
-                  borderRadius: BorderRadius.circular(size),
                 ),
               ),
-            ),
 
-            // Logo Content: Custom Widget, Logo Asset, or Electric Bolt
-            if (logoWidget != null)
-              logoWidget!
-            else if (logoAsset != null)
-              Image.asset(
-                logoAsset!,
-                width: size,
-                height: size,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => _buildDefaultBolt(),
-              )
-            else
-              _buildDefaultBolt(),
-          ],
+              // Logo Content: Custom Widget, Logo Asset, or Electric Bolt
+              if (logoWidget != null)
+                logoWidget!
+              else if (logoAsset != null)
+                Image.asset(
+                  logoAsset!,
+                  width: size,
+                  height: size,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) =>
+                      _buildDefaultBolt(),
+                )
+              else
+                _buildDefaultBolt(),
+            ],
+          ),
         ),
-      ),
-    );
+      );
 
   Widget _buildDefaultBolt() => ShaderMask(
-      shaderCallback: (bounds) => const LinearGradient(
-        colors: [Colors.white, Color(0xFFFDE047)],
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-      ).createShader(bounds),
-      child: Icon(
-        Icons.bolt_rounded,
-        color: Colors.white,
-        size: size * 0.62,
-      ),
-    );
+        shaderCallback: (bounds) => const LinearGradient(
+          colors: [Colors.white, Color(0xFFFDE047)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ).createShader(bounds),
+        child: Icon(
+          Icons.bolt_rounded,
+          color: Colors.white,
+          size: size * 0.62,
+        ),
+      );
 }
 
 /// ─────────────────────────────────────────────────────────────────────────
@@ -538,69 +535,69 @@ class _ShimmerLinearProgressPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-      builder: (context, constraints) {
-        final totalWidth = constraints.maxWidth;
-        final barWidth = progress != null
-            ? (totalWidth * progress!).clamp(6.0, totalWidth)
-            : totalWidth;
+        builder: (context, constraints) {
+          final totalWidth = constraints.maxWidth;
+          final barWidth = progress != null
+              ? (totalWidth * progress!).clamp(6.0, totalWidth)
+              : totalWidth;
 
-        return Container(
-          height: 6,
-          decoration: BoxDecoration(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.08)
-                : const Color(0xFFE2E8F0),
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Stack(
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Container(
-                  width: barWidth,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(999),
-                    color: const Color(0xFF6366F1),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF6366F1).withValues(alpha: 0.4),
-                        blurRadius: 8,
-                        offset: const Offset(0, 1),
-                      ),
-                    ],
+          return Container(
+            height: 6,
+            decoration: BoxDecoration(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : const Color(0xFFE2E8F0),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Stack(
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    width: barWidth,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(999),
+                      color: const Color(0xFF6366F1),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF6366F1).withValues(alpha: 0.4),
+                          blurRadius: 8,
+                          offset: const Offset(0, 1),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
 
-              // Sliding laser beam effect
-              Positioned.fill(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: FractionallySizedBox(
-                    widthFactor: 0.35,
-                    alignment: Alignment(
-                      (shimmerValue * 2.6) - 1.3,
-                      0,
-                    ),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            Colors.white.withValues(alpha: 0),
-                            Colors.white.withValues(alpha: 0.65),
-                            Colors.white.withValues(alpha: 0),
-                          ],
+                // Sliding laser beam effect
+                Positioned.fill(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: FractionallySizedBox(
+                      widthFactor: 0.35,
+                      alignment: Alignment(
+                        (shimmerValue * 2.6) - 1.3,
+                        0,
+                      ),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              Colors.white.withValues(alpha: 0),
+                              Colors.white.withValues(alpha: 0.65),
+                              Colors.white.withValues(alpha: 0),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
+              ],
+            ),
+          );
+        },
+      );
 }
 
 /// ─────────────────────────────────────────────────────────────────────────
@@ -643,28 +640,28 @@ class _FitFuelCompactLoaderState extends State<FitFuelCompactLoader>
 
   @override
   Widget build(BuildContext context) => SizedBox(
-      width: widget.size,
-      height: widget.size,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          // Rotating outer gradient ring
-          RotationTransition(
-            turns: _controller,
-            child: CustomPaint(
-              size: Size(widget.size, widget.size),
-              painter: _CompactRingPainter(color: widget.color),
+        width: widget.size,
+        height: widget.size,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            // Rotating outer gradient ring
+            RotationTransition(
+              turns: _controller,
+              child: CustomPaint(
+                size: Size(widget.size, widget.size),
+                painter: _CompactRingPainter(color: widget.color),
+              ),
             ),
-          ),
-          // Center micro bolt
-          Icon(
-            Icons.bolt_rounded,
-            color: widget.color,
-            size: widget.size * 0.52,
-          ),
-        ],
-      ),
-    );
+            // Center micro bolt
+            Icon(
+              Icons.bolt_rounded,
+              color: widget.color,
+              size: widget.size * 0.52,
+            ),
+          ],
+        ),
+      );
 }
 
 class _CompactRingPainter extends CustomPainter {

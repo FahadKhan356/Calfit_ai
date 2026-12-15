@@ -5,6 +5,14 @@ import '../services/calories_calculator.dart';
 
 class BurnedCaloriesCard extends StatefulWidget {
   const BurnedCaloriesCard({super.key});
+  const BurnedCaloriesCard({
+    super.key,
+    this.burnedCalories,
+    this.sessions,
+  });
+
+  final int? burnedCalories;
+  final List<Map<String, dynamic>>? sessions;
 
   @override
   State<BurnedCaloriesCard> createState() => _BurnedCaloriesCardState();
@@ -19,8 +27,22 @@ class _BurnedCaloriesCardState extends State<BurnedCaloriesCard> {
   @override
   void initState() {
     super.initState();
+    _totalBurned = (widget.burnedCalories ?? 0).toDouble();
+    _sessions = widget.sessions ?? [];
     HomeDataRefreshNotifier.instance.addListener(_load);
     _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant BurnedCaloriesCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.burnedCalories != oldWidget.burnedCalories &&
+        widget.burnedCalories != null) {
+      _totalBurned = widget.burnedCalories!.toDouble();
+    }
+    if (widget.sessions != oldWidget.sessions && widget.sessions != null) {
+      _sessions = widget.sessions!;
+    }
   }
 
   @override
@@ -32,6 +54,12 @@ class _BurnedCaloriesCardState extends State<BurnedCaloriesCard> {
   Future<void> _load() async {
     final total = await CaloriesCalculator.fetchTodayBurned();
     final sessions = await CaloriesCalculator.fetchTodaySessions();
+    final results = await Future.wait<Object>([
+      CaloriesCalculator.fetchTodayBurned(),
+      CaloriesCalculator.fetchTodaySessions(),
+    ]);
+    final total = results[0] as double;
+    final sessions = results[1] as List<Map<String, dynamic>>;
     if (mounted) {
       setState(() {
         _totalBurned = total;

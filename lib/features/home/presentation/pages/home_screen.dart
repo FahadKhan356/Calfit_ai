@@ -249,6 +249,7 @@ class _HomeContentState extends State<_HomeContent>
   int _dailyGoalKcal = 2000;
   int _consumedKcal = 0;
   int _burnedKcal = 0;
+  List<Map<String, dynamic>> _workoutSessions = const [];
   double _proteinTarget = 0, _proteinConsumed = 0;
   double _carbsTarget = 0, _carbsConsumed = 0;
   double _fatTarget = 0, _fatConsumed = 0;
@@ -382,6 +383,7 @@ class _HomeContentState extends State<_HomeContent>
         WaterGoalResolver.resolve(user.id),
         StreakService.compute(user.id),
         CaloriesCalculator.fetchTodayBurned(),
+        CaloriesCalculator.fetchTodaySessions(),
       ]);
       if (generation != _loadGeneration) {
         return;
@@ -401,6 +403,7 @@ class _HomeContentState extends State<_HomeContent>
       final waterTarget = resolved[1] as int;
       final streakInfo = resolved[2] as StreakInfo;
       final burnedToday = (resolved[3] as double).round();
+      final workoutSessions = resolved[4] as List<Map<String, dynamic>>;
 
       debugPrint(
           'HomeScreen DB targets: dailyKcal=$dailyKcal (from DB: ${goals?.targetCalories}), protein=$proteinTarget, carbs=$carbsTarget, fat=$fatTarget, water=$waterTarget, burnedToday=$burnedToday');
@@ -453,6 +456,7 @@ class _HomeContentState extends State<_HomeContent>
           _dailyGoalKcal = dailyKcal;
           _consumedKcal = consumedCalories;
           _burnedKcal = burnedToday;
+          _workoutSessions = workoutSessions;
           _proteinTarget = proteinTarget;
           _carbsTarget = carbsTarget;
           _fatTarget = fatTarget;
@@ -816,6 +820,10 @@ class _HomeContentState extends State<_HomeContent>
               ),
               const SizedBox(height: 14),
               const BurnedCaloriesCard(),
+              BurnedCaloriesCard(
+                burnedCalories: _burnedKcal,
+                sessions: _workoutSessions,
+              ),
               const SizedBox(height: 14),
               _MacroRow(
                 animation: _entryController,

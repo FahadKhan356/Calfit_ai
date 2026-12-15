@@ -1,8 +1,9 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
-import '../../../../shared/theme/app_theme.dart';
 
-/// Frosted pill text input, live voice indicator, and send/mic controls for AI Coach chat.
+import '../../../core/theme/cf_tokens.dart';
+import '../../../shared/widgets/cf_widgets.dart';
+
+/// Flat athletic pill text input, live voice indicator, and volt send/mic controls for AI Coach chat.
 class ChatInputBar extends StatefulWidget {
   const ChatInputBar({
     required this.onSend,
@@ -86,18 +87,15 @@ class _ChatInputBarState extends State<ChatInputBar> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final borderColor = widget.isListening
-        ? const Color(0xFFEF4444).withValues(alpha: 0.78)
+    final c = context.cf;
+    final Color borderColor = widget.isListening
+        ? CF.error
         : _hasFocus
-            ? (isDark ? const Color(0xFF818CF8) : const Color(0xFF5B4BDB))
-                .withValues(alpha: 0.75)
-            : (isDark
-                ? AppDarkColors.border.withValues(alpha: 0.65)
-                : const Color(0xFFE0DCF5));
+            ? c.accentText
+            : c.border;
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(CF.pagePad, 6, CF.pagePad, 6),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -105,7 +103,6 @@ class _ChatInputBarState extends State<ChatInputBar> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: _VoiceStatusBanner(
-                isDark: isDark,
                 isListening: widget.isListening,
                 liveTranscript: widget.liveTranscript,
                 soundLevel: widget.soundLevel,
@@ -117,171 +114,146 @@ class _ChatInputBarState extends State<ChatInputBar> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              // Spacious frosted pill text field without nested inner box
+              // Flat athletic pill text field
               Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(27),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      constraints: const BoxConstraints(minHeight: 54),
-                      padding: const EdgeInsets.only(
-                        left: 20,
-                        right: 6,
-                        top: 3,
-                        bottom: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? const Color(0xFF1A1E2E).withValues(alpha: 0.88)
-                            : Colors.white.withValues(alpha: 0.94),
-                        borderRadius: BorderRadius.circular(27),
-                        border: Border.all(
-                          color: borderColor,
-                          width: (widget.isListening || _hasFocus) ? 1.5 : 1.1,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black
-                                .withValues(alpha: isDark ? 0.22 : 0.06),
-                            blurRadius: 16,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _textController,
-                              focusNode: _focusNode,
-                              enabled: !widget.isBusy,
-                              minLines: 1,
-                              maxLines: 4,
-                              textInputAction: TextInputAction.send,
-                              textAlignVertical: TextAlignVertical.center,
-                              onSubmitted: (_) => _submit(),
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 15,
-                                height: 1.35,
-                                fontWeight: FontWeight.w400,
-                                color: isDark
-                                    ? const Color(0xFFF8FAFC)
-                                    : const Color(0xFF1E1B3A),
-                              ),
-                              decoration: AppTheme.borderlessDecoration(
-                                hintText: widget.isListening
-                                    ? 'Listening… speak now'
-                                    : 'Ask anything about nutrition…',
-                                hintStyle: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 14.5,
-                                  height: 1.35,
-                                  color: widget.isListening
-                                      ? const Color(0xFFEF4444)
-                                      : (isDark
-                                          ? const Color(0xFF94A3B8)
-                                          : const Color(0xFF7A7699)),
-                                  fontWeight: widget.isListening
-                                      ? FontWeight.w500
-                                      : FontWeight.w400,
-                                ),
-                                contentPadding:
-                                    const EdgeInsets.symmetric(vertical: 12),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          // Mic icon with live active listening highlight
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 3),
-                            child: Semantics(
-                              button: true,
-                              label: widget.isListening
-                                  ? 'Stop voice input'
-                                  : 'Start voice input',
-                              child: Material(
-                                color: Colors.transparent,
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(20),
-                                  onTap: widget.isBusy ? null : widget.onMicTap,
-                                  child: Container(
-                                    width: 40,
-                                    height: 40,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: widget.isListening
-                                          ? const Color(0xFFEF4444)
-                                              .withValues(alpha: 0.14)
-                                          : Colors.transparent,
-                                    ),
-                                    child: Icon(
-                                      widget.isListening
-                                          ? Icons.mic_rounded
-                                          : Icons.mic_none_rounded,
-                                      size: 22,
-                                      color: widget.isListening
-                                          ? const Color(0xFFEF4444)
-                                          : (isDark
-                                              ? const Color(0xFFB4A8FF)
-                                              : const Color(0xFF5B4BDB)),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  constraints: const BoxConstraints(minHeight: 52),
+                  padding: const EdgeInsets.only(
+                    left: 18,
+                    right: 6,
+                    top: 3,
+                    bottom: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.surface,
+                    borderRadius: BorderRadius.circular(27),
+                    border: Border.all(
+                      color: borderColor,
+                      width: (widget.isListening || _hasFocus) ? 1.5 : 1.0,
                     ),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _textController,
+                          focusNode: _focusNode,
+                          enabled: !widget.isBusy,
+                          minLines: 1,
+                          maxLines: 4,
+                          textInputAction: TextInputAction.send,
+                          textAlignVertical: TextAlignVertical.center,
+                          onSubmitted: (_) => _submit(),
+                          cursorColor: c.accentText,
+                          style: CFType.body(
+                            15,
+                            color: c.text,
+                            weight: FontWeight.w500,
+                            height: 1.35,
+                          ),
+                          decoration: InputDecoration(
+                            hintText: widget.isListening
+                                ? 'Listening… speak now'
+                                : 'Ask your coach anything…',
+                            hintStyle: CFType.body(
+                              14.5,
+                              color: widget.isListening ? CF.error : c.textMuted,
+                              weight: widget.isListening
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                              height: 1.35,
+                            ),
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            disabledBorder: InputBorder.none,
+                            filled: false,
+                            isDense: true,
+                            contentPadding:
+                                const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      // Mic icon with active listening state
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 3),
+                        child: Semantics(
+                          button: true,
+                          label: widget.isListening
+                              ? 'Stop voice input'
+                              : 'Start voice input',
+                          child: Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(20),
+                              onTap: widget.isBusy ? null : widget.onMicTap,
+                              child: Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: widget.isListening
+                                      ? CF.error.withValues(alpha: 0.14)
+                                      : Colors.transparent,
+                                ),
+                                child: Icon(
+                                  widget.isListening
+                                      ? Icons.mic_rounded
+                                      : Icons.mic_none_rounded,
+                                  size: 22,
+                                  color: widget.isListening
+                                      ? CF.error
+                                      : c.textMuted,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
               const SizedBox(width: 10),
-              // 50 px round purple send button aligned cleanly with the 54 px pill
+              // 50 px circular volt send button
               Padding(
-                padding: const EdgeInsets.only(bottom: 2),
-                child: Container(
-                  width: 50,
-                  height: 50,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: const Color(0xFF5B4BDB),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF5B4BDB).withValues(alpha: 0.35),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(25),
-                      onTap: widget.isBusy
-                          ? null
-                          : (widget.isListening ? widget.onMicTap : _submit),
-                      child: Center(
-                        child: widget.isBusy
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                      Colors.white),
-                                ),
-                              )
-                            : const Icon(
-                                Icons.send_rounded,
-                                size: 20,
-                                color: Colors.white,
+                padding: const EdgeInsets.only(bottom: 1),
+                child: CFPressable(
+                  onTap: () {
+                    if (widget.isBusy) return;
+                    if (widget.isListening) {
+                      widget.onMicTap?.call();
+                    } else {
+                      _submit();
+                    }
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    width: 50,
+                    height: 50,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: widget.isBusy ? c.surfaceHigh : CF.volt,
+                    ),
+                    child: Center(
+                      child: widget.isBusy
+                          ? SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                valueColor:
+                                    AlwaysStoppedAnimation<Color>(c.accentText),
                               ),
-                      ),
+                            )
+                          : const Icon(
+                              Icons.arrow_upward_rounded,
+                              size: 23,
+                              color: CF.onVolt,
+                            ),
                     ),
                   ),
                 ),
@@ -296,7 +268,6 @@ class _ChatInputBarState extends State<ChatInputBar> {
 
 class _VoiceStatusBanner extends StatelessWidget {
   const _VoiceStatusBanner({
-    required this.isDark,
     required this.isListening,
     required this.liveTranscript,
     required this.soundLevel,
@@ -305,7 +276,6 @@ class _VoiceStatusBanner extends StatelessWidget {
     this.onStopSpeaking,
   });
 
-  final bool isDark;
   final bool isListening;
   final String liveTranscript;
   final double soundLevel;
@@ -315,119 +285,98 @@ class _VoiceStatusBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.cf;
     final normalizedLevel = soundLevel.clamp(0.0, 10.0) / 10.0;
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(
-            color: isDark
-                ? const Color(0xFF1A1E2E).withValues(alpha: 0.90)
-                : Colors.white.withValues(alpha: 0.90),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: isListening
-                  ? const Color(0xFFEF4444).withValues(alpha: 0.45)
-                  : const Color(0xFF5B4BDB).withValues(alpha: 0.35),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(CF.rTile),
+        border: Border.all(
+          color: isListening
+              ? CF.error.withValues(alpha: 0.55)
+              : c.accentText.withValues(alpha: 0.55),
+        ),
+      ),
+      child: Row(
+        children: [
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            width: 10 + normalizedLevel * 4,
+            height: 10 + normalizedLevel * 4,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: isListening ? CF.error : CF.volt,
             ),
           ),
-          child: Row(
-            children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 120),
-                width: 10 + normalizedLevel * 4,
-                height: 10 + normalizedLevel * 4,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isListening
-                      ? const Color(0xFFEF4444)
-                      : const Color(0xFF5B4BDB),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  isListening
-                      ? (liveTranscript.isNotEmpty
-                          ? liveTranscript
-                          : 'Listening… speak your question')
-                      : 'AI Coach is speaking…',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: isDark
-                        ? const Color(0xFFF8FAFC)
-                        : const Color(0xFF1E1B3A),
-                  ),
-                ),
-              ),
-              if (isListening) ...[
-                if (onCancel != null)
-                  TextButton(
-                    onPressed: onCancel,
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      minimumSize: const Size(0, 30),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: Text(
-                      'Cancel',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: isDark
-                            ? const Color(0xFF94A3B8)
-                            : const Color(0xFF6B7280),
-                      ),
-                    ),
-                  ),
-                if (onDone != null)
-                  TextButton(
-                    onPressed: onDone,
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      minimumSize: const Size(0, 30),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: Text(
-                      liveTranscript.trim().isNotEmpty ? 'Send' : 'Stop',
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF5B4BDB),
-                      ),
-                    ),
-                  ),
-              ] else if (onStopSpeaking != null) ...[
-                TextButton(
-                  onPressed: onStopSpeaking,
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    minimumSize: const Size(0, 30),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: const Text(
-                    'Stop',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFFEF4444),
-                    ),
-                  ),
-                ),
-              ],
-            ],
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              isListening
+                  ? (liveTranscript.isNotEmpty
+                      ? liveTranscript
+                      : 'Listening… speak your question')
+                  : 'AI Coach is speaking…',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: CFType.title(13, color: c.text, weight: FontWeight.w600),
+            ),
           ),
-        ),
+          if (isListening) ...[
+            if (onCancel != null)
+              TextButton(
+                onPressed: onCancel,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(0, 30),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text(
+                  'Cancel',
+                  style: CFType.title(
+                    12,
+                    color: c.textMuted,
+                    weight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            if (onDone != null)
+              TextButton(
+                onPressed: onDone,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(0, 30),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text(
+                  liveTranscript.trim().isNotEmpty ? 'Send' : 'Stop',
+                  style: CFType.title(
+                    12,
+                    color: c.accentText,
+                    weight: FontWeight.w800,
+                  ),
+                ),
+              ),
+          ] else if (onStopSpeaking != null) ...[
+            TextButton(
+              onPressed: onStopSpeaking,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: const Size(0, 30),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(
+                'Stop',
+                style: CFType.title(
+                  12,
+                  color: CF.error,
+                  weight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

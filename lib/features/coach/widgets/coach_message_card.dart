@@ -1,13 +1,13 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/theme/cf_tokens.dart';
+import '../../../shared/widgets/cf_widgets.dart';
 import '../models/coach_response.dart';
 import '../providers/coach_controller.dart';
 import 'coach_block_renderer.dart';
-import '../../../shared/theme/app_theme.dart';
 
-/// Renders either a user speech bubble or a rich glassmorphic coach reply card.
+/// Renders either a user volt bubble or a flat athletic coach reply card.
 class CoachMessageCard extends StatelessWidget {
   const CoachMessageCard({
     required this.message,
@@ -37,247 +37,194 @@ class CoachMessageCard extends StatelessWidget {
     return _buildCoachReplyCard(context);
   }
 
-  /// User bubble: translucent glassmorphic purple bubble with blur, subtle white border, and 4px tail corner.
+  /// User bubble: electric volt fill with black [CF.onVolt] text and 4px tail corner.
   Widget _buildUserBubble() {
     return Align(
       alignment: Alignment.centerRight,
       child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 6),
+        margin: const EdgeInsets.symmetric(vertical: 4),
         constraints: const BoxConstraints(maxWidth: 290),
-        child: ClipRRect(
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(16),
-            topRight: Radius.circular(16),
-            bottomLeft: Radius.circular(16),
-            bottomRight: Radius.circular(4), // 4 px tail corner
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: const BoxDecoration(
+          color: CF.volt,
+          borderRadius: BorderRadius.only(
+            topLeft: Radius.circular(18),
+            topRight: Radius.circular(18),
+            bottomLeft: Radius.circular(18),
+            bottomRight: Radius.circular(4),
           ),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    const Color(0xFF6352E8).withValues(alpha: 0.78),
-                    const Color(0xFF5140D0).withValues(alpha: 0.84),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(16),
-                  topRight: Radius.circular(16),
-                  bottomLeft: Radius.circular(16),
-                  bottomRight: Radius.circular(4),
-                ),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.35),
-                  width: 1.0,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF5B4BDB).withValues(alpha: 0.25),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Text(
-                message.userText ?? '',
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w500,
-                  color: Colors.white,
-                  height: 1.35,
-                ),
-              ),
-            ),
+        ),
+        child: Text(
+          message.userText ?? '',
+          style: CFType.body(
+            14.5,
+            color: CF.onVolt,
+            weight: FontWeight.w600,
+            height: 1.35,
           ),
         ),
       ),
     );
   }
 
-  /// Coach reply card: transparent glass card with blur 16, subtle tint and responsive dark/light colors.
+  /// Coach reply card: flat [c.surface] card with 1px [c.border].
   Widget _buildCoachReplyCard(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final c = context.cf;
     final response = message.coachResponse ??
         const CoachResponse(headline: 'AI Coach', summary: '');
     final timeStr = DateFormat.jm().format(message.timestamp);
 
-    // Highly transparent glassmorphic aesthetic matching user request
-    final cardBg = isDark
-        ? const Color(0xFF1E1714).withValues(alpha: 0.25)
-        : Colors.white.withValues(alpha: 0.25);
-    final cardBorder = isDark
-        ? AppDarkColors.border.withValues(alpha: 0.38)
-        : Colors.white.withValues(alpha: 0.60);
-
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 8),
-        constraints: const BoxConstraints(maxWidth: 340),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-              decoration: BoxDecoration(
-                color: cardBg,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: cardBorder,
-                  width: 1.0,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.20 : 0.04),
-                    blurRadius: 16,
-                    offset: const Offset(0, 4),
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        constraints: const BoxConstraints(maxWidth: 344),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        decoration: c.card(radius: CF.rCard),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Label row: AI COACH · time + Listen toggle
+            Row(
+              children: [
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: const BoxDecoration(
+                    color: CF.volt,
+                    shape: BoxShape.circle,
                   ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Label row: AI COACH · time + Listen toggle
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'AI COACH · $timeStr',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: isDark
-                                ? const Color(0xFF9E8FFF)
-                                : const Color(0xFF5B4BDB),
-                            letterSpacing: 0.6,
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    'AI COACH · $timeStr',
+                    style: CFType.label(color: c.accentText, size: 10.5),
+                  ),
+                ),
+                if (onTapSpeak != null && response.spokenText.isNotEmpty)
+                  Semantics(
+                    button: true,
+                    label: isSpeaking
+                        ? 'Stop voice playback'
+                        : 'Listen to coach reply',
+                    child: CFPressable(
+                      onTap: onTapSpeak!,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isSpeaking
+                              ? CF.error.withValues(alpha: 0.14)
+                              : c.surfaceAlt,
+                          borderRadius: BorderRadius.circular(CF.rPill),
+                          border: Border.all(
+                            color: isSpeaking
+                                ? CF.error.withValues(alpha: 0.4)
+                                : c.borderSubtle,
                           ),
                         ),
-                      ),
-                      if (onTapSpeak != null && response.spokenText.isNotEmpty)
-                        Semantics(
-                          button: true,
-                          label: isSpeaking
-                              ? 'Stop voice playback'
-                              : 'Listen to coach reply',
-                          child: InkWell(
-                            onTap: onTapSpeak,
-                            borderRadius: BorderRadius.circular(12),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 3,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    isSpeaking
-                                        ? Icons.stop_circle_rounded
-                                        : Icons.volume_up_rounded,
-                                    size: 16,
-                                    color: isSpeaking
-                                        ? const Color(0xFFEF4444)
-                                        : (isDark
-                                            ? const Color(0xFF9E8FFF)
-                                            : const Color(0xFF5B4BDB)),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    isSpeaking ? 'Stop' : 'Listen',
-                                    style: TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: isSpeaking
-                                          ? const Color(0xFFEF4444)
-                                          : (isDark
-                                              ? const Color(0xFF9E8FFF)
-                                              : const Color(0xFF5B4BDB)),
-                                    ),
-                                  ),
-                                ],
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isSpeaking
+                                  ? Icons.stop_circle_rounded
+                                  : Icons.volume_up_rounded,
+                              size: 14,
+                              color: isSpeaking ? CF.error : c.accentText,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              isSpeaking ? 'STOP' : 'LISTEN',
+                              style: CFType.label(
+                                size: 9.5,
+                                color: isSpeaking ? CF.error : c.text,
                               ),
                             ),
-                          ),
+                          ],
                         ),
-                    ],
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 8),
+              ],
+            ),
+            const SizedBox(height: 10),
 
-                  // Headline
-                  if (response.headline.isNotEmpty)
-                    Text(
-                      response.headline,
-                      style: TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w800,
-                        color: isDark ? AppDarkColors.textPrimary : const Color(0xFF1E1B3A),
-                        height: 1.3,
-                      ),
+            // Headline
+            if (response.headline.isNotEmpty)
+              Text(
+                response.headline,
+                style: CFType.title(
+                  16,
+                  color: c.text,
+                  weight: FontWeight.w800,
+                ),
+              ),
+
+            // Summary
+            if (response.summary.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                response.summary,
+                style: CFType.body(
+                  13.5,
+                  color: c.textMuted,
+                  height: 1.45,
+                ),
+              ),
+            ],
+
+            // Visual Blocks (progress_bars, charts, rings)
+            if (response.blocks.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              CoachBlockRenderer(blocks: response.blocks),
+            ],
+
+            // Action Chips
+            if (response.actions.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (int i = 0; i < response.actions.length; i++)
+                    _buildActionChip(
+                      context,
+                      response.actions[i],
+                      isFirst: i == 0,
                     ),
-
-                  // Summary
-                  if (response.summary.isNotEmpty) ...[
-                    const SizedBox(height: 5),
-                    Text(
-                      response.summary,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w500,
-                        color: isDark ? AppDarkColors.textSecondary : const Color(0xFF4A4670),
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
-
-                  // Visual Blocks (progress_bars, charts, rings)
-                  if (response.blocks.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    CoachBlockRenderer(blocks: response.blocks),
-                  ],
-
-                  // Action Chips
-                  if (response.actions.isNotEmpty) ...[
-                    const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (int i = 0; i < response.actions.length; i++)
-                          _buildActionChip(response.actions[i], isFirst: i == 0, isDark: isDark),
-                      ],
-                    ),
-                  ],
-
-                  // Followup Prompt Chips
-                  if (response.followups.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final followup in response.followups)
-                          _buildFollowupChip(followup, isDark: isDark),
-                      ],
-                    ),
-                  ],
                 ],
               ),
-            ),
-          ),
+            ],
+
+            // Followup Prompt Chips
+            if (response.followups.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final followup in response.followups)
+                    _buildFollowupChip(context, followup),
+                ],
+              ),
+            ],
+          ],
         ),
       ),
     );
   }
 
-  /// Action chips: first filled purple, others translucent frosted glass.
-  Widget _buildActionChip(CoachActionItem action, {required bool isFirst, required bool isDark}) {
+  /// Action chips: first filled volt with [CF.onVolt], others flat [c.surfaceAlt] with border.
+  Widget _buildActionChip(
+    BuildContext context,
+    CoachActionItem action, {
+    required bool isFirst,
+  }) {
+    final c = context.cf;
     IconData iconData = Icons.touch_app_rounded;
     if (action.icon == 'water_drop') {
       iconData = Icons.water_drop_rounded;
@@ -285,103 +232,72 @@ class CoachMessageCard extends StatelessWidget {
       iconData = Icons.restaurant_rounded;
     }
 
-    final chipBg = isFirst
-        ? const Color(0xFF5B4BDB).withValues(alpha: 0.88)
-        : (isDark
-            ? AppDarkColors.surfaceAlt.withValues(alpha: 0.25)
-            : Colors.white.withValues(alpha: 0.28));
-    final chipBorder = isFirst
-        ? Border.all(color: Colors.white.withValues(alpha: 0.30), width: 1.0)
-        : Border.all(
-            color: isDark
-                ? AppDarkColors.border.withValues(alpha: 0.40)
-                : Colors.white.withValues(alpha: 0.65),
-            width: 1.0,
-          );
-    final contentColor = isFirst
-        ? Colors.white
-        : (isDark ? AppDarkColors.textPrimary : const Color(0xFF5B4BDB));
+    final Color contentColor = isFirst ? CF.onVolt : c.text;
 
-    return GestureDetector(
+    return CFPressable(
       onTap: () => onTapAction(action),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: chipBg,
-              borderRadius: BorderRadius.circular(20),
-              border: chipBorder,
-              boxShadow: [
-                BoxShadow(
-                  color: isFirst
-                      ? const Color(0xFF5B4BDB).withValues(alpha: 0.25)
-                      : Colors.black.withValues(alpha: isDark ? 0.15 : 0.03),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(
+          color: isFirst ? CF.volt : c.surfaceAlt,
+          borderRadius: BorderRadius.circular(CF.rPill),
+          border: isFirst ? null : Border.all(color: c.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              iconData,
+              size: 15,
+              color: isFirst ? CF.onVolt : c.accentText,
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  iconData,
-                  size: 15,
-                  color: contentColor,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  action.label,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: contentColor,
-                  ),
-                ),
-              ],
+            const SizedBox(width: 6),
+            Text(
+              action.label,
+              style: CFType.title(
+                12.5,
+                color: contentColor,
+                weight: isFirst ? FontWeight.w800 : FontWeight.w600,
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
   }
 
-  /// Small followup question chip under actions with transparent frosted glass style.
-  Widget _buildFollowupChip(String text, {required bool isDark}) {
-    return GestureDetector(
+  /// Small followup question chip under actions.
+  Widget _buildFollowupChip(BuildContext context, String text) {
+    final c = context.cf;
+    return CFPressable(
       onTap: () => onTapFollowup(text),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? AppDarkColors.surfaceAlt.withValues(alpha: 0.20)
-                  : Colors.white.withValues(alpha: 0.25),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: isDark
-                    ? AppDarkColors.border.withValues(alpha: 0.35)
-                    : Colors.white.withValues(alpha: 0.60),
-                width: 0.8,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+        decoration: BoxDecoration(
+          color: c.surfaceAlt,
+          borderRadius: BorderRadius.circular(CF.rPill),
+          border: Border.all(color: c.borderSubtle),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                text,
+                style: CFType.title(
+                  11.5,
+                  color: c.text,
+                  weight: FontWeight.w600,
+                ),
               ),
             ),
-            child: Text(
-              text,
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 11.5,
-                fontWeight: FontWeight.w500,
-                color: isDark ? const Color(0xFFC4B8FF) : const Color(0xFF5B4BDB),
-              ),
+            const SizedBox(width: 4),
+            Icon(
+              Icons.arrow_forward_rounded,
+              size: 13,
+              color: c.accentText,
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -420,61 +336,43 @@ class _PulsingDotState extends State<_PulsingDot>
 
   @override
   Widget build(BuildContext context) {
+    final c = context.cf;
     return AnimatedBuilder(
       animation: _ctrl,
       builder: (context, _) => Container(
-        width: 6.5,
-        height: 6.5,
+        width: 7,
+        height: 7,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: const Color(0xFF5B4BDB).withValues(alpha: 0.3 + _ctrl.value * 0.7),
+          color: c.accentText.withValues(alpha: 0.28 + _ctrl.value * 0.72),
         ),
       ),
     );
   }
 }
 
-/// Standalone 3-dot typing indicator inside a glass card.
+/// Standalone 3-dot typing indicator inside a flat athletic card.
 class CoachThinkingBubble extends StatelessWidget {
   const CoachThinkingBubble({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final c = context.cf;
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 8),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? const Color(0xFF1E1714).withValues(alpha: 0.25)
-                    : Colors.white.withValues(alpha: 0.25),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: isDark
-                      ? AppDarkColors.border.withValues(alpha: 0.38)
-                      : Colors.white.withValues(alpha: 0.60),
-                  width: 1.0,
-                ),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _PulsingDot(delay: 0),
-                  SizedBox(width: 5),
-                  _PulsingDot(delay: 180),
-                  SizedBox(width: 5),
-                  _PulsingDot(delay: 360),
-                ],
-              ),
-            ),
-          ),
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+        decoration: c.card(radius: CF.rCard),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _PulsingDot(delay: 0),
+            SizedBox(width: 6),
+            _PulsingDot(delay: 180),
+            SizedBox(width: 6),
+            _PulsingDot(delay: 360),
+          ],
         ),
       ),
     );

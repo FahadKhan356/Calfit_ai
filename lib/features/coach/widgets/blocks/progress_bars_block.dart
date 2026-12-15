@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+
+import '../../../../core/theme/cf_tokens.dart';
+import '../../../../shared/widgets/cf_widgets.dart';
 import '../../models/coach_response.dart';
 
-/// Progress bars block: height 6, rounded, track in soft tint, fill in given color.
+/// Progress bars block: rounded athletic bars with condensed scoreboard values.
 class ProgressBarsBlock extends StatelessWidget {
   const ProgressBarsBlock({super.key, required this.block});
 
@@ -10,89 +13,87 @@ class ProgressBarsBlock extends StatelessWidget {
   Color _resolveColor(String name) {
     switch (name.toLowerCase()) {
       case 'protein':
-        return const Color(0xFFF97316);
+        return CF.protein;
+      case 'carbs':
+        return CF.carbs;
+      case 'fat':
+        return CF.fat;
       case 'water':
-        return const Color(0xFF06B6D4);
+        return CF.water;
       case 'calories':
       default:
-        return const Color(0xFF5B4BDB);
-    }
-  }
-
-  Color _resolveTrack(String name) {
-    switch (name.toLowerCase()) {
-      case 'protein':
-        return const Color(0xFFFFE4C7);
-      case 'water':
-        return const Color(0xFFCFF3F8);
-      case 'calories':
-      default:
-        return const Color(0xFFEDE9FF);
+        return CF.volt;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final c = context.cf;
     final items = block.items.whereType<CoachProgressBarItem>().toList();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (block.title.isNotEmpty) ...[
-          Text(
-            block.title,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: isDark ? const Color(0xFFFAF4EE) : const Color(0xFF4A4670),
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: c.surfaceAlt,
+        borderRadius: BorderRadius.circular(CF.rTile),
+        border: Border.all(color: c.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (block.title.isNotEmpty) ...[
+            Text(
+              block.title.toUpperCase(),
+              style: CFType.label(color: c.textMuted, size: 10.5),
             ),
-          ),
-          const SizedBox(height: 8),
-        ],
-        for (final item in items) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Column(
+            const SizedBox(height: 10),
+          ],
+          for (int i = 0; i < items.length; i++) ...[
+            if (i > 0) const SizedBox(height: 10),
+            Column(
               children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      item.label,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: isDark ? const Color(0xFFFAF4EE) : const Color(0xFF1E1B3A),
+                      items[i].label,
+                      style: CFType.title(
+                        12.5,
+                        color: c.text,
+                        weight: FontWeight.w600,
                       ),
                     ),
-                    Text(
-                      '${item.value.toInt()} / ${item.target.toInt()} ${item.unit}',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
-                        color: isDark ? const Color(0xFFB8A79B) : const Color(0xFF7A7699),
-                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text(
+                          '${items[i].value.toInt()}',
+                          style: CFType.number(15, color: c.text),
+                        ),
+                        Text(
+                          ' / ${items[i].target.toInt()} ${items[i].unit}',
+                          style: CFType.body(11.5, color: c.textMuted),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-                const SizedBox(height: 4),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(99),
-                  child: LinearProgressIndicator(
-                    value: item.target > 0 ? (item.value / item.target).clamp(0.0, 1.0) : 0.0,
-                    minHeight: 6,
-                    backgroundColor: isDark
-                        ? Colors.white.withValues(alpha: 0.12)
-                        : _resolveTrack(item.color),
-                    valueColor: AlwaysStoppedAnimation<Color>(_resolveColor(item.color)),
-                  ),
+                const SizedBox(height: 6),
+                CFBar(
+                  value: items[i].target > 0
+                      ? (items[i].value / items[i].target).clamp(0.0, 1.0)
+                      : 0.0,
+                  color: _resolveColor(items[i].color),
+                  height: 7,
+                  trackColor: c.track,
                 ),
               ],
             ),
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }

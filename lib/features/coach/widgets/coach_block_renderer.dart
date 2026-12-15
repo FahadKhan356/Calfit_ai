@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/cf_tokens.dart';
 import '../models/coach_response.dart';
 import 'blocks/bar_chart_block.dart';
 import 'blocks/line_chart_block.dart';
@@ -36,7 +37,7 @@ class CoachBlockRenderer extends StatelessWidget {
           rendered = RingBlock(block: block);
           break;
         case 'stat_row':
-          rendered = _buildStatRow(block);
+          rendered = _buildStatRow(context, block);
           break;
         default:
           rendered = null; // Unknown types ignored safely
@@ -56,7 +57,8 @@ class CoachBlockRenderer extends StatelessWidget {
     );
   }
 
-  Widget _buildStatRow(CoachBlock block) {
+  Widget _buildStatRow(BuildContext context, CoachBlock block) {
+    final c = context.cf;
     final items = block.items.whereType<CoachStatRowItem>().toList();
     if (items.isEmpty) return const SizedBox.shrink();
 
@@ -66,30 +68,27 @@ class CoachBlockRenderer extends StatelessWidget {
           if (i > 0) const SizedBox(width: 8),
           Expanded(
             child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
               decoration: BoxDecoration(
-                color: const Color(0xFFEDE9FF).withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(12),
+                color: c.surfaceAlt,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: c.borderSubtle),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    items[i].label,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: Color(0xFF7A7699),
-                    ),
+                    items[i].label.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: CFType.label(color: c.textMuted, size: 9.5),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 4),
                   Text(
                     items[i].value,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF1E1B3A),
-                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: CFType.number(18, color: c.text),
                   ),
                 ],
               ),

@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/cf_tokens.dart';
+
 /// Supported visual states of the AI Intelligence Orb.
 enum OrbState { idle, listening, thinking, speaking }
 
@@ -44,7 +46,9 @@ class _AiOrbBackgroundState extends State<AiOrbBackground>
 
   @override
   Widget build(BuildContext context) {
-    final bool disableAnimations = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final bool disableAnimations =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
 
     if (disableAnimations) {
       return RepaintBoundary(
@@ -53,6 +57,7 @@ class _AiOrbBackgroundState extends State<AiOrbBackground>
             progress: 0.0,
             state: widget.state,
             centerYRatio: widget.centerYRatio,
+            isDark: isDark,
           ),
           size: Size.infinite,
         ),
@@ -67,6 +72,7 @@ class _AiOrbBackgroundState extends State<AiOrbBackground>
             progress: _ctrl.value,
             state: widget.state,
             centerYRatio: widget.centerYRatio,
+            isDark: isDark,
           ),
           size: Size.infinite,
         ),
@@ -80,11 +86,13 @@ class _AiOrbPainter extends CustomPainter {
     required this.progress,
     required this.state,
     required this.centerYRatio,
+    required this.isDark,
   });
 
   final double progress;
   final OrbState state;
   final double centerYRatio;
+  final bool isDark;
 
   // Statically assigned unique speeds and phases for 8 points per layer
   // so shapes morph organically and never visibly repeat.
@@ -112,24 +120,29 @@ class _AiOrbPainter extends CustomPainter {
     };
     final double elapsedSec = progress * 280.0 * speedMult;
 
+    final Color accent = isDark ? CF.volt : CF.voltDeep;
+    final Color coreGlowColor = state == OrbState.listening
+        ? CF.error
+        : CF.volt;
+
     // ─────────────────────────────────────────────
-    // 1. Center Soft White Glow (46 px radial)
+    // 1. Center Subtle Athletic Glow (54 px radial)
     // ─────────────────────────────────────────────
     final double glowAlpha = switch (state) {
-      OrbState.thinking => 0.95,
-      OrbState.listening => 0.92,
-      OrbState.speaking => 0.88,
-      OrbState.idle => 0.80,
+      OrbState.thinking => isDark ? 0.24 : 0.20,
+      OrbState.listening => isDark ? 0.22 : 0.16,
+      OrbState.speaking => isDark ? 0.18 : 0.14,
+      OrbState.idle => isDark ? 0.12 : 0.10,
     };
     final Paint centerGlow = Paint()
       ..shader = RadialGradient(
         colors: [
-          Colors.white.withValues(alpha: glowAlpha),
-          Colors.white.withValues(alpha: 0.0),
+          coreGlowColor.withValues(alpha: glowAlpha),
+          coreGlowColor.withValues(alpha: 0.0),
         ],
         stops: const [0.0, 1.0],
-      ).createShader(Rect.fromCircle(center: center, radius: 46.0));
-    canvas.drawCircle(center, 46.0, centerGlow);
+      ).createShader(Rect.fromCircle(center: center, radius: 54.0));
+    canvas.drawCircle(center, 54.0, centerGlow);
 
     // ─────────────────────────────────────────────
     // 2. Breathing Scales over 8s sine cycle
@@ -144,8 +157,10 @@ class _AiOrbPainter extends CustomPainter {
     };
 
     final double scale1 = 1.0 + breathAmp * math.sin(elapsedSec * breathCycle);
-    final double scale2 = 1.0 + breathAmp * math.sin((elapsedSec - 0.6) * breathCycle);
-    final double scale3 = 1.0 + breathAmp * math.sin((elapsedSec - 1.2) * breathCycle);
+    final double scale2 =
+        1.0 + breathAmp * math.sin((elapsedSec - 0.6) * breathCycle);
+    final double scale3 =
+        1.0 + breathAmp * math.sin((elapsedSec - 1.2) * breathCycle);
 
     // Rotation angles
     final double rot1 = (2 * math.pi) * (elapsedSec / 40.0);
@@ -170,14 +185,17 @@ class _AiOrbPainter extends CustomPainter {
       amp: 0.14,
     );
 
+    final bool active = state == OrbState.thinking || state == OrbState.listening;
+    final innerMid = isDark ? CF.dark.surfaceHigh : CF.light.surfaceHigh;
+
     final Paint fillPaint1 = Paint()
       ..shader = RadialGradient(
-        center: const Alignment(-0.35, -0.35), // Top-left highlight
+        center: const Alignment(-0.35, -0.35),
         radius: 1.0,
         colors: [
-          Color.fromRGBO(237, 233, 255, state == OrbState.thinking ? 0.98 : 0.90),
-          Color.fromRGBO(167, 155, 250, state == OrbState.thinking ? 0.68 : 0.55),
-          Color.fromRGBO(124, 108, 240, state == OrbState.thinking ? 0.35 : 0.25),
+          coreGlowColor.withValues(alpha: active ? (isDark ? 0.22 : 0.20) : (isDark ? 0.14 : 0.14)),
+          innerMid.withValues(alpha: active ? (isDark ? 0.34 : 0.26) : (isDark ? 0.24 : 0.18)),
+          accent.withValues(alpha: isDark ? 0.04 : 0.03),
         ],
         stops: const [0.0, 0.55, 1.0],
       ).createShader(Rect.fromCircle(center: center, radius: 95.0 * scale1));
@@ -200,7 +218,8 @@ class _AiOrbPainter extends CustomPainter {
     final Paint strokePaint2 = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2
-      ..color = const Color.fromRGBO(124, 108, 240, 0.50);
+      ..color = (state == OrbState.listening ? CF.error : accent)
+          .withValues(alpha: active ? 0.36 : 0.22);
 
     canvas.drawPath(path2, strokePaint2);
 
@@ -220,7 +239,8 @@ class _AiOrbPainter extends CustomPainter {
     final Paint strokePaint3 = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0
-      ..color = const Color.fromRGBO(124, 108, 240, 0.22);
+      ..color = (state == OrbState.listening ? CF.error : accent)
+          .withValues(alpha: active ? 0.18 : 0.10);
 
     canvas.drawPath(path3, strokePaint3);
   }
@@ -241,7 +261,8 @@ class _AiOrbPainter extends CustomPainter {
 
     for (int i = 0; i < count; i++) {
       final double angle = rotation + (i * 2 * math.pi / count);
-      final double r = baseRadius * (1.0 + amp * math.sin(t * speeds[i] + phases[i]));
+      final double r =
+          baseRadius * (1.0 + amp * math.sin(t * speeds[i] + phases[i]));
       points.add(Offset(
         center.dx + r * math.cos(angle),
         center.dy + r * math.sin(angle),
@@ -274,5 +295,6 @@ class _AiOrbPainter extends CustomPainter {
   bool shouldRepaint(covariant _AiOrbPainter oldDelegate) =>
       oldDelegate.progress != progress ||
       oldDelegate.state != state ||
-      oldDelegate.centerYRatio != centerYRatio;
+      oldDelegate.centerYRatio != centerYRatio ||
+      oldDelegate.isDark != isDark;
 }

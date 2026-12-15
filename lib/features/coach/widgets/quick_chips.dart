@@ -1,23 +1,24 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
-import '../../../../shared/theme/app_theme.dart';
 
-/// Horizontal glass chips shown above the input bar.
+import '../../../core/theme/cf_tokens.dart';
+import '../../../shared/widgets/cf_widgets.dart';
+
+/// Horizontal athletic prompt pills shown above the input bar.
 /// Offers quick insight queries: "Today's balance", "Macro gaps", "Hydration", "Weekly trend".
 class QuickChips extends StatelessWidget {
-  final ValueChanged<String> onSelect;
-  final bool isBusy;
-
   const QuickChips({
     super.key,
     required this.onSelect,
     this.isBusy = false,
   });
 
+  final ValueChanged<String> onSelect;
+  final bool isBusy;
+
   static const List<_QuickChipItem> _items = [
     _QuickChipItem(
       label: "Today's balance",
-      icon: Icons.history_rounded,
+      icon: Icons.bolt_rounded,
       query: "How's my calorie balance today?",
     ),
     _QuickChipItem(
@@ -27,7 +28,7 @@ class QuickChips extends StatelessWidget {
     ),
     _QuickChipItem(
       label: 'Hydration',
-      icon: Icons.water_drop_outlined,
+      icon: Icons.water_drop_rounded,
       query: 'How is my hydration status today?',
     ),
     _QuickChipItem(
@@ -42,7 +43,7 @@ class QuickChips extends StatelessWidget {
     return SizedBox(
       height: 38,
       child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: CF.pagePad),
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
         itemCount: _items.length,
@@ -56,80 +57,55 @@ class QuickChips extends StatelessWidget {
   }
 
   Widget _buildChip(BuildContext context, _QuickChipItem item) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final chipBg = isDark
-        ? const Color(0xFF1E1714).withValues(alpha: 0.25)
-        : Colors.white.withValues(alpha: 0.25);
-    final chipBorder = isDark
-        ? AppDarkColors.border.withValues(alpha: 0.40)
-        : Colors.white.withValues(alpha: 0.60);
-    final contentColor = isDark
-        ? const Color(0xFFB4A8FF)
-        : const Color(0xFF5B4BDB);
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: isBusy ? null : () => onSelect(item.query),
-        borderRadius: BorderRadius.circular(20),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: chipBg,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: chipBorder,
-                  width: 1.0,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.20 : 0.03),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    item.icon,
-                    size: 15,
-                    color: contentColor,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    item.label,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: contentColor,
-                      letterSpacing: -0.1,
-                    ),
-                  ),
-                ],
+    final c = context.cf;
+    final chip = AnimatedOpacity(
+      duration: const Duration(milliseconds: 160),
+      opacity: isBusy ? 0.5 : 1.0,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(CF.rPill),
+          border: Border.all(color: c.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              item.icon,
+              size: 15,
+              color: c.accentText,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              item.label,
+              style: CFType.title(
+                12.5,
+                color: c.text,
+                weight: FontWeight.w600,
               ),
             ),
-          ),
+          ],
         ),
       ),
+    );
+
+    if (isBusy) return chip;
+    return CFPressable(
+      onTap: () => onSelect(item.query),
+      child: chip,
     );
   }
 }
 
 class _QuickChipItem {
-  final String label;
-  final IconData icon;
-  final String query;
-
   const _QuickChipItem({
     required this.label,
     required this.icon,
     required this.query,
   });
+
+  final String label;
+  final IconData icon;
+  final String query;
 }

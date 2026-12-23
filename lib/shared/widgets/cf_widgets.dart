@@ -590,8 +590,7 @@ class CFListRow extends StatelessWidget {
   }
 }
 
-/// Calfit AI brand mark: volt rounded square with a bolt + optional wordmark.
-/// Use instead of the old Nibblo image logo.
+/// Official Calfit AI brand mark & horizontal lockup from `assets/calfit-branding/`.
 class CFLogo extends StatelessWidget {
   const CFLogo({super.key, this.size = 40, this.showWordmark = true, this.wordmarkColor});
   final double size;
@@ -600,31 +599,27 @@ class CFLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mark = Container(
-      width: size,
+    final isDark = wordmarkColor != null
+        ? wordmarkColor!.computeLuminance() > 0.5
+        : context.cf.isDark;
+
+    if (!showWordmark) {
+      return Image.asset(
+        'assets/calfit-branding/app-icon/rounded-dark-512.png',
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.high,
+      );
+    }
+
+    return Image.asset(
+      isDark
+          ? 'assets/calfit-branding/lockup/horizontal-dark-bg.png'
+          : 'assets/calfit-branding/lockup/horizontal-light-bg.png',
       height: size,
-      decoration: BoxDecoration(color: CF.volt, borderRadius: BorderRadius.circular(size * 0.3)),
-      child: Transform.rotate(
-        angle: -0.12,
-        child: Icon(Icons.bolt_rounded, size: size * 0.72, color: CF.onVolt),
-      ),
-    );
-    if (!showWordmark) return mark;
-    final col = wordmarkColor ?? context.cf.text;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        mark,
-        SizedBox(width: size * 0.28),
-        Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(text: 'CALFIT', style: CFType.display(size * 0.72, color: col, weight: FontWeight.w900)),
-              TextSpan(text: ' AI', style: CFType.display(size * 0.72, color: context.cf.accentText, weight: FontWeight.w900)),
-            ],
-          ),
-        ),
-      ],
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.high,
     );
   }
 }

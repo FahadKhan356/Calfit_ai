@@ -54,13 +54,13 @@
 	<key>UIMainStoryboardFile</key>
 	<string>Main</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Nibblo needs camera access to scan food and analyze exercise posture in real-time</string>
+	<string>Calfit AI needs camera access to scan food and analyze exercise posture in real-time</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Nibblo needs photo library access to select food images</string>
+	<string>Calfit AI needs photo library access to select food images</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Nibblo needs microphone access for voice conversations with AI Coach.</string>
+	<string>Calfit AI needs microphone access for voice conversations with AI Coach.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Nibblo uses speech recognition to transcribe your voice questions for AI Coach.</string>
+	<string>Calfit AI uses speech recognition to transcribe your voice questions for AI Coach.</string>
 	<key>UIStatusBarStyle</key>
 	<string></string>
 	<key>UISupportedInterfaceOrientations</key>

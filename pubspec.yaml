@@ -133,10 +133,13 @@ flutter:
 
   assets:
     - .env
-    - assets/nibblo_appstore_1024.png
     - assets/images/
     - assets/icons/
     - assets/animations/
+    - assets/calfit-branding/app-icon/
+    - assets/calfit-branding/mark/
+    - assets/calfit-branding/lockup/
+    - assets/calfit-branding/wordmark/
 
   shaders:
     - shaders/ai_orb.frag

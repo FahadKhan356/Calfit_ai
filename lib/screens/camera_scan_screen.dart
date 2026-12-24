@@ -508,9 +508,11 @@ class _CameraScanScreenState extends State<CameraScanScreen>
             // 6. Bottom Shutter Deck (Only when not viewing results and not scanning)
             if (_results.isEmpty && !_isScanning)
               Positioned(
-                left: 20,
-                right: 20,
-                bottom: widget.embedded ? 136 : 28,
+                left: 16,
+                right: 16,
+                bottom: widget.embedded
+                    ? MediaQuery.of(context).padding.bottom + 124
+                    : MediaQuery.of(context).padding.bottom + 20,
                 child: _buildBottomShutterDeck(),
               ),
           ],
@@ -518,10 +520,10 @@ class _CameraScanScreenState extends State<CameraScanScreen>
       );
 
   Widget _buildTopBar() => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(
           children: [
-            // Back button or AI Vision status pill
+            // Back button or compact AI Vision status pill
             if (!widget.embedded)
               _hudCircleButton(
                 icon: Icons.arrow_back_rounded,
@@ -530,7 +532,7 @@ class _CameraScanScreenState extends State<CameraScanScreen>
             else
               Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 decoration: BoxDecoration(
                   color: CF.ink.withValues(alpha: 0.72),
                   borderRadius: BorderRadius.circular(CF.rPill),
@@ -549,9 +551,9 @@ class _CameraScanScreenState extends State<CameraScanScreen>
                         shape: BoxShape.circle,
                       ),
                     ),
-                    const SizedBox(width: 7),
+                    const SizedBox(width: 6),
                     Text(
-                      'AI VISION',
+                      'AI',
                       style: CFType.label(
                         color: Colors.white,
                         size: 10.5,
@@ -562,82 +564,93 @@ class _CameraScanScreenState extends State<CameraScanScreen>
                 ),
               ),
 
-            const Spacer(),
+            const SizedBox(width: 8),
 
-            // Centered Scan Mode Switcher (Food vs Barcode)
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: CF.ink.withValues(alpha: 0.78),
-                borderRadius: BorderRadius.circular(CF.rPill),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.14),
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Food Scan (Active)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            // Centered Scan Mode Switcher (Food vs Barcode) — scales cleanly on any width
+            Expanded(
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
-                      color: CF.volt,
+                      color: CF.ink.withValues(alpha: 0.78),
                       borderRadius: BorderRadius.circular(CF.rPill),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.14),
+                      ),
                     ),
                     child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
-                          Icons.restaurant_rounded,
-                          color: CF.onVolt,
-                          size: 14,
+                        // Food Scan (Active)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
+                            color: CF.volt,
+                            borderRadius: BorderRadius.circular(CF.rPill),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.restaurant_rounded,
+                                color: CF.onVolt,
+                                size: 14,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                'FOOD',
+                                style: CFType.label(
+                                  color: CF.onVolt,
+                                  size: 11,
+                                  weight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        const SizedBox(width: 5),
-                        Text(
-                          'FOOD',
-                          style: CFType.label(
-                            color: CF.onVolt,
-                            size: 11,
-                            weight: FontWeight.w800,
+                        const SizedBox(width: 4),
+                        // Barcode Scan (Tap switches)
+                        CFPressable(
+                          onTap: () => context.push(AppRoutes.barcode),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 11,
+                              vertical: 7,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.qr_code_scanner_rounded,
+                                  color: Colors.white.withValues(alpha: 0.75),
+                                  size: 14,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  'BARCODE',
+                                  style: CFType.label(
+                                    color: Colors.white.withValues(alpha: 0.75),
+                                    size: 11,
+                                    weight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  // Barcode Scan (Tap switches)
-                  CFPressable(
-                    onTap: () => context.push(AppRoutes.barcode),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 7,
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.qr_code_scanner_rounded,
-                            color: Colors.white.withValues(alpha: 0.75),
-                            size: 14,
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            'BARCODE',
-                            style: CFType.label(
-                              color: Colors.white.withValues(alpha: 0.75),
-                              size: 11,
-                              weight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
 
-            const Spacer(),
+            const SizedBox(width: 8),
 
             // Flash Toggle
             _hudCircleButton(
@@ -649,7 +662,7 @@ class _CameraScanScreenState extends State<CameraScanScreen>
                   _isFlashOn ? CF.volt.withValues(alpha: 0.65) : null,
               onTap: () => setState(() => _isFlashOn = !_isFlashOn),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
 
             // Tips / Help
             _hudCircleButton(
@@ -734,12 +747,16 @@ class _CameraScanScreenState extends State<CameraScanScreen>
               children: [
                 const Icon(Icons.bolt_rounded, color: CF.volt, size: 15),
                 const SizedBox(width: 6),
-                Text(
-                  'Frame entire plate for precise macro estimates',
-                  style: CFType.body(
-                    12,
-                    color: Colors.white.withValues(alpha: 0.9),
-                    weight: FontWeight.w500,
+                Flexible(
+                  child: Text(
+                    'Frame entire plate for precise macro estimates',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: CFType.body(
+                      12,
+                      color: Colors.white.withValues(alpha: 0.9),
+                      weight: FontWeight.w500,
+                    ),
                   ),
                 ),
               ],
@@ -844,8 +861,8 @@ class _CameraScanScreenState extends State<CameraScanScreen>
       CFPressable(
         onTap: onTap,
         child: Container(
-          width: 42,
-          height: 42,
+          width: 40,
+          height: 40,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: CF.ink.withValues(alpha: 0.72),

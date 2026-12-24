@@ -1075,7 +1075,7 @@ class _FoodNutritionDetailSheetState extends State<FoodNutritionDetailSheet> {
                           return Padding(
                             padding: const EdgeInsets.only(right: 8),
                             child: CFChip(
-                              label: '${unit.icon} ${unit.chipTitle}',
+                              label: unit.chipTitle,
                               selected: isSelected,
                               onTap: () => _switchUnit(unit),
                             ),

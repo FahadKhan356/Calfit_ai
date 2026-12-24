@@ -471,9 +471,12 @@ class _CameraScanScreenState extends State<CameraScanScreen>
             ),
 
             // 3. Top Action Bar & Mode Switcher
-            SafeArea(
-              child: Align(
-                alignment: Alignment.topCenter,
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: SafeArea(
+                bottom: false,
                 child: _buildTopBar(),
               ),
             ),
@@ -569,6 +572,7 @@ class _CameraScanScreenState extends State<CameraScanScreen>
             // Centered Scan Mode Switcher (Food vs Barcode) — scales cleanly on any width
             Expanded(
               child: Center(
+                heightFactor: 1.0,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Container(

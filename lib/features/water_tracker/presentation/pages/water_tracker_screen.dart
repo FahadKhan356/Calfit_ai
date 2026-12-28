@@ -78,6 +78,14 @@ class _WaterTrackerScreenState extends State<WaterTrackerScreen> {
     }
   }
 
+  void _logSignedWater(int signedAmount) {
+    HapticFeedback.lightImpact();
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId != null) {
+      _bloc.add(AddWaterLog(userId, signedAmount, DateTime.now()));
+    }
+  }
+
   void _deleteEntry(String entryId) {
     HapticFeedback.mediumImpact();
     final userId = Supabase.instance.client.auth.currentUser?.id;
@@ -254,7 +262,7 @@ class _WaterTrackerScreenState extends State<WaterTrackerScreen> {
                           32,
                         ),
                         children: [
-                          // ── A. Athletic Hydration Hero Ring Card ──
+                          // ── A. Athletic Yazio-Style Water Glasses Hero Card ──
                           _HydrationHeroCard(
                             progress: progress,
                             percent: percent,
@@ -262,7 +270,8 @@ class _WaterTrackerScreenState extends State<WaterTrackerScreen> {
                             waterGoal: waterGoal,
                             remaining: remaining,
                             goalReady: _goalReady,
-                            onQuickSip: () => _logWater(250),
+                            onAddGlass: () => _logSignedWater(250),
+                            onRemoveGlass: () => _logSignedWater(-250),
                           ),
                           const SizedBox(height: 16),
 
@@ -467,7 +476,7 @@ class _WaterTrackerScreenState extends State<WaterTrackerScreen> {
 }
 
 // ─────────────────────────────────────────────
-//  Athletic Hero Hydration Ring Card
+//  Athletic Yazio-Style Water Glasses Hero Card
 // ─────────────────────────────────────────────
 class _HydrationHeroCard extends StatelessWidget {
   const _HydrationHeroCard({
@@ -477,8 +486,11 @@ class _HydrationHeroCard extends StatelessWidget {
     required this.waterGoal,
     required this.remaining,
     required this.goalReady,
-    required this.onQuickSip,
+    required this.onAddGlass,
+    required this.onRemoveGlass,
   });
+
+  static const int _glassMl = 250;
 
   final double progress;
   final double percent;
@@ -486,17 +498,35 @@ class _HydrationHeroCard extends StatelessWidget {
   final int waterGoal;
   final int remaining;
   final bool goalReady;
-  final VoidCallback onQuickSip;
+  final VoidCallback onAddGlass;
+  final VoidCallback onRemoveGlass;
+
+  String _formatGlassCount(double glasses) {
+    final rounded = (glasses * 10).round() / 10;
+    if (rounded == rounded.roundToDouble()) {
+      return '${rounded.round()}';
+    }
+    return rounded.toStringAsFixed(1);
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.cf;
     final isGoalMet = progress >= 1.0;
-    final ringColor = isGoalMet ? CF.success : CF.water;
+    final accentColor = isGoalMet ? CF.success : CF.water;
+
+    final targetGlasses = (waterGoal / _glassMl).ceil().clamp(4, 16);
+    final exactGlasses = (waterIntake / _glassMl).clamp(0.0, 40.0);
+    final fullGlasses = exactGlasses.floor();
+    // Show target glasses; once goal is met, keep 1 extra "+" slot like Yazio.
+    final displaySlots =
+        fullGlasses >= targetGlasses ? (fullGlasses + 1).clamp(targetGlasses, 20) : targetGlasses;
+    final nextSlotIndex = fullGlasses;
 
     return CFCard(
       padding: const EdgeInsets.all(20),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Top eyebrow row
           Row(
@@ -504,61 +534,118 @@ class _HydrationHeroCard extends StatelessWidget {
             children: [
               CFTag(
                 isGoalMet ? 'GOAL ACHIEVED' : '$remaining ML LEFT',
-                color: ringColor.withValues(alpha: 0.16),
-                textColor: ringColor,
+                color: accentColor.withValues(alpha: 0.16),
+                textColor: accentColor,
               ),
-              CFLabel('TARGET $waterGoal ML', color: c.textMuted),
+              CFLabel('1 GLASS = $_glassMl ML', color: c.textMuted),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
 
-          // Center Bold CFRing
-          CFRing(
-            value: progress,
-            size: 196,
-            stroke: 15,
-            color: ringColor,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CFLabel(
-                  goalReady ? '${percent.toStringAsFixed(0)}% GOAL' : '—',
-                  color: ringColor,
-                  size: 11,
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
+          // Scoreboard header: Glasses drunk + ml summary
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      '$waterIntake',
-                      style: CFType.number(54, color: c.text),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text(
+                          _formatGlassCount(exactGlasses),
+                          style: CFType.number(52, color: c.text),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '/ $targetGlasses',
+                          style: CFType.number(26, color: c.textMuted),
+                        ),
+                        const SizedBox(width: 8),
+                        CFLabel(
+                          exactGlasses == 1 ? 'GLASS' : 'GLASSES',
+                          color: accentColor,
+                          size: 11.5,
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(height: 4),
                     Text(
-                      'ml',
-                      style: CFType.title(16, color: c.textMuted),
+                      '$waterIntake ml of $waterGoal ml',
+                      style: CFType.body(13, color: c.textMuted),
                     ),
                   ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  'of $waterGoal ml',
-                  style: CFType.body(12, color: c.textMuted),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: c.surfaceAlt,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: c.border),
                 ),
-              ],
+                child: Text(
+                  goalReady ? '${percent.toStringAsFixed(0)}%' : '—',
+                  style: CFType.number(22, color: accentColor),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // Linear hydration progress bar
+          CFBar(value: progress, color: accentColor, height: 7),
+          const SizedBox(height: 20),
+
+          // Yazio-style interactive water glasses grid (5 per row)
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: displaySlots,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 5,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 10,
+              childAspectRatio: 0.78,
+            ),
+            itemBuilder: (context, index) {
+              final fill = (exactGlasses - index).clamp(0.0, 1.0);
+              final isFilled = fill >= 0.99;
+              final isNext = index == nextSlotIndex;
+
+              return _YazioWaterGlass(
+                fill: fill,
+                isNext: isNext,
+                accentColor: accentColor,
+                onTap: () {
+                  if (isFilled) {
+                    onRemoveGlass();
+                  } else {
+                    onAddGlass();
+                  }
+                },
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+
+          Center(
+            child: Text(
+              'Tap an empty glass to add +250ml · Tap a full glass to undo',
+              textAlign: TextAlign.center,
+              style: CFType.body(11.5, color: c.textFaint),
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
 
           // Quick Sip Action
           CFPressable(
-            onTap: onQuickSip,
+            onTap: onAddGlass,
             child: Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
               decoration: BoxDecoration(
                 color: c.surfaceAlt,
                 borderRadius: BorderRadius.circular(CF.rTile),
@@ -567,10 +654,10 @@ class _HydrationHeroCard extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.water_drop_rounded, size: 18, color: CF.water),
+                  Icon(Icons.water_drop_rounded, size: 18, color: accentColor),
                   const SizedBox(width: 8),
                   Text(
-                    '+250ML QUICK SIP',
+                    '+1 GLASS ($_glassMl ML)',
                     style: CFType.label(
                       color: c.text,
                       size: 12,
@@ -585,6 +672,195 @@ class _HydrationHeroCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Single interactive Yazio-style water glass with animated liquid fill.
+class _YazioWaterGlass extends StatelessWidget {
+  const _YazioWaterGlass({
+    required this.fill,
+    required this.isNext,
+    required this.accentColor,
+    required this.onTap,
+  });
+
+  final double fill;
+  final bool isNext;
+  final Color accentColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.cf;
+    return CFPressable(
+      onTap: onTap,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(end: fill),
+        duration: const Duration(milliseconds: 380),
+        curve: Curves.easeOutCubic,
+        builder: (context, animatedFill, _) => Stack(
+          alignment: Alignment.center,
+          children: [
+            Positioned.fill(
+              child: CustomPaint(
+                painter: _WaterGlassPainter(
+                  fill: animatedFill,
+                  waterColor: accentColor,
+                  outlineColor: isNext
+                      ? accentColor.withValues(alpha: 0.75)
+                      : (animatedFill > 0.05
+                          ? accentColor.withValues(alpha: 0.5)
+                          : c.border),
+                  emptyFillColor: c.surfaceAlt,
+                  isDark: c.isDark,
+                ),
+              ),
+            ),
+            if (isNext && animatedFill < 0.5)
+              Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.16),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.add_rounded,
+                  size: 16,
+                  color: accentColor,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Draws a sleek tapered athletic drinking glass with animated liquid level.
+class _WaterGlassPainter extends CustomPainter {
+  _WaterGlassPainter({
+    required this.fill,
+    required this.waterColor,
+    required this.outlineColor,
+    required this.emptyFillColor,
+    required this.isDark,
+  });
+
+  final double fill;
+  final Color waterColor;
+  final Color outlineColor;
+  final Color emptyFillColor;
+  final bool isDark;
+
+  Path _buildGlassPath(Size size) {
+    final w = size.width;
+    final h = size.height;
+    final topInset = w * 0.08;
+    final bottomInset = w * 0.20;
+    const topY = 4.0;
+    final bottomY = h - 4.0;
+    const corner = 7.0;
+
+    return Path()
+      ..moveTo(topInset, topY)
+      ..lineTo(w - topInset, topY)
+      ..lineTo(w - bottomInset, bottomY - corner)
+      ..quadraticBezierTo(
+        w - bottomInset - 1,
+        bottomY,
+        w - bottomInset - corner,
+        bottomY,
+      )
+      ..lineTo(bottomInset + corner, bottomY)
+      ..quadraticBezierTo(
+        bottomInset + 1,
+        bottomY,
+        bottomInset,
+        bottomY - corner,
+      )
+      ..close();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final glassPath = _buildGlassPath(size);
+
+    // Subtle glass body fill
+    canvas.drawPath(
+      glassPath,
+      Paint()
+        ..color = emptyFillColor
+        ..style = PaintingStyle.fill,
+    );
+
+    // Clipped liquid fill rising from bottom
+    if (fill > 0.01) {
+      canvas.save();
+      canvas.clipPath(glassPath);
+
+      final liquidHeight = (size.height - 8.0) * fill.clamp(0.0, 1.0);
+      final liquidTop = (size.height - 4.0) - liquidHeight;
+
+      final liquidRect = Rect.fromLTWH(
+        0,
+        liquidTop,
+        size.width,
+        size.height - liquidTop,
+      );
+      canvas.drawRect(
+        liquidRect,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              waterColor.withValues(alpha: 0.86),
+              waterColor,
+            ],
+          ).createShader(liquidRect),
+      );
+
+      // Subtle meniscus highlight on top edge of water
+      canvas.drawRect(
+        Rect.fromLTWH(0, liquidTop, size.width, 3.0),
+        Paint()..color = Colors.white.withValues(alpha: isDark ? 0.35 : 0.45),
+      );
+
+      // Soft vertical gloss stripe on left side of glass
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(
+            size.width * 0.24,
+            liquidTop + 5,
+            3.0,
+            (size.height - liquidTop - 12).clamp(0.0, size.height),
+          ),
+          const Radius.circular(2),
+        ),
+        Paint()..color = Colors.white.withValues(alpha: 0.24),
+      );
+
+      canvas.restore();
+    }
+
+    // Crisp tapered glass outline
+    canvas.drawPath(
+      glassPath,
+      Paint()
+        ..color = outlineColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_WaterGlassPainter oldDelegate) =>
+      oldDelegate.fill != fill ||
+      oldDelegate.waterColor != waterColor ||
+      oldDelegate.outlineColor != outlineColor ||
+      oldDelegate.emptyFillColor != emptyFillColor ||
+      oldDelegate.isDark != isDark;
 }
 
 // ─────────────────────────────────────────────
@@ -687,7 +963,10 @@ class _QuickVesselTile extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 2),
-          CFLabel('ML · $label', size: 9.5, color: c.textMuted),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: CFLabel('ML · $label', size: 9.5, color: c.textMuted),
+          ),
         ],
       ),
     );

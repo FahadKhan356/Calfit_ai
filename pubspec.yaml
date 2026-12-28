@@ -68,7 +68,6 @@ dependencies:
   speech_to_text: ^7.5.0
 
   # Animations
-  rive: ^0.13.7
   lottie: ^2.7.0
   flutter_animate: ^4.5.2
 
@@ -136,6 +135,7 @@ flutter:
     - assets/images/
     - assets/icons/
     - assets/animations/
+    - assets/sounds/
     - assets/calfit-branding/app-icon/
     - assets/calfit-branding/mark/
     - assets/calfit-branding/lockup/

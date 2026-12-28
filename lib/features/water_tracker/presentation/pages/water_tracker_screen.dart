@@ -8,6 +8,7 @@ import '../../../../core/di/service_locator.dart';
 import '../../../../core/domain/entities/water_entry_entity.dart';
 import '../../../../core/services/home_data_cache.dart';
 import '../../../../core/services/water_goal_resolver.dart';
+import '../../../../core/services/water_sfx_service.dart';
 import '../../../../core/theme/cf_tokens.dart';
 import '../../../../core/utils/app_error_formatter.dart';
 import '../../../../shared/widgets/cf_widgets.dart';
@@ -69,11 +70,28 @@ class _WaterTrackerScreenState extends State<WaterTrackerScreen> {
     });
   }
 
+  void _playSfxForDelta(int signedDelta) {
+    if (signedDelta > 0) {
+      final crossedGoal = _goalReady &&
+          waterGoal > 0 &&
+          _cachedIntake < waterGoal &&
+          (_cachedIntake + signedDelta) >= waterGoal;
+      if (crossedGoal) {
+        WaterSfxService.instance.playGoal();
+      } else {
+        WaterSfxService.instance.playFill();
+      }
+    } else if (signedDelta < 0) {
+      WaterSfxService.instance.playRemove();
+    }
+  }
+
   void _logWater(int amount) {
     HapticFeedback.lightImpact();
     final userId = Supabase.instance.client.auth.currentUser?.id;
     if (userId != null) {
       final signed = _isSubtract ? -amount : amount;
+      _playSfxForDelta(signed);
       _bloc.add(AddWaterLog(userId, signed, DateTime.now()));
     }
   }
@@ -82,12 +100,14 @@ class _WaterTrackerScreenState extends State<WaterTrackerScreen> {
     HapticFeedback.lightImpact();
     final userId = Supabase.instance.client.auth.currentUser?.id;
     if (userId != null) {
+      _playSfxForDelta(signedAmount);
       _bloc.add(AddWaterLog(userId, signedAmount, DateTime.now()));
     }
   }
 
   void _deleteEntry(String entryId) {
     HapticFeedback.mediumImpact();
+    WaterSfxService.instance.playRemove();
     final userId = Supabase.instance.client.auth.currentUser?.id;
     if (userId != null) {
       _bloc.add(DeleteWaterEntry(entryId, userId, DateTime.now()));
@@ -112,6 +132,7 @@ class _WaterTrackerScreenState extends State<WaterTrackerScreen> {
           final userId = Supabase.instance.client.auth.currentUser?.id;
           if (userId != null) {
             final signed = isSubtract ? -amount : amount;
+            _playSfxForDelta(signed);
             _bloc.add(AddWaterLog(userId, signed, DateTime.now()));
           }
           Navigator.pop(context);

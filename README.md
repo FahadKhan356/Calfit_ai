@@ -1,4 +1,5 @@
-# FITFUEL AI - Project Documentation
+# 
+CALFIT AI - Project Documentation
 
 ## 📱 Project Overview
 
